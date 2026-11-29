@@ -7,7 +7,8 @@ import { memoryLocation } from 'wouter/memory-location';
 import { describe, expect, it, vi } from 'vitest';
 import { PausedArchived } from '../src/screens/archive/PausedArchived';
 import { ProjectSettings } from '../src/screens/project/ProjectSettings';
-import { NewProject, PALETTE, nextColour, repoFields } from '../src/sheets/NewProject';
+import { AUTO_ORDER as PALETTE } from '../src/lib/palette';
+import { NewProject, nextColour, repoFields } from '../src/sheets/NewProject';
 import { overview, projectList, templates, tree } from './fixtures/projects';
 import { mockFetch } from './setup';
 
@@ -115,8 +116,8 @@ describe('NewProject helpers', () => {
   });
 
   it('nextColour picks the first unused palette colour', () => {
-    expect(nextColour([])).toBe(PALETTE[0].hex);
-    expect(nextColour([PALETTE[0].hex.toLowerCase(), null, PALETTE[1].hex])).toBe(PALETTE[2].hex);
+    expect(nextColour([])).toBe(PALETTE[0]!.hex);
+    expect(nextColour([PALETTE[0]!.hex.toLowerCase(), null, PALETTE[1]!.hex])).toBe(PALETTE[2]!.hex);
   });
 });
 

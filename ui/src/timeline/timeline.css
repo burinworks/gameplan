@@ -333,7 +333,7 @@
   height: var(--tl-bar-h);
   box-sizing: border-box;
   border-radius: var(--gp-r7);
-  background: color-mix(in srgb, var(--bar-color) var(--tint), transparent);
+  background: color-mix(in srgb, var(--bar-fill) var(--tint), transparent);
   display: flex;
   align-items: center;
   overflow: visible;
@@ -343,7 +343,7 @@
   transition: box-shadow var(--gp-fast);
 }
 .tl-bar.is-task {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-color) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-fill) 22%, transparent);
 }
 .tl-bar.is-draggable {
   cursor: grab;
@@ -352,9 +352,19 @@
   cursor: grabbing;
   z-index: 1;
 }
+/* milestone colour: a solid strip on the left edge, following the bar's radius */
+.tl-bar.is-task::before,
+.tl-bar.is-draft::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset var(--gp-bar-strip) 0 0 0 var(--bar-strip);
+  pointer-events: none;
+}
 .tl-bar.is-draft {
   background: none;
-  outline: 1px dashed var(--bar-color);
+  outline: 1px dashed var(--bar-fill);
   outline-offset: -1px;
 }
 .tl-bar.is-risk {
@@ -398,7 +408,7 @@
   bottom: 0;
   left: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--bar-color) var(--prog), transparent);
+  background: color-mix(in srgb, var(--bar-fill) var(--prog), transparent);
   pointer-events: none;
 }
 
@@ -424,7 +434,7 @@
 .tl-bar-label {
   flex: 1;
 }
-/* "40%" inside a task bar, at its right end (before the area strip) */
+/* "40%" inside a task bar, at its right end  */
 .tl-pct {
   position: relative;
   flex: none;
@@ -433,21 +443,7 @@
   font-size: var(--gp-fs-micro);
   line-height: var(--gp-lh-micro);
   font-weight: var(--gp-fw-semibold);
-  color: color-mix(in srgb, var(--gp-text) 62%, var(--bar-color));
-  pointer-events: none;
-}
-.tl-bar.has-area .tl-pct {
-  padding-right: var(--gp-s12);
-}
-/* area colour strip at the bar's end */
-.tl-area {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: var(--gp-s4);
-  border-start-end-radius: inherit;
-  border-end-end-radius: inherit;
+  color: color-mix(in srgb, var(--gp-text) 62%, var(--bar-fill));
   pointer-events: none;
 }
 
@@ -485,7 +481,7 @@
   height: var(--gp-diamond);
   margin: calc(var(--gp-diamond) / -2) calc(var(--gp-diamond) / -2) 0 0;
   border-radius: var(--gp-r2);
-  background: var(--bar-color);
+  background: var(--bar-fill);
   box-shadow: var(--gp-diamondHalo);
   transform: rotate(45deg);
   pointer-events: none;

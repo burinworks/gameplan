@@ -1,0 +1,88 @@
+/* Colour swatch button and its 13 x 3 palette popover. */
+.gp-cp__btn {
+  flex: none;
+  position: relative;
+  width: var(--gp-s12);
+  height: var(--gp-s12);
+  padding: 0;
+  border: 0;
+  border-radius: var(--gp-r3);
+  background: var(--swatch);
+  cursor: pointer;
+  transition: transform var(--gp-fast);
+}
+/* Larger hit area than the visible square. */
+.gp-cp__btn::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--gp-s6) * -1);
+}
+.gp-cp__btn:hover {
+  transform: scale(1.15);
+}
+.gp-cp__btn:focus-visible,
+.gp-cp__btn[aria-expanded='true'] {
+  outline: none;
+  box-shadow:
+    0 0 0 var(--gp-s2) var(--gp-panelSolid),
+    0 0 0 var(--gp-s4) color-mix(in srgb, var(--gp-accent) 55%, transparent);
+}
+
+.gp-cp {
+  position: fixed;
+  z-index: var(--gp-z-menu);
+  padding: var(--gp-s12);
+  border-radius: var(--gp-r10);
+  background: var(--gp-menu);
+  -webkit-backdrop-filter: var(--gp-blur-menu);
+  backdrop-filter: var(--gp-blur-menu);
+  box-shadow: var(--gp-shadow-sheet);
+  animation: gp-pop var(--gp-fast) both;
+}
+.gp-cp__caption {
+  margin-bottom: var(--gp-s8);
+  font-size: var(--gp-fs-meta);
+  line-height: var(--gp-lh-meta);
+  font-weight: var(--gp-fw-medium);
+  color: var(--gp-text2);
+}
+.gp-cp__grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s6);
+  padding: var(--gp-s4);
+}
+.gp-cp__row {
+  display: flex;
+  gap: var(--gp-s6);
+}
+.gp-cp__swatch {
+  flex: none;
+  width: var(--gp-s20);
+  height: var(--gp-s20);
+  padding: 0;
+  border: 0;
+  border-radius: var(--gp-r5);
+  background: var(--swatch);
+  cursor: pointer;
+}
+.gp-cp__swatch.is-white {
+  box-shadow: var(--gp-fieldRing);
+}
+.gp-cp__swatch[aria-checked='true'] {
+  box-shadow:
+    0 0 0 var(--gp-s2) var(--gp-panelSolid),
+    0 0 0 var(--gp-s4) var(--swatch);
+}
+.gp-cp__swatch.is-white[aria-checked='true'] {
+  box-shadow:
+    var(--gp-fieldRing),
+    0 0 0 var(--gp-s2) var(--gp-panelSolid),
+    0 0 0 var(--gp-s4) var(--gp-field);
+}
+.gp-cp__swatch:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 var(--gp-s2) var(--gp-panelSolid),
+    0 0 0 var(--gp-s4) color-mix(in srgb, var(--gp-accent) 55%, transparent);
+}

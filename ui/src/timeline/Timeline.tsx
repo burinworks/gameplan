@@ -42,15 +42,15 @@ export interface TLBar {
   label: string;
   start: string;
   end: string;
-  /** Fill colour (a task's milestone colour, a milestone's own colour); tinted with color-mix. */
-  color: string;
+  /** Fill colour (a task's area colour, else its milestone colour; a milestone's own colour); tinted with color-mix. */
+  fill: string;
+  /** Milestone colour, drawn as a solid strip on the left edge of task and draft bars. */
+  strip: string;
   /** 0..100. Task bars show it as "40%" text inside the bar. */
   progress: number;
   risk: boolean;
   diamond?: boolean;
   draggable: boolean;
-  /** Area colour, drawn as a strip at the bar's end. */
-  area?: string;
   /** Id of a group mark (milestone diamond) this bar ends after; draws a dashed risk line to it. */
   pastMark?: string;
 }
@@ -191,7 +191,6 @@ function BarView({
     `is-${bar.kind}`,
     bar.risk && 'is-risk',
     diamond && 'has-diamond',
-    bar.area && 'has-area',
     bar.draggable && 'is-draggable',
     dragging && 'is-dragging',
     changed && 'is-changed',
@@ -202,7 +201,7 @@ function BarView({
   ]
     .filter(Boolean)
     .join(' ');
-  const style = { left: `${x}px`, width: `${w}px`, '--lane': lane, '--bar-color': bar.color } as CSSProperties;
+  const style = { left: `${x}px`, width: `${w}px`, '--lane': lane, '--bar-fill': bar.fill, '--bar-strip': bar.strip } as CSSProperties;
   const outsideMax = trackW - (x + w + LINK_GAP) - 4;
   const laneVar = { '--lane': lane } as CSSProperties;
   const title = pct === undefined ? bar.label : `${bar.label} · ${pctText(pct)}`;
@@ -235,7 +234,6 @@ function BarView({
             {pctText(pct)}
           </span>
         )}
-        {bar.area && <span className="tl-area" data-area style={{ background: bar.area }} aria-hidden="true" />}
         {diamond && <span className="tl-diamond" aria-hidden="true" />}
       </div>
       {!fits && outsideMax > 24 && (

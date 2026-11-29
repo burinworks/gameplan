@@ -51,6 +51,7 @@
   /* bar tint and progress as a share of the project colour */
   --gp-bar-tint: 16%;
   --gp-bar-progress: 26%;
+  --gp-bar-strip: 3px;
 
   /* type: family */
   --gp-font: 'Inter Variable', system-ui, -apple-system, sans-serif;

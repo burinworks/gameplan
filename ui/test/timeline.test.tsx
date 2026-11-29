@@ -14,7 +14,8 @@ const bar = (over: Partial<TLBar> = {}): TLBar => ({
   label: 'Draft the spec',
   start: '2026-11-20',
   end: '2026-11-30',
-  color: '#6E7CF5',
+  fill: '#6E7CF5',
+  strip: '#6E7CF5',
   progress: 40,
   risk: false,
   draggable: true,
@@ -307,10 +308,12 @@ describe('Timeline', () => {
     expect(container.querySelector('[data-timeline-month]')?.textContent).toBe('November 2026');
   });
 
-  it('a task bar shows its completion as text and its area as an end strip', () => {
-    setup(rowOf(bar({ progress: 40, area: '#3FA796', start: '2026-11-20', end: '2026-12-20' })));
+  it('a task bar shows its completion as text, its area as the fill and its milestone as the strip', () => {
+    setup(rowOf(bar({ progress: 40, fill: '#3FA796', strip: '#D9892B', start: '2026-11-20', end: '2026-12-20' })));
     expect(el('b1').querySelector('[data-pct]')?.textContent).toBe('40%');
-    expect((el('b1').querySelector('[data-area]') as HTMLElement).style.background).toBe('rgb(63, 167, 150)');
+    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('#3FA796');
+    expect(el('b1').style.getPropertyValue('--bar-strip')).toBe('#D9892B');
+    expect(el('b1').querySelector('[data-area]')).toBeNull();
     expect(el('b1')).toHaveAttribute('aria-label', 'Draft the spec · 40%');
   });
 

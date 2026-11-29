@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api/client';
 import { useConfigureProject, useProject, useUpdateMilestone } from '../../api/hooks';
@@ -10,8 +9,9 @@ import { paths } from '../../app/routes';
 import { today } from '../../app/today';
 import { useDraft } from '../../lib/draft';
 import { fmtDate } from '../../lib/format';
-import { Button, Field, Icon, Page, Segmented } from '../../ui';
-import { PALETTE, nextColour, repoFields } from '../../sheets/NewProject';
+import { Button, ColourPicker, Field, Icon, Page, Segmented } from '../../ui';
+import { AUTO_ORDER } from '../../lib/palette';
+import { nextColour, repoFields } from '../../sheets/NewProject';
 import { ArchiveProjectSheet } from './ArchiveProjectSheet';
 import './project-settings.css';
 
@@ -101,98 +101,9 @@ function InlineName({ label, value, onSave }: { label: string; value: string; on
   );
 }
 
-/**
- * A colour swatch button that opens a palette popover (fixed layer, never clipped).
- * A colour outside the palette shows as an extra "Current colour" swatch first.
- */
-export function ColourButton({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const open = pos !== null;
-  const cur = value.toLowerCase();
-  const custom = cur.startsWith('#') && !PALETTE.some((c) => c.hex.toLowerCase() === cur) ? value : null;
-  const all: { name: string; hex: string }[] = [...(custom ? [{ name: 'Current colour', hex: custom }] : []), ...PALETTE];
-
-  const close = (refocus = true) => {
-    setPos(null);
-    if (refocus) btn.current?.focus();
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const radios = pop.current?.querySelectorAll<HTMLElement>('[role="radio"]');
-    (pop.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? radios?.[0])?.focus();
-    const down = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setPos(null);
-    };
-    const away = () => setPos(null);
-    document.addEventListener('mousedown', down);
-    window.addEventListener('resize', away);
-    return () => {
-      document.removeEventListener('mousedown', down);
-      window.removeEventListener('resize', away);
-    };
-  }, [open]);
-
-  const toggle = () => {
-    if (open) return close();
-    const r = btn.current!.getBoundingClientRect();
-    setPos({ top: r.bottom + 6, left: r.left - 8 });
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    const els = [...(pop.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
-    const i = els.indexOf(document.activeElement as HTMLElement);
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      els[(i + (e.key === 'ArrowRight' ? 1 : -1) + els.length) % els.length]?.focus();
-    } else if (e.key === 'Tab') close(false);
-  };
-
-  return (
-    <>
-      <button
-        ref={btn}
-        type="button"
-        className="ps-swatch"
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title="Change colour"
-        style={{ ['--swatch' as string]: value }}
-        onClick={toggle}
-      />
-      {open &&
-        createPortal(
-          <div ref={pop} className="ps-pop" role="dialog" aria-label={label} style={{ top: pos.top, left: pos.left }} onKeyDown={onKeyDown}>
-            <div className="ps-pop__grid" role="radiogroup" aria-label="Colour">
-              {all.map((c) => (
-                <button
-                  key={c.hex}
-                  type="button"
-                  role="radio"
-                  aria-checked={cur === c.hex.toLowerCase()}
-                  aria-label={c.name}
-                  title={c.name}
-                  className="ps-pop__swatch"
-                  style={{ ['--swatch' as string]: c.hex }}
-                  onClick={() => {
-                    if (cur !== c.hex.toLowerCase()) onChange(c.hex);
-                    close();
-                  }}
-                />
-              ))}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
-  );
+/** A colour swatch button that opens the shared 39-colour picker. */
+export function ColourButton({ label, caption, value, onChange }: { label: string; caption: string; value: string; onChange: (hex: string) => void }) {
+  return <ColourPicker label={label} caption={caption} value={value} onChange={onChange} />;
 }
 
 export function ProjectSettings({ slug }: { slug: string }) {
@@ -343,7 +254,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
               <ul className="ps-list" aria-label="Milestones">
                 {milestones.map((m) => (
                   <li key={m.id} className={`ps-item${m.status === 'done' ? ' is-done' : ''}`}>
-                    <ColourButton label={`Colour of ${m.name}`} value={m.color ?? PALETTE[0].hex} onChange={(color) => updateMilestone.mutate({ id: m.id, patch: { color } })} />
+                    <ColourButton label={`Colour of ${m.name}`} caption="Milestone colour" value={m.color ?? AUTO_ORDER[0]!.hex} onChange={(color) => updateMilestone.mutate({ id: m.id, patch: { color } })} />
                     <span className="ps-item__name" dir="auto" title={m.name}>
                       {m.name}
                     </span>
@@ -397,7 +308,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
                       <circle cx="15" cy="18" r="1.6" />
                     </svg>
                   </button>
-                  <ColourButton label={`Colour of ${a.name}`} value={a.color ?? areaFallback(i)} onChange={(hex) => recolour(a.id, hex)} />
+                  <ColourButton label={`Colour of ${a.name}`} caption="Area colour" value={a.color ?? areaFallback(i)} onChange={(hex) => recolour(a.id, hex)} />
                   <InlineName label={`Area ${a.name}`} value={a.name} onSave={(v) => rename(a.id, v)} />
                   <span className="ps-item__count num">{a.tasks === 1 ? '1 task' : `${a.tasks} tasks`}</span>
                   <Button
