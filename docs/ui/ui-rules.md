@@ -31,10 +31,12 @@ One primary (accent-filled) button per view, at most.
 **Project swatch** — 8×8, radius 3, project colour. Always left of a project or task name; never alone.
 
 **Buttons**
-- Primary: 32px, radius 8, padding 0/14, accent fill, white 500.
-- Secondary: 32px, radius 8, `pill` fill + edge hairline, 500.
-- Quiet: 26px, radius 7, padding 0/10, inset 1px `field` ring, `text2` 12px 500 (e.g. "Plan my day").
-- Icon: 24×24, radius 6, 14px icon, `text2`. Must have `aria-label`.
+- Labels are `btnText` at 600 (`fw-button`); outlines use `btnRing` (1px `btnEdge`), never the lighter `field` ring, so a button reads as a button on every surface (≥ 4.5:1 text, ≥ 3:1 outline and icons, light and dark).
+- Primary: 32px, radius 8, padding 0/14, accent fill, white 600.
+- Secondary: 32px, radius 8, `sel` fill + `btnRing`, `btnText` 600 (header Filters / Today: 30px, transparent).
+- Quiet: 26px, radius 7, padding 0/10, `btnRing`, `btnText` 12px 600 (e.g. "Plan my day").
+- Icon: 24×24, radius 6, 14px icon, `btnText`. Must have `aria-label`. Outlined icon buttons (the pane pencil): `btnRing` + `btnText`.
+- Glyph-only row buttons (`…` menus, drag grips): `btnIcon` with `btnRing`, always visible (the grip on hover or focus).
 
 **Segmented control** — container `sel`, options 26px radius 7 padding 0/12; selected option = `pill` + `0 1px 2px` shadow + 500. Used for tabs (Timeline · List · Updates), zoom (Week · Month), and settings choices. Tabs are never a settings entry — project settings live in the sidebar `…` menu and the title menu.
 

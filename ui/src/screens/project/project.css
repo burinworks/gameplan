@@ -71,7 +71,8 @@
   border: 0;
   border-radius: var(--gp-r8);
   background: var(--gp-sel);
-  color: var(--gp-text);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
   cursor: pointer;
   transition: background var(--gp-fast);
 }

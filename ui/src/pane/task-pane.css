@@ -317,7 +317,7 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r5);
   background: transparent;
-  color: var(--gp-text3);
+  color: var(--gp-btnIcon);
   cursor: pointer;
 }
 .gp-tp__dep-x:hover {
@@ -364,9 +364,10 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r7);
   background: transparent;
-  color: var(--gp-text2);
+  color: var(--gp-btnText);
   font: inherit;
   font-size: var(--gp-fs-small);
+  font-weight: var(--gp-fw-button);
   cursor: pointer;
 }
 .gp-tp__plus:hover,
@@ -479,7 +480,8 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r4);
   background: transparent;
-  color: var(--gp-text3);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnIcon);
   cursor: grab;
   touch-action: none;
   opacity: 0;
@@ -603,7 +605,7 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: transparent;
-  color: var(--gp-text3);
+  color: var(--gp-btnIcon);
   cursor: pointer;
 }
 .gp-links__x:hover {
@@ -641,9 +643,10 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r7);
   background: transparent;
-  color: var(--gp-text2);
+  color: var(--gp-btnText);
   font: inherit;
   font-size: var(--gp-fs-small);
+  font-weight: var(--gp-fw-button);
   cursor: pointer;
 }
 .gp-links__add:hover {
@@ -761,8 +764,8 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: transparent;
-  box-shadow: var(--gp-fieldRing);
-  color: var(--gp-text2);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnIcon);
   cursor: pointer;
 }
 .gp-log__menu:hover,
@@ -855,8 +858,8 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r7);
   background: transparent;
-  box-shadow: var(--gp-fieldRing);
-  color: var(--gp-text2);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
   cursor: pointer;
 }
 .gp-tp__edit:hover {
@@ -874,7 +877,7 @@ textarea.gp-pane__input {
   background: var(--gp-sel);
   color: var(--gp-text);
   font-size: var(--gp-fs-meta);
-  font-weight: var(--gp-fw-medium);
+  font-weight: var(--gp-fw-button);
 }
 .gp-tp__name {
   margin: 0;
@@ -984,8 +987,8 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: var(--gp-pill);
-  box-shadow: var(--gp-hairline);
-  color: var(--gp-text2);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnIcon);
   cursor: pointer;
 }
 .gp-links__act:hover {
@@ -1067,7 +1070,8 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: transparent;
-  color: var(--gp-text3);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnIcon);
   cursor: pointer;
 }
 .gp-todo__menu:hover,

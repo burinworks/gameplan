@@ -15,9 +15,9 @@
 | `heading` | 17 / 22 | 600 | -0.01em | Project title, Settings, sheets |
 | `sheet` | 15 / 20 | 600 | -0.01em | Sheet title |
 | `section` | 13 / 18 | 600 | 0 | Panel headings |
-| `body` | 13 / 18 | 400 · 500 | 0 | Rows, fields, buttons (500) |
+| `body` | 13 / 18 | 400 · 500 · 600 | 0 | Rows, fields, buttons (600, `fw-button`) |
 | `small` | 12.5 / 16 | 400 | 0 | Secondary nav |
-| `meta` | 12 / 16 | 400 · 500 | 0 | Meta lines, quiet buttons, bar labels (500) |
+| `meta` | 12 / 16 | 400 · 500 · 600 | 0 | Meta lines, bar labels (500), quiet buttons (600) |
 | `caption` | 11.5 / 15 | 400 | 0 | Chips, sub-lines, actor·time |
 | `micro` | 11 / 14 | 500 · 600 | 0 | Counts, sidebar label, week labels, Today (600) |
 
@@ -59,6 +59,18 @@ No other sizes.
 | `text3` | `#6f6f74` | `#9a9aa0` |
 
 `text3` is the contrast floor; don't add a lighter text tone.
+
+Buttons (every secondary, quiet and icon button, and the local styles that copy them):
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `btnText` | `var(--gp-text)` | same | Button labels and labelled icon buttons (≥ 4.5:1 on window, card, panel) |
+| `btnIcon` | `var(--gp-text2)` | same | Glyph-only buttons: `…` menus, drag grips, × removers, steppers (≥ 3:1) |
+| `btnEdge` | `rgba(0,0,0,.46)` | `rgba(255,255,255,.4)` | Button outline (≥ 3:1 on window, card, panel); `field` stays for inputs |
+| `btnRing` | `inset 0 0 0 1px var(--gp-btnEdge)` | same | The outline as a ring |
+| `fw-button` | `var(--gp-fw-semibold)` (600) | same | Button label weight |
+
+`ui/test/contrast.test.ts` checks these pairs against the window, card and solid panel in both themes.
 
 ## Colour — meaning
 | Token | Light | Dark | Use |

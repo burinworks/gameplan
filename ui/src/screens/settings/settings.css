@@ -184,11 +184,11 @@
   border: 0;
   border-radius: var(--gp-r6);
   background: var(--gp-pill);
-  box-shadow: var(--gp-hairline);
-  color: var(--gp-text);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
   font: inherit;
   font-size: var(--gp-fs-meta);
-  font-weight: var(--gp-fw-medium);
+  font-weight: var(--gp-fw-button);
   text-decoration: none;
   cursor: pointer;
 }
@@ -327,8 +327,9 @@
   border: 0;
   border-radius: var(--gp-r5);
   background: transparent;
-  color: var(--gp-text2);
+  color: var(--gp-btnText);
   font: inherit;
+  font-weight: var(--gp-fw-button);
   cursor: pointer;
 }
 .gp-set__link:hover {

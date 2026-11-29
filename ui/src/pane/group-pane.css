@@ -25,8 +25,8 @@
   display: grid;
   place-items: center;
   background: none;
-  color: var(--gp-text2);
-  box-shadow: var(--gp-fieldRing);
+  color: var(--gp-btnText);
+  box-shadow: var(--gp-btnRing);
   cursor: pointer;
 }
 .gp-gp__edit:hover {

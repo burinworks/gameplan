@@ -61,10 +61,10 @@
   border: 0;
   border-radius: var(--gp-r8);
   background: transparent;
-  box-shadow: var(--gp-fieldRing);
-  color: var(--gp-text);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
   font: inherit;
-  font-weight: var(--gp-fw-medium);
+  font-weight: var(--gp-fw-button);
   cursor: pointer;
   transition: background var(--gp-fast);
 }
@@ -108,10 +108,10 @@
   border: 0;
   border-radius: var(--gp-r7);
   background: var(--gp-pill);
-  box-shadow: var(--gp-hairline);
-  color: var(--gp-text);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
   font: inherit;
-  font-weight: var(--gp-fw-medium);
+  font-weight: var(--gp-fw-button);
   cursor: pointer;
 }
 .ar-banner__btn:focus-visible {
