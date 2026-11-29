@@ -5,6 +5,7 @@ import type { Executor, Priority, ProjectTree } from '../api/types';
 import { executorLabel } from '../lib/format';
 import { Icon, Menu, type MenuItem, type SelectOption } from '../ui';
 import { LENGTHS } from './dates';
+import { areaColour } from '../lib/areaColour';
 
 export const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 'p1', label: 'P1' },
@@ -17,11 +18,9 @@ export const EXECUTORS: { value: Executor; label: string }[] = [
   { value: 'together', label: executorLabel('together') },
 ];
 
-const PALETTE = ['--gp-p1', '--gp-p2', '--gp-p3', '--gp-p4', '--gp-p5', '--gp-p6', '--gp-p7', '--gp-p8'];
-
 /** Area options for a Select: a "None" entry, then each area with its swatch. */
 export function areaOptions(areas: ProjectTree['project']['areas']): SelectOption[] {
-  return [{ value: '', label: 'None' }, ...areas.map((a, i) => ({ value: a.name, label: a.name, swatch: a.color ?? `var(${PALETTE[i % PALETTE.length]})` }))];
+  return [{ value: '', label: 'None' }, ...areas.map((a) => ({ value: a.name, label: a.name, swatch: areaColour(a, areas) }))];
 }
 
 /** Milestone options for a Select: each milestone with its colour diamond. */

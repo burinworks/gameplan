@@ -11,6 +11,7 @@ import { paths } from '../../app/routes';
 import { useDraft } from '../../lib/draft';
 import { Button, ColourPicker, DateField, Field, Icon, Page, Segmented } from '../../ui';
 import { AUTO_ORDER } from '../../lib/palette';
+import { areaColour } from '../../lib/areaColour';
 import { nextColour, repoFields } from '../../sheets/NewProject';
 import { DangerZone } from './DangerZone';
 import './project-settings.css';
@@ -28,8 +29,6 @@ const EXECUTOR: { value: Executor; label: string }[] = [
 
 type AreaDraft = { id?: string; name: string; color?: string | null };
 
-/** Fallback colour of an area without its own: the palette slot of its position (same as the task pane). */
-const areaFallback = (i: number) => `var(--gp-p${(i % 8) + 1})`;
 
 function SettingRow({ label, id, children }: { label: string; id?: string; children: ReactNode }) {
   return (
@@ -350,7 +349,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
                       <circle cx="15" cy="18" r="1.6" />
                     </svg>
                   </button>
-                  <ColourButton label={`Colour of ${a.name}`} caption="Area colour" value={a.color ?? areaFallback(i)} onChange={(hex) => recolour(a.id, hex)} />
+                  <ColourButton label={`Colour of ${a.name}`} caption="Area colour" value={areaColour(a, p.areas)} onChange={(hex) => recolour(a.id, hex)} />
                   <InlineName label={`Area ${a.name}`} value={a.name} onSave={(v) => rename(a.id, v)} />
                   <span className="ps-item__count num">{a.tasks === 1 ? '1 task' : `${a.tasks} tasks`}</span>
                   <Button

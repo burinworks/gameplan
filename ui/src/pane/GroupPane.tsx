@@ -6,6 +6,7 @@ import { today as todayStr } from '../app/today';
 import { fmtDate, fmtDayDate } from '../lib/format';
 import { requestCentre } from '../timeline/focus';
 import { Button, ColourPicker, DateField, Field, Segmented, Select } from '../ui';
+import { areaColour } from '../lib/areaColour';
 import { addDays } from './dates';
 import { useCloseTask, usePaneNav } from './Pane';
 import './group-pane.css';
@@ -250,8 +251,7 @@ export function GroupPane({
 }
 
 function areaColourFn(tree: ProjectTree): (a: { id: string; color: string | null }) => string {
-  const slot = new Map(tree.project.areas.map((a, i) => [a.id, i]));
-  return (a) => a.color ?? `var(--gp-p${((slot.get(a.id) ?? 0) % 8) + 1})`;
+  return (a) => areaColour(a, tree.project.areas);
 }
 
 function groupOf(tree: ProjectTree, kind: 'milestone' | 'area', id: string): { info: GroupInfo; tasks: TreeTask[] } | null {

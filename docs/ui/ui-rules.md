@@ -56,7 +56,7 @@ One primary (accent-filled) button per view, at most.
 **Progress** — task pane: 4px bar radius 2, `track` + accent fill. Bars on the timeline show progress as a darker fill of the project colour from the left.
 
 ## Timeline
-As built 2026-11-29 (behaviour in `screens.md`): project timeline day width 40 / 13 / 6 px (Day / Week / Month), row pitch 40, bar 24, group header 38; Home day width 40 / 16 / 6, row pitch 46, bar 26. Task bars use the milestone colour with the area colour as an end strip; overlapping bars stack in lanes. The bullets below are the original spec where not overridden.
+As built 2026-11-29 (behaviour in `screens.md`): project timeline day width 40 / 13 / 6 px (Day / Week / Month), row pitch 40, bar 24, group header 38; Home day width 40 / 16 / 6, row pitch 46, bar 26. Task bars are filled with the area colour (no area: the milestone colour) with the milestone colour as the left strip; overlapping bars stack in lanes. The bullets below are the original spec where not overridden.
 - Day width 16px (Week zoom); weeks marked by 1px `grid` lines with 11px `text3` labels at top 13px.
 - Weekends get `weekend` tint columns.
 - Bar: 26px, radius 7, row pitch 46px (bar centred). Label 12px 500 inside the bar, left padding 9. Width = days × 16 − 8 (the gap is part of the bar's length).

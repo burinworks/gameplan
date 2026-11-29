@@ -82,7 +82,7 @@ Accent choices offered in Settings: `#2F6BF0` (blue, default) · `#111113` (grap
 
 Picker: 20px swatches, radius 5, gap 6, lighter row on top; arrow keys move in 2D, Enter picks. A colour outside the grid shows as an extra "Current colour" swatch.
 
-Auto-assign order (new milestones and areas take the next unused one; projects have no colour): `#6E7CF5` indigo · `#D9892B` amber · `#3FA796` teal · `#B66AD0` orchid · `#7A8B99` slate · `#E07A5F` coral · `#4E9BD6` sky · `#9AA24A` olive.
+Auto-assign order (the engine gives a new milestone or an area created without a colour the next unused one in its project, and migration 005 gave areas that had none the colour of their position; projects have no colour): `#6E7CF5` indigo · `#D9892B` amber · `#3FA796` teal · `#B66AD0` orchid · `#7A8B99` slate · `#E07A5F` coral · `#4E9BD6` sky · `#9AA24A` olive.
 
 Bars: fill = area colour (no area: milestone colour) at 16% (dark 22%); progress = 26% (dark 34%); a solid `bar-strip` (3px) milestone-colour strip on the left edge. Token `--gp-bar-strip: 3px`.
 

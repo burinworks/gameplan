@@ -70,7 +70,7 @@ describe('ListTab colours', () => {
     mockFetch({ '/api/projects/ship': tree, '/api/settings': settings });
     mount(<ListTab slug="ship" />, '/p/ship/list');
     const row = (await screen.findByText('Draft the spec')).closest('tr')!;
-    expect((row.querySelector('.pl-area__swatch') as HTMLElement).style.background).toBe('var(--gp-p2)');
+    expect((row.querySelector('.pl-area__swatch') as HTMLElement).style.background).toBe('rgb(217, 137, 43)'); // AUTO_ORDER[1], #D9892B
   });
 });
 

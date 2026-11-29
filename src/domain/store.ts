@@ -143,6 +143,20 @@ export type ProjectFields = Partial<{
 /** Milestone colours, handed out in order within a project. */
 export const MILESTONE_PALETTE = ['#6E7CF5', '#D9892B', '#3FA796', '#B66AD0', '#7A8B99', '#E07A5F', '#4E9BD6', '#9AA24A'];
 
+/**
+ * Fills the gaps of a list of colours (null = none yet) with the first palette colour no other entry
+ * uses, in list order, the way milestones get theirs. Past eight, the palette wraps.
+ */
+export function autoColours(colours: (string | null)[]): string[] {
+  const used = colours.filter((c): c is string => !!c).map((c) => hexColor(c).toLowerCase());
+  return colours.map((c) => {
+    if (c) return hexColor(c);
+    const free = MILESTONE_PALETTE.find((p) => !used.includes(p.toLowerCase())) ?? MILESTONE_PALETTE[used.length % MILESTONE_PALETTE.length]!;
+    used.push(free.toLowerCase());
+    return free;
+  });
+}
+
 const PALETTE = ['#2F6BF0', '#E5484D', '#30A46C', '#F76B15', '#8E4EC6', '#12A594', '#D6409F', '#FFB224'];
 
 const TASK_COLS: Record<keyof TaskFields, string> = {
@@ -555,11 +569,12 @@ export class Store {
         now,
       );
       const seen = new Set<string>();
+      const colours = autoColours(areaList.map((a) => a.color ?? null));
       areaList.forEach((a, i) => {
         const an = text('area name', a.name);
         if (seen.has(an.toLowerCase())) throw new GameplanError('invalid', `duplicate area "${an}"`);
         seen.add(an.toLowerCase());
-        this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), id, an, a.color ?? null, i);
+        this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), id, an, colours[i]!, i);
       });
       const p = this.projectById(id);
       this.record(c, {
@@ -659,14 +674,12 @@ export class Store {
       this.q('UPDATE tasks SET area_id = NULL WHERE area_id = ?').run(a.id);
       this.q('DELETE FROM areas WHERE id = ?').run(a.id);
     }
+    // Every area ends up with a colour: one sent or kept wins, the rest take the next unused palette colour.
+    const colours = autoColours(list.map((a) => (a.id && a.color === undefined ? byId.get(a.id)!.color : (a.color ?? null))));
     list.forEach((a, i) => {
       const name = a.name.trim();
-      if (a.id) {
-        const old = byId.get(a.id)!;
-        this.q('UPDATE areas SET name = ?, color = ?, ord = ? WHERE id = ?').run(name, a.color === undefined ? old.color : a.color, i, a.id);
-      } else {
-        this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), projectId, name, a.color ?? null, i);
-      }
+      if (a.id) this.q('UPDATE areas SET name = ?, color = ?, ord = ? WHERE id = ?').run(name, colours[i]!, i, a.id);
+      else this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), projectId, name, colours[i]!, i);
     });
     const before = current.map((a) => ({ id: a.id, name: a.name, color: a.color }));
     const after = this.areasOf(projectId).map((a) => ({ id: a.id, name: a.name, color: a.color }));

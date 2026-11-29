@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import { useAddDependency, useProject, useReschedule, useSettings } from '../../api/hooks';
 import type { TreeTask } from '../../api/types';
 import { today as todayStr } from '../../app/today';
+import { areaColour } from '../../lib/areaColour';
 import { fmtDate } from '../../lib/format';
 import { useSearch } from 'wouter';
 import { parsePane } from '../../app/routes';
@@ -125,7 +126,7 @@ export function TimelineTab({
                 label: t.title,
                 start: s,
                 end: e,
-                fill: t.area?.color ?? t.milestoneColor ?? m?.color ?? FALLBACK,
+                fill: t.area ? areaColour(t.area, tree.project.areas) : (t.milestoneColor ?? m?.color ?? FALLBACK),
                 strip: t.milestoneColor ?? m?.color ?? FALLBACK,
                 progress: t.progress.pct,
                 risk: risky,
@@ -176,7 +177,7 @@ export function TimelineTab({
         const ts = all.filter(({ t }) => (t.area?.id ?? NO_AREA) === b.id);
         if (!ts.length) continue;
         const area = tree.project.areas.find((a) => a.id === b.id);
-        const color = area ? (area.color ?? `var(--gp-p${(tree.project.areas.indexOf(area) % 8) + 1})`) : 'var(--gp-text3)';
+        const color = area ? areaColour(area, tree.project.areas) : 'var(--gp-text3)';
         const starts = ts.map(({ t }) => t.start ?? t.end).filter((d): d is string => !!d);
         const ends = ts.map(({ t }) => t.end ?? t.start).filter((d): d is string => !!d);
         const live = ts.filter(({ t }) => t.status !== 'cancelled');

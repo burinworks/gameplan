@@ -8,6 +8,7 @@ import { ListTab } from '../src/screens/project/ListTab';
 import { TimelineTab } from '../src/screens/project/TimelineTab';
 import { ProjectScreen } from '../src/screens/project/ProjectScreen';
 import { Pane } from '../src/pane/Pane';
+import { areaOptions } from '../src/pane/Details';
 import { mockFetch } from './setup';
 import { day, projectTree, settings, tasks } from './fixtures/project';
 
@@ -155,6 +156,30 @@ describe('Timeline tab layout', () => {
     expect(bar).toHaveClass('is-risk');
     expect(document.querySelector(`[data-risk-line="${tasks.spec.id}"]`)).not.toBeNull();
     expect(document.querySelector('[data-milestone="m1"]')).toHaveClass('is-risk');
+  });
+
+  it('an area without a stored colour fills the bar with the same palette colour the task pane shows, not the milestone colour', async () => {
+    const m1 = projectTree.milestones[0]!;
+    const bare = { id: 'a-t2', name: 'Test2', color: null };
+    const withArea = { ...tasks.spec, area: bare, areaId: 'a-t2' };
+    const tree = {
+      ...projectTree,
+      project: { ...projectTree.project, areas: [...projectTree.project.areas, { ...projectTree.project.areas[0]!, ...bare, ord: 1, tasks: 1 }] },
+      milestones: [{ ...m1, color: '#6E7CF5', tasks: m1.tasks.map((t) => (t.id === tasks.spec.id ? withArea : t)) }, ...projectTree.milestones.slice(1)],
+    };
+    mockFetch({ '/api/projects/ship': tree, '/api/settings': settings });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TimelineTab slug="ship" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
+    const bar = document.querySelector(`[data-bar="${tasks.spec.id}"]`) as HTMLElement;
+    const shown = areaOptions(tree.project.areas).find((o) => o.value === 'Test2')!.swatch;
+    expect(shown).toBe('#D9892B');
+    expect(bar.style.getPropertyValue('--bar-fill')).toBe(shown);
+    expect(bar.style.getPropertyValue('--bar-strip')).toBe('#6E7CF5');
   });
 
   it('a task without an area fills its bar with the milestone colour', async () => {

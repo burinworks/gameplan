@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useProject } from '../../api/hooks';
 import type { TreeMilestone, TreeTask } from '../../api/types';
 import { today as todayStr } from '../../app/today';
+import { areaColour } from '../../lib/areaColour';
 import { fmtDate, statusLabel } from '../../lib/format';
 import { usePaneNav } from '../../pane/Pane';
 import { Button, Chip, EmptyState, Icon } from '../../ui';
@@ -77,7 +78,7 @@ export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false, onResetFi
         tasks: shown(m.tasks),
       }));
     const all = (milestones ?? []).flatMap((m) => m.tasks);
-    const buckets = [...(areas ?? []).map((a, i) => ({ id: a.id, name: a.name, colour: a.color ?? `var(--gp-p${(i % 8) + 1})` })), { id: NO_AREA, name: 'No area', colour: undefined }];
+    const buckets = [...(areas ?? []).map((a) => ({ id: a.id, name: a.name, colour: areaColour(a, areas ?? []) })), { id: NO_AREA, name: 'No area', colour: undefined }];
     return buckets.flatMap((b) => {
       const ts = all.filter((t) => (t.area?.id ?? NO_AREA) === b.id);
       if (!ts.length) return [];
@@ -103,9 +104,7 @@ export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false, onResetFi
   }
 
   const isOpen = (g: ListGroup) => toggled[g.id] ?? !g.done;
-  // An area without its own colour takes the palette slot of its position, as in settings and the task pane.
-  const areaSlot = new Map((project.data?.project.areas ?? []).map((a, i) => [a.id, i]));
-  const areaColour = (a: { id: string; color: string | null }) => a.color ?? `var(--gp-p${((areaSlot.get(a.id) ?? 0) % 8) + 1})`;
+  const colourOf = (a: { id: string; color: string | null }) => areaColour(a, project.data?.project.areas ?? []);
 
   const filteredOut = groups.every((g) => g.tasks.length === 0);
   return (
@@ -187,7 +186,7 @@ export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false, onResetFi
                       <td role="cell" className="pl-area">
                         {t.area ? (
                           <>
-                            <span className="pl-area__swatch" aria-hidden="true" style={{ background: areaColour(t.area) }} />
+                            <span className="pl-area__swatch" aria-hidden="true" style={{ background: colourOf(t.area) }} />
                             <span className="pl-area__name">{t.area.name}</span>
                           </>
                         ) : (
