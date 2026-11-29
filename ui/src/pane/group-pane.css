@@ -1,0 +1,202 @@
+/* Milestone / area in the pane (S3) */
+.gp-gp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s14);
+  min-width: 0;
+}
+.gp-gp__head {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s6);
+}
+.gp-gp__kind {
+  flex: 1;
+  font-size: var(--gp-fs-meta);
+  line-height: var(--gp-lh-meta);
+  color: var(--gp-text2);
+}
+.gp-gp__edit {
+  width: var(--gp-control);
+  height: var(--gp-control);
+  border: 0;
+  padding: 0;
+  border-radius: var(--gp-r7);
+  display: grid;
+  place-items: center;
+  background: none;
+  color: var(--gp-text2);
+  box-shadow: var(--gp-fieldRing);
+  cursor: pointer;
+}
+.gp-gp__edit:hover {
+  background: var(--gp-sel);
+}
+.gp-gp__edit:focus-visible,
+.gp-gp__task:focus-visible {
+  outline: none;
+  box-shadow: var(--gp-focus);
+}
+.gp-gp__title {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s10);
+  min-width: 0;
+}
+.gp-gp__name {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--gp-fs-title);
+  line-height: var(--gp-lh-title);
+  font-weight: var(--gp-fw-semibold);
+  letter-spacing: var(--gp-tracking-title);
+  overflow-wrap: anywhere;
+}
+.gp-gp__mark {
+  flex: none;
+}
+.gp-gp__mark--milestone {
+  border-radius: var(--gp-r2);
+  transform: rotate(45deg);
+}
+.gp-gp__mark--area {
+  border-radius: var(--gp-r3);
+}
+.gp-gp__mark--lg {
+  width: var(--gp-iconChip);
+  height: var(--gp-iconChip);
+}
+.gp-gp__mark--sm {
+  width: var(--gp-swatch);
+  height: var(--gp-swatch);
+}
+
+.gp-gp__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s6);
+}
+.gp-gp__dates {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gp-s8);
+  font-size: var(--gp-fs-meta);
+  line-height: var(--gp-lh-meta);
+  color: var(--gp-text2);
+}
+.gp-gp__line {
+  height: var(--gp-lineH);
+  border-radius: var(--gp-lineR);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--line-color) var(--gp-line-track), transparent);
+}
+.gp-gp__line > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--gp-lineR);
+  background: var(--line-color);
+}
+
+.gp-gp__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s8);
+}
+.gp-gp__sechead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gp-gp__h {
+  margin: 0;
+  font-size: var(--gp-fs-section);
+  line-height: var(--gp-lh-section);
+  font-weight: var(--gp-fw-semibold);
+}
+.gp-gp__count {
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text3);
+}
+
+.gp-gp__task {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s8);
+  min-height: var(--gp-row);
+  padding: 0 var(--gp-s8);
+  margin: 0 calc(var(--gp-s8) * -1);
+  border: 0;
+  border-radius: var(--gp-r7);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.gp-gp__task:hover {
+  background: var(--gp-sel);
+}
+.gp-gp__swatch {
+  flex: none;
+  width: var(--gp-swatch);
+  height: var(--gp-swatch);
+  border-radius: var(--gp-r3);
+}
+.gp-gp__ttl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-gp__risk {
+  flex: none;
+  width: var(--gp-dot);
+  height: var(--gp-dot);
+  border-radius: 50%;
+  background: var(--gp-risk);
+}
+.gp-gp__meta {
+  flex: none;
+  font-size: var(--gp-fs-caption);
+  line-height: var(--gp-lh-caption);
+  color: var(--gp-text3);
+}
+.gp-gp__end {
+  min-width: calc(var(--gp-s22) * 2);
+  text-align: end;
+}
+
+/* quick task: a sel block, radius 10, padding 12 */
+.gp-gp__quick,
+.gp-gp__editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s8);
+  padding: var(--gp-s12);
+  border-radius: var(--gp-r10);
+  background: var(--gp-sel);
+}
+.gp-gp__editor {
+  background: none;
+  padding: 0;
+}
+.gp-gp__grid {
+  display: grid;
+  grid-template-columns: calc(var(--gp-s20) * 4 + var(--gp-s2)) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gp-s8);
+  font-size: var(--gp-fs-small);
+}
+.gp-gp__grid > :not(.gp-gp__lbl) {
+  justify-self: start;
+  max-width: 100%;
+}
+.gp-gp__lbl,
+.gp-gp__val {
+  color: var(--gp-text2);
+}
+.gp-gp__actions {
+  display: flex;
+  justify-content: flex-end;
+}

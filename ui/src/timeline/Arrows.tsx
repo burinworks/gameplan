@@ -24,6 +24,7 @@ export function Arrows({
   barH = BAR_H,
   pending,
   risks = [],
+  focusId,
 }: {
   links: ArrowLink[];
   pos: Map<string, ArrowPos>;
@@ -36,6 +37,8 @@ export function Arrows({
   pending?: { fromId: string; x: number; y: number; target: string | null } | null;
   /** Dashed risk lines (precomputed paths) from a bar that runs past its milestone to the diamond. */
   risks?: { id: string; d: string }[];
+  /** The selected task: arrows touching it use `arrow`, the rest `arrowDim`. Unset → every arrow uses `arrow`. */
+  focusId?: string;
 }) {
   const from = pending ? pos.get(pending.fromId) : undefined;
   return (
@@ -57,7 +60,8 @@ export function Arrows({
         const a = pos.get(l.fromId);
         const b = pos.get(l.toId);
         if (!a || !b) return null;
-        const stroke = l.bad ? 'var(--gp-risk)' : 'var(--gp-arrow)';
+        const touches = !focusId || l.fromId === focusId || l.toId === focusId;
+        const stroke = l.bad ? 'var(--gp-risk)' : touches ? 'var(--gp-arrow)' : 'var(--gp-arrowDim)';
         const { pts, head } = routeLink({ x2: a.x + a.w, y: a.y }, { x1: b.x, y: b.y }, pitch, barH);
         const [tx, ty] = pts[pts.length - 1]!;
         const back = CHEVRON * 0.7;

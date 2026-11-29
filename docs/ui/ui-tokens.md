@@ -52,6 +52,8 @@ No other sizes.
 | `weekend` | `rgba(0,0,0,.02)` | `rgba(255,255,255,.025)` |
 | `track` | `rgba(0,0,0,.09)` | `rgba(255,255,255,.12)` |
 | `arrow` | `rgba(0,0,0,.35)` | `rgba(255,255,255,.38)` |
+| `arrowDim` | `rgba(0,0,0,.2)` | `rgba(255,255,255,.2)` |
+| `line-track` (group line track tint) | `22%` | `28%` |
 | `text` | `#1d1d1f` | `#f2f2f4` |
 | `text2` | `#66666b` | `#a8a8ae` |
 | `text3` | `#6f6f74` | `#9a9aa0` |
@@ -141,3 +143,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 
 ## Layering (z-index)
 `base 0` · `timeline overlay 10` (today line, arrows) · `pane 20` · `menu 40` · `sheet 50` (+ scrim) · `tooltip 60`.
+
+## QA round 1 sizes
+
+`lineH 6px` / `lineR 3px` (group progress line) · `badgeH 16px` (filter count badge, `P1` bar chip) · `popW 340px` (Filters popover).

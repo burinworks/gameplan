@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import { barGeom, DAY_W, dayIndex, ROW_PITCH } from '../src/lib/timeline';
-import { Timeline, type TLBar, type TLLink, type TLRow } from '../src/timeline/Timeline';
+import { Timeline, type TLBar, type TLGroup, type TLLink, type TLRow } from '../src/timeline/Timeline';
 
 const FROM = '2026-11-16';
 const TO = '2027-01-10';
@@ -229,8 +229,8 @@ describe('Timeline', () => {
   it('collapses groups', () => {
     const rows: TLRow[] = [{ id: 'r', label: 'R', group: 'g', bars: [bar()] }];
     const onToggleGroup = vi.fn();
-    const { rerender } = setup(rows, { groups: [{ id: 'g', label: 'Milestone A', collapsed: false }], onToggleGroup });
-    fireEvent.click(screen.getByRole('button', { name: /Milestone A/ }));
+    const { rerender } = setup(rows, { groups: [{ id: 'g', kind: 'milestone', label: 'Milestone A', collapsed: false }], onToggleGroup });
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Milestone A' }));
     expect(onToggleGroup).toHaveBeenCalledWith('g');
     rerender(
       <Timeline
@@ -240,7 +240,7 @@ describe('Timeline', () => {
         today={TODAY}
         zoom="week"
         weekStart="mon"
-        groups={[{ id: 'g', label: 'Milestone A', collapsed: true }]}
+        groups={[{ id: 'g', kind: 'milestone', label: 'Milestone A', collapsed: true }]}
       />,
     );
     expect(document.querySelector('[data-bar]')).toBeNull();
@@ -256,7 +256,7 @@ describe('Timeline', () => {
     const rows: TLRow[] = [{ id: 'r', label: 'Task', meta: 'Nov 25', group: 'g', bars: [bar()] }];
     const { container } = setup(rows, {
       variant: 'project',
-      groups: [{ id: 'g', label: 'M4 · Launch', collapsed: false, due: 'Dec 12', mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: false } }],
+      groups: [{ id: 'g', kind: 'milestone', label: 'M4 · Launch', collapsed: false, due: 'Dec 12', mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: false } }],
     });
     expect((container.querySelector('.tl-labels') as HTMLElement).style.width).toBe('236px');
     expect(container.querySelector('.tl-group-due')?.textContent).toBe('Dec 12');
@@ -266,7 +266,7 @@ describe('Timeline', () => {
   });
 
   it('a group with no rows still shows its header', () => {
-    setup([], { variant: 'project', groups: [{ id: 'g', label: 'Empty one', collapsed: false }] });
+    setup([], { variant: 'project', groups: [{ id: 'g', kind: 'milestone', label: 'Empty one', collapsed: false }] });
     expect(screen.getByRole('button', { name: 'Empty one' })).toBeInTheDocument();
   });
 
@@ -322,25 +322,32 @@ describe('Timeline', () => {
     expect(el('b1').querySelector('[data-pct]')).toBeNull();
   });
 
-  it('names the milestone beside its diamond', () => {
+  it('puts the milestone percentage 12px right of its diamond (the name lives in the label column)', () => {
     const { container } = setup([], {
       variant: 'project',
-      groups: [{ id: 'g', label: 'M4 · Launch', collapsed: false, mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: false } }],
+      groups: [
+        {
+          id: 'g',
+          kind: 'milestone',
+          label: 'M4 · Launch',
+          collapsed: false,
+          mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: false },
+          line: { start: '2026-11-20', end: '2026-12-12', pct: 17, color: '#6E7CF5' },
+        },
+      ],
     });
-    const name = container.querySelector('[data-milestone-name="m"]') as HTMLElement;
-    expect(name.textContent).toBe('M4 · Launch');
+    const pct = container.querySelector('[data-group-pct="g"]') as HTMLElement;
+    expect(pct.textContent).toBe('17%');
     const d = container.querySelector('[data-milestone="m"]') as HTMLElement;
-    // left of the diamond, right-aligned against it
-    expect(parseFloat(name.style.right)).toBeGreaterThan(0);
-    const canvasW = parseFloat((container.querySelector('.tl-canvas') as HTMLElement).style.width);
-    expect(canvasW - parseFloat(name.style.right)).toBeLessThan(parseFloat(d.style.left));
+    expect(parseFloat(pct.style.left)).toBe(parseFloat(d.style.left) + 12);
+    expect(container.querySelector('[data-milestone-name]')).toBeNull();
   });
 
   it('a bar ending after its milestone gets the risk ring and a dashed line to the diamond', () => {
     const rows: TLRow[] = [{ id: 'r', label: 'Late one', group: 'g', bars: [bar({ risk: true, pastMark: 'm', start: '2026-12-01', end: '2026-12-20' })] }];
     const { container } = setup(rows, {
       variant: 'project',
-      groups: [{ id: 'g', label: 'M', collapsed: false, mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: true } }],
+      groups: [{ id: 'g', kind: 'milestone', label: 'M', collapsed: false, mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: true } }],
     });
     expect(el('b1')).toHaveClass('is-risk');
     const line = container.querySelector('[data-risk-line="b1"]') as SVGPathElement;
@@ -362,5 +369,121 @@ describe('Timeline', () => {
     expect(onRangeChange).toHaveBeenCalledWith(canvas.dataset.from, canvas.dataset.to);
     // the view does not jump: the added days on the left are added to the scroll position
     expect(sc.scrollLeft).toBe(dayIndex(canvas.dataset.from!, FROM) * DAY_W.week);
+  });
+});
+
+describe('Timeline groups (QA round 1)', () => {
+  const ms = (over: Partial<TLGroup> = {}): TLGroup => ({
+    id: 'g',
+    kind: 'milestone',
+    label: 'M4 · Launch',
+    collapsed: false,
+    due: 'Dec 12',
+    mark: { id: 'm', date: '2026-12-12', color: '#6E7CF5', risk: false },
+    line: { start: '2026-11-20', end: '2026-12-12', pct: 67, color: '#6E7CF5' },
+    ...over,
+  });
+  const inGroup = (b: TLBar, group?: string): TLRow => ({ id: b.id, label: b.label, group: group ?? 'g', bars: [b] });
+
+  it('draws the group progress line with the fill at pct and the diamond at due', () => {
+    setup([inGroup(bar())], { variant: 'project', groups: [ms()] });
+    const line = document.querySelector('[data-group-line="g"]') as HTMLElement;
+    expect(line).not.toBeNull();
+    expect((line.querySelector('[data-group-fill]') as HTMLElement).style.width).toBe('67%');
+    expect(line.style.left).toBe(`${dayIndex(FROM, '2026-11-20') * 13}px`);
+    expect(document.querySelector('[data-milestone="m"]')).not.toBeNull();
+    expect(document.querySelector('[data-group-pct="g"]')?.textContent).toBe('67%');
+  });
+
+  it('the chevron is the only collapse control; collapsed keeps the line and the diamond', () => {
+    const onToggleGroup = vi.fn();
+    const onOpenGroup = vi.fn();
+    const rows = [inGroup(bar())];
+    const { rerender } = setup(rows, { variant: 'project', groups: [ms()], onToggleGroup, onOpenGroup });
+    const chev = screen.getByRole('button', { name: 'Collapse M4 · Launch' });
+    expect(chev).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'M4 · Launch' }));
+    expect(onToggleGroup).not.toHaveBeenCalled();
+    expect(onOpenGroup).toHaveBeenCalledWith('g');
+    fireEvent.click(chev);
+    expect(onToggleGroup).toHaveBeenCalledWith('g');
+    rerender(<Timeline rows={rows} from={FROM} to={TO} today={TODAY} zoom="week" weekStart="mon" variant="project" groups={[ms({ collapsed: true, due: '1 task · Dec 12' })]} />);
+    expect(document.querySelector('[data-bar]')).toBeNull();
+    expect(document.querySelector('[data-row-label]')).toBeNull();
+    expect(document.querySelector('[data-group-line="g"]')).not.toBeNull();
+    expect(document.querySelector('[data-milestone="m"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Expand M4 · Launch' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('clicking the diamond opens the group', () => {
+    const onOpenGroup = vi.fn();
+    setup([inGroup(bar())], { variant: 'project', groups: [ms()], onOpenGroup });
+    fireEvent.click(document.querySelector('[data-milestone="m"]') as HTMLElement);
+    expect(onOpenGroup).toHaveBeenCalledWith('g');
+  });
+
+  it('links into a collapsed group end at the group row; links inside it disappear', () => {
+    const x = bar({ id: 'x', start: '2026-11-17', end: '2026-11-18' });
+    const a = bar({ id: 'a', start: '2026-11-20', end: '2026-11-22' });
+    const b = bar({ id: 'b', start: '2026-11-24', end: '2026-11-26' });
+    const rows: TLRow[] = [{ id: 'x', label: 'x', bars: [x] }, inGroup(a), inGroup(b)];
+    const links: TLLink[] = [
+      { fromId: 'x', toId: 'a', bad: false },
+      { fromId: 'x', toId: 'b', bad: false },
+      { fromId: 'a', toId: 'b', bad: false },
+    ];
+    setup(rows, { variant: 'project', links, groups: [ms({ collapsed: true })] });
+    expect([...document.querySelectorAll('[data-link]')].map((e) => e.getAttribute('data-link'))).toEqual(['x>group:g']);
+  });
+
+  it('area groups collapse the same way and show their pct after the line', () => {
+    const x = bar({ id: 'x', start: '2026-11-17', end: '2026-11-18' });
+    const a = bar({ id: 'a', start: '2026-11-20', end: '2026-11-22' });
+    const rows = [inGroup(x, 'other'), inGroup(a, 'area1')];
+    const area: TLGroup = { id: 'area1', kind: 'area', label: 'Docs', collapsed: true, due: '1 task', line: { start: '2026-11-20', end: '2026-11-22', pct: 50, color: '#4E9BD6' } };
+    const other: TLGroup = { id: 'other', kind: 'area', label: 'Web', collapsed: false };
+    setup(rows, { variant: 'project', links: [{ fromId: 'x', toId: 'a', bad: false }], groups: [other, area] });
+    expect(document.querySelector('[data-bar="a"]')).toBeNull();
+    expect(document.querySelector('[data-link="x>group:area1"]')).not.toBeNull();
+    const line = document.querySelector('[data-group-line="area1"]') as HTMLElement;
+    const pct = document.querySelector('[data-group-pct="area1"]') as HTMLElement;
+    expect(parseFloat(pct.style.left)).toBeGreaterThan(parseFloat(line.style.left) + parseFloat(line.style.width));
+    expect(document.querySelector('[data-milestone]')).toBeNull();
+  });
+
+  it('clicking a task name centres its bar and reports the task', () => {
+    const scrollTo = vi.fn();
+    const orig = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = scrollTo as never;
+    try {
+      const onFocusTask = vi.fn();
+      setup([inGroup(bar({ id: 't1' }))], { variant: 'project', groups: [ms()], onFocusTask });
+      const sc = document.querySelector('[data-timeline-scroll]') as HTMLElement;
+      Object.defineProperty(sc, 'clientWidth', { value: 100, configurable: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Draft the spec' }));
+      const g = barGeom('2026-11-20', '2026-11-30', FROM, TO, 13)!;
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: g.x + g.w / 2 - 50 }));
+      expect(onFocusTask).toHaveBeenCalledWith('t1');
+    } finally {
+      HTMLElement.prototype.scrollTo = orig;
+    }
+  });
+
+  it('arrows touching the selected task use the arrow colour, the rest arrowDim; none selected → all arrow', () => {
+    const a = bar({ id: 'a', start: '2026-11-17', end: '2026-11-18' });
+    const b = bar({ id: 'b', start: '2026-11-20', end: '2026-11-22' });
+    const c = bar({ id: 'c', start: '2026-11-24', end: '2026-11-26' });
+    const links: TLLink[] = [
+      { fromId: 'a', toId: 'b', bad: false },
+      { fromId: 'b', toId: 'c', bad: false },
+      { fromId: 'a', toId: 'c', bad: true },
+    ];
+    const stroke = (k: string) => document.querySelector(`[data-link="${k}"] path`)?.getAttribute('stroke');
+    const { rerender } = setup(rowOf(a, b, c), { links, selectedId: 'c' });
+    expect(stroke('a>b')).toBe('var(--gp-arrowDim)');
+    expect(stroke('b>c')).toBe('var(--gp-arrow)');
+    expect(stroke('a>c')).toBe('var(--gp-risk)');
+    rerender(<Timeline rows={rowOf(a, b, c)} links={links} from={FROM} to={TO} today={TODAY} zoom="week" weekStart="mon" />);
+    expect(stroke('a>b')).toBe('var(--gp-arrow)');
   });
 });

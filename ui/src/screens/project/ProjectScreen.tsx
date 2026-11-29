@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { useProject } from '../../api/hooks';
 import { paths, type ProjectTab } from '../../app/routes';
 import { usePaneNav } from '../../pane/Pane';
-import { Icon, Menu, Page, Segmented, Select } from '../../ui';
+import { useShortcut } from '../../app/shortcuts';
+import type { TimelineHandle } from '../../timeline/Timeline';
+import { Button, Icon, Menu, Page, Segmented, Select } from '../../ui';
 import { ListTab } from './ListTab';
 import { TimelineTab, type GroupBy } from './TimelineTab';
 import { TitleMenu } from './TitleMenu';
@@ -19,7 +21,10 @@ const TABS: { value: ProjectTab; label: string }[] = [
 type Zoom = 'day' | 'week' | 'month';
 type TimelineZoom = NonNullable<Parameters<typeof TimelineTab>[0]['zoom']>;
 
-export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) {
+/**
+ * `readOnly` (an archived project): no `+`, no Today (S14), and the timeline turns off dragging, linking and quick tasks.
+ */
+export function ProjectScreen({ slug, tab, readOnly = false }: { slug: string; tab: ProjectTab; readOnly?: boolean }) {
   const [, navigate] = useLocation();
   const search = useSearch();
   const { openNewTask, openNewMilestone } = usePaneNav();
@@ -27,6 +32,10 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
   const [zoom, setZoom] = useState<Zoom>('week');
   const [groupBy, setGroupBy] = useState<GroupBy>('milestone');
   const [actor, setActor] = useState<Actor>('all');
+  const timeline = useRef<TimelineHandle>(null);
+  const showToday = tab === 'timeline' && !readOnly;
+  const scrollToToday = () => timeline.current?.scrollToToday();
+  useShortcut('t', scrollToToday, { when: () => showToday });
 
   const firstOpen = project.data?.milestones.find((m) => m.status !== 'done');
   const goTab = (t: ProjectTab) => navigate(paths.project(slug, t) + (search ? `?${search}` : ''));
@@ -45,6 +54,8 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
     />
   );
 
+  // Header, right side (S1). Timeline: Filters · Today · Day/Week/Month · +. List: +. Updates: its actor filter.
+  // Kept as one block; `+` and Today are left out for a read-only (archived) project.
   const actions =
     tab === 'updates' ? (
       <Segmented
@@ -60,29 +71,30 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
     ) : (
       <>
         {tab === 'timeline' && (
-          <>
-            <Select
-              label="Group by"
-              value={groupBy}
-              onChange={(v) => setGroupBy(v === 'area' ? 'area' : 'milestone')}
-              options={[
-                { value: 'milestone', label: 'Milestone' },
-                { value: 'area', label: 'Area' },
-              ]}
-            />
-            <Segmented
-              label="Zoom"
-              options={[
-                { value: 'day', label: 'Day' },
-                { value: 'week', label: 'Week' },
-                { value: 'month', label: 'Month' },
-              ]}
-              value={zoom}
-              onChange={setZoom}
-            />
-          </>
+          <Select
+            label="Group by"
+            value={groupBy}
+            onChange={(v) => setGroupBy(v === 'area' ? 'area' : 'milestone')}
+            options={[
+              { value: 'milestone', label: 'Milestone' },
+              { value: 'area', label: 'Area' },
+            ]}
+          />
         )}
-        {add}
+        {showToday && <Button variant="secondary" icon="calendar" label="Today" onClick={scrollToToday} />}
+        {tab === 'timeline' && (
+          <Segmented
+            label="Zoom"
+            options={[
+              { value: 'day', label: 'Day' },
+              { value: 'week', label: 'Week' },
+              { value: 'month', label: 'Month' },
+            ]}
+            value={zoom}
+            onChange={setZoom}
+          />
+        )}
+        {!readOnly && add}
       </>
     );
 
@@ -95,7 +107,7 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
       toolbar={<Segmented label="Project views" options={TABS} value={tab} onChange={goTab} />}
       actions={actions}
     >
-      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} groupBy={groupBy} />}
+      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} groupBy={groupBy} readOnly={readOnly} timelineRef={timeline} />}
       {tab === 'list' && <ListTab slug={slug} />}
       {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} />}
     </Page>

@@ -15,6 +15,7 @@ import {
   addDays,
   assignLanes,
   barExtent,
+  collapseLinks,
   barGeom,
   dayIndex,
   dayWidth,
@@ -74,10 +75,13 @@ export interface TLLink {
 
 export interface TLGroup {
   id: string;
+  kind: 'milestone' | 'area';
   label: string;
   collapsed: boolean;
-  /** Text at the right of the group row, e.g. a milestone's due date. */
+  /** Text at the right of the group row: a milestone's due date, or `3 tasks · Dec 26` when collapsed. */
   due?: string;
+  /** The group's progress line in the plane (6px, track = colour at 22%, fill = colour for `pct`%). */
+  line?: { start: string; end: string; pct: number; color: string };
   /** A diamond drawn on the group row at this date (a milestone's due date), with the group's name beside it. */
   mark?: { id: string; date: string; color: string; risk: boolean };
   /** Colour chip left of the group label (a milestone's colour). */
@@ -96,6 +100,12 @@ export interface TimelineProps {
   showWeekends?: boolean;
   groups?: TLGroup[];
   onToggleGroup?: (groupId: string) => void;
+  /** Click on a group's name or its diamond. Without it the name button toggles the group. */
+  onOpenGroup?: (groupId: string) => void;
+  /** Group whose name button shows as selected (its pane is open). */
+  selectedGroupId?: string;
+  /** Click on a task's name in the label column: the timeline centres the bar first, then calls this with the row id. */
+  onFocusTask?: (rowId: string) => void;
   onOpen?: (barId: string) => void;
   /** Reject to snap the bar back; the message comes from the shared error line, not the timeline. */
   onReschedule?: (barId: string, dates: Dates) => Promise<unknown> | void;
@@ -116,23 +126,20 @@ export interface TimelineProps {
 
 export interface TimelineHandle {
   scrollToToday: () => void;
+  /** Smoothly scrolls so the bar's centre sits in the middle of the visible plane, and brings its row into view. */
+  centreOn: (barId: string) => void;
 }
+
+/** Arrow anchor id of a group row (links into a collapsed group end here). */
+export const groupAnchor = (groupId: string): string => `group:${groupId}`;
 
 const LINK_GAP = LABEL_GAP;
 const LABEL_W: Record<TimelineVariant, number> = { home: 170, project: 236 };
 /** Half the group diamond's diagonal (an 11px square turned 45°). */
 const MARK_R = 8;
 
-/**
- * The milestone's name sits just left of its diamond (so a risk line leaving the diamond to the right never
- * crosses it); with too little room on the left it goes to the right instead.
- */
-function nameStyle(mx: number, totalW: number): CSSProperties {
-  const edge = mx - MARK_R - 6;
-  if (edge >= NAME_MIN_W) return { right: `${totalW - edge}px`, maxWidth: `${edge - 4}px`, textAlign: 'right' };
-  return { left: `${mx + MARK_R + 6}px`, maxWidth: `${Math.max(0, totalW - mx - MARK_R - 10)}px` };
-}
-const NAME_MIN_W = 96;
+/** The group's `NN%` sits this far right of the diamond's centre, or of the line's end for areas. */
+const PCT_GAP = 12;
 
 const minDate = (a: string, b: string): string => (a < b ? a : b);
 const maxDate = (a: string, b: string): string => (a > b ? a : b);
@@ -280,6 +287,9 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     showWeekends = false,
     groups = [],
     onToggleGroup,
+    onOpenGroup,
+    selectedGroupId,
+    onFocusTask,
     onOpen,
     onReschedule,
     onLink,
@@ -305,6 +315,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
   const totalW = (last + 1) * dayW;
 
   const scroller = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const [leftIdx, setLeftIdx] = useState(0);
@@ -408,13 +419,35 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     return { items: out, bodyH: y, laneOf };
   }, [rows, groups, groupById, from, to, dayW, pitch, groupH]);
 
+  /** Where a group's line and diamond sit in the plane (x in px from the first day). */
+  const groupGeom = useCallback(
+    (g: TLGroup): { line?: { x: number; w: number }; mx?: number } => {
+      const lastIdx = dayIndex(from, to);
+      const mk = g.mark;
+      const mi = mk ? dayIndex(from, mk.date) : -1;
+      const mx = mk && mi >= 0 && mi <= lastIdx ? mi * dayW + dayW / 2 : undefined;
+      if (!g.line || g.line.end < g.line.start) return { mx };
+      const s = Math.max(0, dayIndex(from, g.line.start));
+      const e = Math.min(lastIdx, dayIndex(from, g.line.end));
+      if (e < 0 || s > lastIdx) return { mx };
+      const x = s * dayW;
+      // A milestone's line runs into the centre of its diamond.
+      const x2 = mx !== undefined && mk!.date === g.line.end ? mx : (e + 1) * dayW;
+      return { line: { x, w: Math.max(0, x2 - x) }, mx };
+    },
+    [from, to, dayW],
+  );
+
   const pos = useMemo(() => {
     const m = new Map<string, ArrowPos>();
     for (const it of items) {
       if (it.kind === 'group') {
-        const mk = it.group.mark;
-        const i = mk ? dayIndex(from, mk.date) : -1;
-        if (mk && i >= 0 && i <= dayIndex(from, to)) m.set(mk.id, { x: i * dayW + dayW / 2, w: 0, y: it.y + it.h / 2 });
+        const y = it.y + it.h / 2;
+        const gg = groupGeom(it.group);
+        if (it.group.mark && gg.mx !== undefined) m.set(it.group.mark.id, { x: gg.mx, w: 0, y });
+        // Links into a collapsed group end at the line's start; links out of it leave from the diamond / line end.
+        if (gg.line) m.set(groupAnchor(it.group.id), { x: gg.line.x, w: Math.max(gg.line.w, (gg.mx ?? 0) - gg.line.x), y });
+        else if (gg.mx !== undefined) m.set(groupAnchor(it.group.id), { x: gg.mx, w: 0, y });
         continue;
       }
       for (const b of it.row.bars) {
@@ -424,7 +457,15 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
       }
     }
     return m;
-  }, [items, laneOf, effective, from, to, dayW, pitch]);
+  }, [items, laneOf, effective, from, to, dayW, pitch, groupGeom]);
+
+  // Links touching tasks of a collapsed group are re-routed to that group's row (duplicates merge, self-links drop).
+  const shownLinks = useMemo(() => {
+    const groupOf = new Map<string, string>();
+    for (const r of rows) if (r.group && groupById.has(r.group)) for (const b of r.bars) groupOf.set(b.id, r.group);
+    const collapsed = new Set(groups.filter((g) => g.collapsed).map((g) => g.id));
+    return collapsed.size ? collapseLinks(links, groupOf, collapsed, groupAnchor) : links;
+  }, [rows, links, groups, groupById]);
 
   // Dashed risk lines: from the end of each visible bar that runs past its milestone, up to that diamond.
   const riskLines = useMemo(() => {
@@ -460,7 +501,28 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     if (!el) return;
     el.scrollLeft = Math.max(0, tx - el.clientWidth * 0.25);
   }, [tx]);
-  useImperativeHandle(ref, () => ({ scrollToToday }), [scrollToToday]);
+  const centreOn = useCallback(
+    (barId: string) => {
+      const el = scroller.current;
+      const p = pos.get(barId);
+      if (!el || !p) return;
+      const left = Math.max(0, p.x + p.w / 2 - el.clientWidth / 2);
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
+      else el.scrollLeft = left;
+      // Vertical: the label column and the plane scroll together in .tl-main.
+      const main = mainRef.current;
+      if (main && main.clientHeight > 0) {
+        const top = HEADER_H + p.y - pitch / 2;
+        const bottom = HEADER_H + p.y + pitch / 2;
+        if (top - HEADER_H < main.scrollTop || bottom > main.scrollTop + main.clientHeight) {
+          main.scrollTop = Math.max(0, p.y - main.clientHeight / 2 + HEADER_H);
+        }
+      }
+    },
+    [pos, pitch],
+  );
+  useImperativeHandle(ref, () => ({ scrollToToday, centreOn }), [scrollToToday, centreOn]);
   useLayoutEffect(() => {
     if (initialScrollToToday) scrollToToday();
     // first render only
@@ -524,7 +586,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
 
   return (
     <div className={`tl tl--${variant} tl--${zoom}`} style={style}>
-      <div className="tl-main">
+      <div className="tl-main" ref={mainRef}>
         <div className="tl-body">
           <div className="tl-labels" style={{ width: labelWidth }}>
             <div className="tl-labels-head" style={{ height: HEADER_H }}>
@@ -534,30 +596,50 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
             </div>
             {items.map((it) =>
               it.kind === 'group' ? (
-                <button
-                  key={`g:${it.group.id}`}
-                  type="button"
-                  className="tl-group"
-                  style={{ height: it.h }}
-                  aria-expanded={!it.group.collapsed}
-                  aria-label={it.group.label}
-                  onClick={() => onToggleGroup?.(it.group.id)}
-                >
-                  <Chevron open={!it.group.collapsed} />
-                  {it.group.swatch && <span className="tl-gswatch" style={{ background: it.group.swatch }} aria-hidden="true" />}
-                  <span className="tl-group-label" dir="auto" title={it.group.label}>
-                    {it.group.label}
-                  </span>
+                <div key={`g:${it.group.id}`} className="tl-group" data-group={it.group.id} style={{ height: it.h }}>
+                  <button
+                    type="button"
+                    className="tl-gchev"
+                    aria-expanded={!it.group.collapsed}
+                    aria-label={`${it.group.collapsed ? 'Expand' : 'Collapse'} ${it.group.label}`}
+                    onClick={() => onToggleGroup?.(it.group.id)}
+                  >
+                    <Chevron open={!it.group.collapsed} />
+                  </button>
+                  <button
+                    type="button"
+                    className={it.group.id === selectedGroupId ? 'tl-gbtn is-selected' : 'tl-gbtn'}
+                    aria-haspopup={onOpenGroup ? 'dialog' : undefined}
+                    onClick={() => (onOpenGroup ? onOpenGroup(it.group.id) : onToggleGroup?.(it.group.id))}
+                  >
+                    {it.group.swatch && (
+                      <span className={it.group.kind === 'area' ? 'tl-gsquare' : 'tl-gswatch'} style={{ background: it.group.swatch }} aria-hidden="true" />
+                    )}
+                    <span className="tl-group-label" dir="auto" title={it.group.label}>
+                      {it.group.label}
+                    </span>
+                  </button>
                   {it.group.due && <span className="tl-rowmeta tl-group-due">{it.group.due}</span>}
-                </button>
+                </div>
               ) : (
                 <div key={it.row.id} className={it.row.id === selectedRow ? 'tl-rowlabel is-selected' : 'tl-rowlabel'} style={{ height: it.h }}>
                   {it.row.swatch && <span className="tl-swatch" style={{ background: it.row.swatch }} aria-hidden="true" />}
                   {variant === 'project' ? (
                     <>
-                      <span className="tl-rowtitle" data-row-label dir="auto" title={it.row.label}>
+                      <button
+                        type="button"
+                        className="tl-rowtitle"
+                        data-row-label
+                        dir="auto"
+                        title={it.row.label}
+                        onClick={() => {
+                          const barId = it.row.bars[0]?.id;
+                          if (barId) centreOn(barId);
+                          onFocusTask?.(it.row.id);
+                        }}
+                      >
                         {it.row.label}
-                      </span>
+                      </button>
                       {it.row.dot === 'risk' && <span className="tl-dot" role="img" aria-label="At risk" />}
                       {it.row.meta && <span className="tl-rowmeta">{it.row.meta}</span>}
                     </>
@@ -612,30 +694,38 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
               )}
               {items.map((it) => {
                 if (it.kind === 'group') {
-                  const mk = it.group.mark;
-                  const i = mk ? dayIndex(from, mk.date) : -1;
-                  const mx = i * dayW + dayW / 2;
+                  const g = it.group;
+                  const mk = g.mark;
+                  const gg = groupGeom(g);
+                  const pct = g.line ? Math.round(Math.min(100, Math.max(0, g.line.pct))) : undefined;
+                  // NN% sits 12px right of the diamond (milestones) or of the line's end (areas).
+                  const pctX = gg.mx !== undefined ? gg.mx + PCT_GAP : gg.line ? gg.line.x + gg.line.w + PCT_GAP - 4 : undefined;
                   return (
-                    <div key={`g:${it.group.id}`} className="tl-trackrow is-group" style={{ top: HEADER_H + it.y, height: it.h }}>
-                      {mk && i >= 0 && i <= last && (
-                        <>
-                          <span
-                            className={mk.risk ? 'tl-gdiamond is-risk' : 'tl-gdiamond'}
-                            data-milestone={mk.id}
-                            role="img"
-                            aria-label={`${it.group.label} due`}
-                            style={{ left: mx, '--bar-color': mk.color } as CSSProperties}
-                          />
-                          <span
-                            className="tl-gname"
-                            data-milestone-name={mk.id}
-                            dir="auto"
-                            title={it.group.label}
-                            style={nameStyle(mx, totalW)}
-                          >
-                            {it.group.label}
-                          </span>
-                        </>
+                    <div key={`g:${g.id}`} className="tl-trackrow is-group" style={{ top: HEADER_H + it.y, height: it.h }}>
+                      {gg.line && g.line && (
+                        <div
+                          className="tl-gline"
+                          data-group-line={g.id}
+                          style={{ left: `${gg.line.x}px`, width: `${gg.line.w}px`, '--line-color': g.line.color } as CSSProperties}
+                        >
+                          <span className="tl-gline-fill" data-group-fill style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
+                      {mk && gg.mx !== undefined && (
+                        <button
+                          type="button"
+                          className={mk.risk ? 'tl-gdiamond is-risk' : 'tl-gdiamond'}
+                          data-milestone={mk.id}
+                          aria-label={`${g.label} due`}
+                          tabIndex={onOpenGroup ? 0 : -1}
+                          style={{ left: `${gg.mx}px`, '--bar-color': mk.color } as CSSProperties}
+                          onClick={() => onOpenGroup?.(g.id)}
+                        />
+                      )}
+                      {pct !== undefined && pctX !== undefined && (
+                        <span className="tl-gpct num" data-group-pct={g.id} style={{ left: `${pctX}px` }}>
+                          {pct}%
+                        </span>
                       )}
                     </div>
                   );
@@ -674,7 +764,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                 );
               })}
               <div className="tl-overlay" style={{ top: HEADER_H, height: bodyH }}>
-                <Arrows links={links} pos={pos} width={totalW} height={bodyH} pitch={pitch} barH={barH} pending={drag.link} />
+                <Arrows links={shownLinks} pos={pos} width={totalW} height={bodyH} pitch={pitch} barH={barH} pending={drag.link} focusId={selectedId} />
               </div>
             </div>
           </div>

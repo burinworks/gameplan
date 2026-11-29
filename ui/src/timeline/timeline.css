@@ -78,10 +78,11 @@
 }
 /* Project: group rows 12px in, task rows 32px in, one line each */
 .tl--project .tl-group {
-  padding: 0 var(--gp-s14) 0 var(--gp-s12);
+  gap: var(--gp-s4);
+  padding: 0 var(--gp-s12) 0 var(--gp-s8);
 }
 .tl--project .tl-rowlabel {
-  padding: 0 var(--gp-s14) 0 var(--gp-s32);
+  padding: 0 var(--gp-s12) 0 calc(var(--gp-s32) + var(--gp-s4));
 }
 .tl-rowlabel.is-selected {
   background: var(--gp-rowSel);
@@ -142,17 +143,66 @@
 
 .tl-group {
   width: 100%;
+  color: var(--gp-text);
+}
+/* chevron: the only collapse control */
+.tl-gchev,
+.tl-gbtn,
+.tl-gdiamond,
+.tl--project .tl-rowtitle {
   border: 0;
+  padding: 0;
   background: none;
   font: inherit;
-  text-align: start;
+  color: inherit;
   cursor: pointer;
-  color: var(--gp-text);
-  transition: background var(--gp-fast);
 }
-.tl-group:hover {
+.tl-gchev {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--gp-chip);
+  height: var(--gp-chip);
+  border-radius: var(--gp-r6);
+  color: var(--gp-text3);
+}
+.tl-gchev:hover {
   background: var(--gp-sel);
 }
+/* group name button: diamond (milestone) or square (area) + name, opens the group in the pane */
+.tl-gbtn {
+  flex: 1;
+  min-width: 0;
+  height: var(--gp-control);
+  padding: 0 var(--gp-s6);
+  border-radius: var(--gp-r7);
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s8);
+  text-align: start;
+  transition: background var(--gp-fast);
+}
+.tl-gbtn:hover,
+.tl-gbtn.is-selected {
+  background: var(--gp-sel);
+}
+.tl-gsquare {
+  flex: none;
+  width: var(--gp-swatch);
+  height: var(--gp-swatch);
+  border-radius: var(--gp-r2);
+}
+.tl--project .tl-rowtitle {
+  height: var(--gp-control);
+  text-align: start;
+}
+.tl--project .tl-rowlabel.is-selected .tl-rowtitle {
+  font-weight: var(--gp-fw-medium);
+}
+.tl-gchev:focus-visible,
+.tl-gbtn:focus-visible,
+.tl-gdiamond:focus-visible,
+.tl--project .tl-rowtitle:focus-visible,
 .tl-group:focus-visible,
 .tl-bar:focus-visible {
   outline: none;
@@ -174,10 +224,11 @@
   flex: none;
   display: inline-flex;
   color: var(--gp-text3);
+  transform: rotate(-90deg);
   transition: transform var(--gp-fast);
 }
 .tl-chev.is-open {
-  transform: rotate(90deg);
+  transform: none;
 }
 
 /* scroller: the only thing that scrolls horizontally */
@@ -300,12 +351,12 @@
 .tl-bar-label,
 .tl-pct,
 .tl-label-out,
-.tl-gname {
+.tl-gpct {
   z-index: calc(var(--gp-z-timeline) + 1);
 }
 /* free-standing text gets a soft halo in the surface colour so grid and risk lines stop short of the glyphs */
 .tl-label-out,
-.tl-gname,
+.tl-gpct,
 .tl-today-label {
   text-shadow:
     0 0 var(--gp-s2) var(--gp-panelSolid),
@@ -496,23 +547,39 @@
   margin: calc(var(--gp-iconChip) / -2) 0 0 calc(var(--gp-iconChip) / -2);
   border-radius: var(--gp-r2);
   background: var(--bar-color);
+  box-shadow: var(--gp-diamondHalo);
   transform: rotate(45deg);
+  z-index: calc(var(--gp-z-timeline) + 1);
 }
 .tl-gdiamond.is-risk {
   box-shadow: var(--gp-riskRing);
 }
-/* the milestone's name beside its diamond */
-.tl-gname {
+/* group progress line: track = colour at 22% (28% dark), fill = solid colour for pct% */
+.tl-gline {
+  position: absolute;
+  top: 50%;
+  height: var(--gp-lineH);
+  margin-top: calc(var(--gp-lineH) / -2);
+  border-radius: var(--gp-lineR);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--line-color) var(--gp-line-track), transparent);
+  pointer-events: none;
+}
+.tl-gline-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--gp-lineR);
+  background: var(--line-color);
+}
+.tl-gpct {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--gp-fs-meta);
-  line-height: var(--gp-lh-meta);
-  font-weight: var(--gp-fw-medium);
+  font-size: var(--gp-fs-micro);
+  line-height: var(--gp-lh-micro);
+  font-weight: var(--gp-fw-semibold);
   color: var(--gp-text2);
+  white-space: nowrap;
   pointer-events: none;
 }
 /* milestone colour in the label column: a small rhombus, like the diamond on the track */
