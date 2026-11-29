@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
-import { useProject } from '../../api/hooks';
+import { useArchivedView, useProject } from '../../api/hooks';
 import { paths, type ProjectTab } from '../../app/routes';
 import { usePaneNav } from '../../pane/Pane';
 import { Icon, Menu, Page, Segmented, Select } from '../../ui';
 import { ListTab } from './ListTab';
 import { TimelineTab, type GroupBy } from './TimelineTab';
+import { ArchivedBanner } from './ArchivedBanner';
 import { TitleMenu } from './TitleMenu';
 import { UpdatesTab, type Actor } from './UpdatesTab';
 import './project.css';
@@ -24,6 +25,8 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
   const search = useSearch();
   const { openNewTask, openNewMilestone } = usePaneNav();
   const project = useProject(slug);
+  // Archived: read-only (no + menu, banner under the header).
+  const readOnly = useArchivedView();
   const [zoom, setZoom] = useState<Zoom>('week');
   const [groupBy, setGroupBy] = useState<GroupBy>('milestone');
   const [actor, setActor] = useState<Actor>('all');
@@ -82,7 +85,7 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
             />
           </>
         )}
-        {add}
+        {!readOnly && add}
       </>
     );
 
@@ -95,9 +98,10 @@ export function ProjectScreen({ slug, tab }: { slug: string; tab: ProjectTab }) 
       toolbar={<Segmented label="Project views" options={TABS} value={tab} onChange={goTab} />}
       actions={actions}
     >
-      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} groupBy={groupBy} />}
-      {tab === 'list' && <ListTab slug={slug} />}
-      {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} />}
+      {readOnly && project.data && <ArchivedBanner project={project.data.project} />}
+      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} groupBy={groupBy} readOnly={readOnly} />}
+      {tab === 'list' && <ListTab slug={slug} readOnly={readOnly} />}
+      {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} readOnly={readOnly} />}
     </Page>
   );
 }

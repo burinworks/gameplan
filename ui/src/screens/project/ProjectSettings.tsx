@@ -2,17 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../api/client';
-import { useConfigureProject, useProject, useUpdateMilestone } from '../../api/hooks';
+import { ApiError } from '../../api/client';
+import { useConfigureProject, useCreateMilestone, useProject, useUpdateMilestone, type MilestoneBody } from '../../api/hooks';
 import type { ConfigureProjectBody } from '../../api/hooks';
-import type { Executor, Priority, ProjectTree } from '../../api/types';
+import type { Executor, Priority, ProjectTree, TreeMilestone } from '../../api/types';
+import { useArchivedFlag } from '../../app/archived';
 import { paths } from '../../app/routes';
-import { today } from '../../app/today';
 import { useDraft } from '../../lib/draft';
-import { fmtDate } from '../../lib/format';
-import { Button, ColourPicker, Field, Icon, Page, Segmented } from '../../ui';
+import { Button, ColourPicker, DateField, Field, Icon, Page, Segmented } from '../../ui';
 import { AUTO_ORDER } from '../../lib/palette';
 import { nextColour, repoFields } from '../../sheets/NewProject';
-import { ArchiveProjectSheet } from './ArchiveProjectSheet';
+import { DangerZone } from './DangerZone';
 import './project-settings.css';
 
 const PRIORITY: { value: Priority; label: string }[] = [
@@ -42,14 +42,17 @@ function SettingRow({ label, id, children }: { label: string; id?: string; child
   );
 }
 
-function SetPanel({ title, className, aside, children }: { title: string; className?: string; aside?: ReactNode; children: ReactNode }) {
+/** A settings panel; `disabled` (an archived project) turns every control in it off. */
+function SetPanel({ title, className, aside, disabled, children }: { title: string; className?: string; aside?: ReactNode; disabled?: boolean; children: ReactNode }) {
   return (
     <section className={`ps-panel${className ? ` ${className}` : ''}`} aria-label={title}>
       <div className="ps-panel__head">
         <h2 className="ps-panel__title">{title}</h2>
         {aside}
       </div>
-      {children}
+      <fieldset className="ps-fieldset" disabled={disabled}>
+        {children}
+      </fieldset>
     </section>
   );
 }
@@ -101,22 +104,73 @@ function InlineName({ label, value, onSave }: { label: string; value: string; on
   );
 }
 
+/**
+ * One milestone row: colour diamond (opens the picker), name, Start and Due. A refused date (start after due) shows the
+ * engine's message under the row; the field keeps the server value.
+ */
+function MilestoneRow({ m, onSave }: { m: TreeMilestone; onSave: (patch: Partial<MilestoneBody>) => Promise<unknown> }) {
+  const [error, setError] = useState<string | null>(null);
+  const save = (patch: Partial<MilestoneBody>) =>
+    onSave(patch).then(
+      () => setError(null),
+      (e: unknown) => {
+        setError(e instanceof ApiError || e instanceof Error ? e.message : 'Could not save');
+        throw e;
+      },
+    );
+  const name = useDraft(m.name, (v) => {
+    const t = v.trim();
+    return !t || t === m.name ? Promise.reject(new Error('nothing to save')) : save({ name: t });
+  });
+  return (
+    <div className={`ps-ms__item${m.status === 'done' ? ' is-done' : ''}`}>
+      <div className="ps-ms__row">
+        <span className="ps-ms__colour">
+          <ColourPicker label={`Colour of ${m.name}`} caption="Milestone colour" value={m.color ?? AUTO_ORDER[0]!.hex} onChange={(color) => void save({ color }).catch(() => undefined)} />
+        </span>
+        <input
+          className="ps-ms__name"
+          dir="auto"
+          aria-label={`Name of ${m.name}`}
+          value={name.value}
+          onChange={(e) => name.set(e.target.value)}
+          onFocus={name.bind.onFocus}
+          onBlur={name.bind.onBlur}
+          onKeyDown={(e) => !e.nativeEvent.isComposing && name.bind.onKeyDown(e)}
+        />
+        <div className="ps-ms__date">
+          <DateField label={`Start of ${m.name}`} value={m.start ?? ''} onChange={(start) => void save({ start }).catch(() => undefined)} />
+        </div>
+        <div className="ps-ms__date">
+          <DateField label={`Due of ${m.name}`} value={m.due ?? ''} onChange={(due) => void save({ due }).catch(() => undefined)} />
+        </div>
+      </div>
+      {error && (
+        <p className="ps-ms__error" role="alert" dir="auto">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A colour swatch button that opens the shared 39-colour picker. */
 export function ColourButton({ label, caption, value, onChange }: { label: string; caption: string; value: string; onChange: (hex: string) => void }) {
   return <ColourPicker label={label} caption={caption} value={value} onChange={onChange} />;
 }
 
 export function ProjectSettings({ slug }: { slug: string }) {
-  const proj = useProject(slug);
+  const archived = useArchivedFlag(slug);
+  const proj = useProject(slug, { archived });
   const configure = useConfigureProject();
-  const updateMilestone = useUpdateMilestone();
+  const updateMilestone = useUpdateMilestone({ inlineError: true });
+  const createMilestone = useCreateMilestone();
   const qc = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
   const [newArea, setNewArea] = useState<string | null>(null);
+  const [newMilestone, setNewMilestone] = useState<string | null>(null);
   const dragFrom = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const now = today();
 
   const p = proj.data?.project;
   if (!p) return <section className="gp-page" aria-label="Project settings" />;
@@ -162,6 +216,13 @@ export function ProjectSettings({ slug }: { slug: string }) {
     quiet(editAreas((list) => (list.some((a) => a.name.toLowerCase() === n.toLowerCase()) ? null : [...list, { name: n, color: nextColour(list.map((a) => a.color)) }])));
   };
 
+  const addMilestone = () => {
+    const n = (newMilestone ?? '').trim();
+    if (!n) return;
+    setNewMilestone(null);
+    createMilestone.mutate({ slug, body: { name: n } });
+  };
+
   const handleKey = (e: KeyboardEvent, id: string) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
@@ -185,16 +246,13 @@ export function ProjectSettings({ slug }: { slug: string }) {
     return saveAsync({ github: null, repo: null });
   };
 
-  // Done and dropped are engine-only states; the UI treats anything not active as parked.
-  const active = p.status === 'active';
-
   return (
     <Page
       label="Project settings"
       padded
       title={
         <>
-          <Link className="ps-crumb" href={paths.project(slug)} dir="auto">
+          <Link className="ps-crumb" href={archived ? paths.archivedProject(slug) : paths.project(slug)} dir="auto">
             {p.name}
           </Link>
           <span className="ps-crumb__sep" aria-hidden="true">
@@ -206,68 +264,52 @@ export function ProjectSettings({ slug }: { slug: string }) {
     >
       <div className="ps-cols">
         <div className="ps-col">
-          <SetPanel title="General">
+          <SetPanel title="General" disabled={archived}>
             <div className="ps-grid">
               <SettingRow label="Name">
                 <TextSetting label="Name" value={p.name} nullable={false} onSave={(v) => (v ? saveAsync({ name: v }) : Promise.reject(new Error('empty name')))} />
               </SettingRow>
-              <SettingRow label="Status">
-                <div className="ps-status">
-                  <span className={`ps-state${active ? '' : ' is-paused'}`}>
-                    <span className="ps-state__dot" aria-hidden="true" />
-                    {active ? 'Active' : 'Paused'}
-                  </span>
-                  <span className="ps-status__actions">
-                    <button type="button" className="ps-btn" onClick={() => save({ status: active ? 'paused' : 'active' })}>
-                      {active ? 'Pause' : 'Resume'}
-                    </button>
-                    <button type="button" className="ps-btn ps-btn--danger" aria-label="Archive project" onClick={() => setConfirming(true)}>
-                      Archive
-                    </button>
-                  </span>
-                </div>
-              </SettingRow>
-              <SettingRow label="Priority">
-                <Segmented label="Priority" options={PRIORITY} value={p.defaultPriority} onChange={(defaultPriority) => save({ defaultPriority })} />
-              </SettingRow>
-              <SettingRow label="Done by">
-                <Segmented label="Done by" options={EXECUTOR} value={p.defaultExecutor} onChange={(defaultExecutor) => save({ defaultExecutor })} />
-              </SettingRow>
-            </div>
-            <p className="ps-hint">Priority and Done by are the defaults for new tasks.</p>
-          </SetPanel>
-
-          <SetPanel title="Links">
-            <div className="ps-grid">
               <SettingRow label="Repository">
                 <TextSetting label="Repository" value={repoShown} placeholder="owner/repo or URL" onSave={saveRepo} />
               </SettingRow>
+              <SettingRow label="New task priority">
+                <Segmented label="Priority" options={PRIORITY} value={p.defaultPriority} onChange={(defaultPriority) => save({ defaultPriority })} />
+              </SettingRow>
+              <SettingRow label="New task done by">
+                <Segmented label="Done by" options={EXECUTOR} value={p.defaultExecutor} onChange={(defaultExecutor) => save({ defaultExecutor })} />
+              </SettingRow>
+            </div>
+          </SetPanel>
+
+          <SetPanel title="Milestones" className="ps-panel--list" disabled={archived}>
+            <div className="ps-ms">
+              {milestones.length > 0 && (
+                <div className="ps-ms__head" aria-hidden="true">
+                  <span />
+                  <span>Name</span>
+                  <span>Start</span>
+                  <span>Due</span>
+                </div>
+              )}
+              {milestones.map((m) => (
+                <MilestoneRow key={m.id} m={m} onSave={(patch) => updateMilestone.mutateAsync({ id: m.id, patch })} />
+              ))}
+              {newMilestone === null ? (
+                <button type="button" className="ps-addrow" onClick={() => setNewMilestone('')}>
+                  <Icon name="plus" size={14} />
+                  Add milestone
+                </button>
+              ) : (
+                <div className="ps-addfield">
+                  <Field label="New milestone" value={newMilestone} onChange={setNewMilestone} onEnter={addMilestone} placeholder="New milestone" submitHint="Add" autoFocus />
+                </div>
+              )}
             </div>
           </SetPanel>
         </div>
 
         <div className="ps-col">
-          <SetPanel title="Milestones" className="ps-panel--list">
-            {milestones.length === 0 ? (
-              <p className="ps-empty">No milestones yet. Add one from the timeline.</p>
-            ) : (
-              <ul className="ps-list" aria-label="Milestones">
-                {milestones.map((m) => (
-                  <li key={m.id} className={`ps-item${m.status === 'done' ? ' is-done' : ''}`}>
-                    <ColourButton label={`Colour of ${m.name}`} caption="Milestone colour" value={m.color ?? AUTO_ORDER[0]!.hex} onChange={(color) => updateMilestone.mutate({ id: m.id, patch: { color } })} />
-                    <span className="ps-item__name" dir="auto" title={m.name}>
-                      {m.name}
-                    </span>
-                    <span className="ps-item__meta num">{m.due ? fmtDate(m.due, now) : 'No date'}</span>
-                    <span className="ps-item__count num">{m.tasks.length === 1 ? '1 task' : `${m.tasks.length} tasks`}</span>
-                    <span className="ps-item__end" aria-hidden="true" />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SetPanel>
-
-          <SetPanel title="Areas" className="ps-panel--list">
+          <SetPanel title="Areas" className="ps-panel--list" disabled={archived}>
             <div className="ps-areas">
               {p.areas.map((a, i) => (
                 <div
@@ -334,10 +376,10 @@ export function ProjectSettings({ slug }: { slug: string }) {
               )}
             </div>
           </SetPanel>
+
+          <DangerZone project={p} archived={archived} />
         </div>
       </div>
-
-      {confirming && <ArchiveProjectSheet project={p} onClose={() => setConfirming(false)} />}
     </Page>
   );
 }

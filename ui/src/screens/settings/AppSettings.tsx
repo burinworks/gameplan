@@ -309,9 +309,6 @@ export function AppSettings() {
                   onChange={(v) => set('rescheduled_days', Number(v))}
                 />
               </SettingRow>
-              <SettingRow label="Show paused projects" error={errors.show_paused}>
-                {toggle('show_paused', 'Show paused projects')}
-              </SettingRow>
               <SettingRow label="Show weekends on timelines" error={errors.show_weekends}>
                 {toggle('show_weekends', 'Show weekends on timelines')}
               </SettingRow>

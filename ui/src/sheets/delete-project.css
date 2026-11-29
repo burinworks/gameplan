@@ -1,0 +1,30 @@
+/* Delete project sheet: 480px, one line of consequences, then the name field. */
+.gp-sheet:has(.dp) {
+  width: calc(var(--gp-s24) * 20);
+}
+.dp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s16);
+}
+.dp__line {
+  margin: 0;
+  color: var(--gp-text2);
+}
+.dp__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s6);
+}
+.dp__label {
+  font-size: var(--gp-fs-small);
+  line-height: var(--gp-lh-small);
+  color: var(--gp-text2);
+}
+.gp-btn--primary.dp__delete {
+  background: var(--gp-risk);
+}
+.gp-btn--primary.dp__delete:hover:not(:disabled),
+.gp-btn--primary.dp__delete:active:not(:disabled) {
+  background: color-mix(in srgb, var(--gp-risk) 85%, var(--gp-text));
+}

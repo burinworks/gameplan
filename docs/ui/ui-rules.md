@@ -3,7 +3,7 @@
 
 ## Layout
 - **Window:** radius 16, `win` glass, edge hairline + window shadow. Min size 1080×680; designed at 1440×900.
-- **Sidebar:** 232px fixed, padding 16/10, sits on the glass (no card). Order, top to bottom: traffic lights (22px gap below) · Home · Search · Inbox (count) · `Projects` label + `+` · project rows (expanded project shows its milestones nested below it, indented 18px) · Paused & archived (count) · spacer · Settings. Nothing else goes in the sidebar.
+- **Sidebar:** 232px fixed, padding 16/10, sits on the glass (no card). Order, top to bottom: traffic lights (22px gap below) · Home · Search · Inbox (count) · `Projects` label + `+` · project rows (expanded project shows its milestones nested below it, indented 18px) · Archived (count) · spacer · Settings. Nothing else goes in the sidebar.
 - **Card:** fills the rest, inset 8px top/right/bottom, radius 12. Content padding 24/32 top, 32 sides.
 - **Task pane:** 344px on the right edge of the card, `aside` tint, 1px `grid` left border, padding 18/20, gap 14. It opens for: a task, a new task, a new milestone. It never stacks; opening another replaces it.
 - **Sheets** (centered, 560px wide, radius 16) only for: New project, confirmations that destroy data. Everything else is inline or in the pane.
@@ -18,7 +18,7 @@
 | Project › Updates | What changed and who did it | Revert |
 | Inbox | Empty it | Triage each item |
 | Review | Approve or send back AI work | Approve |
-| Paused & archived | Bring things back | Restore |
+| Archived | Bring things back | Unarchive |
 | Settings (app) | Configure once | — |
 | Menu bar menu | Capture and glance | Enter to capture |
 

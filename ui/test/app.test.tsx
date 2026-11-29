@@ -11,7 +11,7 @@ function setup(path: string, searchPath = '') {
   mockFetch({
     '/api/projects': [],
     '/api/inbox': { count: 0, items: [] },
-    '/api/overview': { paused: [], archived: [], count: 0 },
+    '/api/overview': { archived: [], count: 0 },
     '/api/settings': { appearance: 'dark', accent: '#D9892B' },
   });
   const { hook, searchHook } = memoryLocation({ path, searchPath });

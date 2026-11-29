@@ -35,7 +35,7 @@ export function ArchiveProjectSheet({ project, onClose }: { project: { id: strin
       }
     >
       <p className="ps-archive-note" dir="auto">
-        It leaves the sidebar and Home. You can bring it back from Paused &amp; archived.
+        It leaves the sidebar and Home. You can bring it back from Archived.
       </p>
     </Sheet>
   );

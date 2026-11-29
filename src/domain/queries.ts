@@ -330,8 +330,8 @@ export function overview(db: DatabaseSync, today: string) {
            (SELECT count(*) FROM milestones m WHERE m.project_id = p.id) AS n_ms,
            (SELECT count(*) FROM tasks t JOIN milestones m ON m.id = t.milestone_id WHERE m.project_id = p.id) AS n_tasks
          FROM projects p
-         WHERE p.archived_at IS NOT NULL OR p.status IN ('done', 'dropped')
-         ORDER BY COALESCE(p.archived_at, p.status_changed_at) DESC, p.rowid`,
+         WHERE p.archived_at IS NOT NULL
+         ORDER BY p.archived_at DESC, p.rowid`,
       )
       .all() as Row[]
   ).map((r) => ({
@@ -340,8 +340,7 @@ export function overview(db: DatabaseSync, today: string) {
     name: String(r.name),
     color: (r.color as string | null) ?? null,
     status: r.status as ProjectStatus,
-    archivedAt: ((r.archived_at ?? r.status_changed_at) as string | null) ?? null,
-    isArchived: r.archived_at !== null,
+    archivedAt: String(r.archived_at),
     tasks: Number(r.n_tasks),
     milestones: Number(r.n_ms),
   }));

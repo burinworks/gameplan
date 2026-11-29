@@ -256,7 +256,7 @@ function TaskBody({ task, slug, onArchived }: { task: TaskDetail; slug: string; 
   );
 }
 
-export function TaskPane({ taskId, slug }: { taskId: string; slug: string }) {
+export function TaskPane({ taskId, slug }: { taskId: string; slug: string; readOnly?: boolean }) {
   const q = useTask(taskId);
   const restore = useRestore();
   const close = useCloseTask();

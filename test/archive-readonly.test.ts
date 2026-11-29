@@ -89,7 +89,7 @@ describe('archived projects are read-only', () => {
     expect(r.body.milestones[0].tasks.map((t: { title: string }) => t.title)).toEqual(['T', 'U']);
     expect((await w.http('GET', `/api/tasks/${w.task.id}?archived=1`)).body.title).toBe('T');
     expect((await w.http('GET', `/api/tasks/${w.task.id}`)).status).toBe(404);
-    expect((await w.http('GET', '/api/overview')).body.archived).toEqual([expect.objectContaining({ slug: 'x', isArchived: true, tasks: 2, milestones: 1 })]);
+    expect((await w.http('GET', '/api/overview')).body.archived).toEqual([expect.objectContaining({ slug: 'x', tasks: 2, milestones: 1 })]);
   });
 
   it('restore unarchives and writes work again', async () => {
