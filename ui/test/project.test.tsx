@@ -367,9 +367,9 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
     milestones: [{ ...m1, color: '#6E7CF5', start: day(-6), tasksDone: 1, tasksTotal: 6, taskPct: 17 }, ...projectTree.milestones.slice(1)],
   };
 
-  function mountWithPane(searchPath = '') {
+  function mountWithPane(searchPath = '', ms1: { start?: string } = {}) {
     const fetchMock = mockFetch({
-      '/api/projects/ship': tree,
+      '/api/projects/ship': { ...tree, milestones: tree.milestones.map((m) => (m.id === 'm1' ? { ...m, ...ms1 } : m)) },
       '/api/settings': settings,
       'POST /api/milestones/m1/tasks': (r: { body: { title: string } }) => ({ id: 't-new', title: r.body.title }),
     });
@@ -452,6 +452,17 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
     fireEvent.change(name, { target: { value: 'Solo' } });
     fireEvent.keyDown(name, { key: 'Enter' });
     await waitFor(() => expect(posts(fetchMock, '/api/milestones/m1/tasks')).toEqual([{ title: 'Solo', start: day(0), end: day(0) }]));
+  });
+
+  it('quick task from an area starts at the chosen milestone start when it is later than today', async () => {
+    const { fetchMock } = mountWithPane('area=a-be', { start: day(5) });
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    const name = await within(pane).findByRole('textbox', { name: 'Task name' });
+    fireEvent.click(within(pane).getByRole('button', { name: /^Depends on/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'None' }));
+    fireEvent.change(name, { target: { value: 'Later' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    await waitFor(() => expect(posts(fetchMock, '/api/milestones/m1/tasks')).toEqual([expect.objectContaining({ title: 'Later', start: day(5), end: day(5) })]));
   });
 
   it('quick task from an area posts the area name, not its id', async () => {

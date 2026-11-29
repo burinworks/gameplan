@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { Router } from 'wouter';
@@ -53,6 +53,15 @@ describe('Sidebar', () => {
     await waitFor(() => expect(link).toHaveTextContent('Archived1'));
     expect(link).toHaveAttribute('href', '/archive');
     expect(screen.queryByText(/Paused/)).toBeNull();
+  });
+
+  it('lists every non-archived project, so a done or dropped one stays reachable', async () => {
+    const done = { id: 'p9', slug: 'shipped', name: 'Shipped', color: null, status: 'done', progress: 100, tasks: { total: 3, done: 3 }, nextMilestone: null };
+    const fn = mockFetch({ '/api/projects': [done], '/api/inbox': { count: 0, items: [] }, '/api/overview': empty });
+    mount(<Sidebar onSearch={() => {}} onNewProject={() => {}} />);
+    expect(await screen.findByRole('link', { name: /Shipped/ })).toHaveAttribute('href', '/p/shipped/timeline');
+    const urls = fn.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/api/projects'));
+    expect(urls).toContain('/api/projects?status=all');
   });
 });
 
@@ -237,5 +246,34 @@ describe('App settings', () => {
     mount(<AppSettings />);
     expect(await screen.findByText('Show weekends on timelines')).toBeInTheDocument();
     expect(screen.queryByText('Show paused projects')).toBeNull();
+  });
+});
+
+describe('Archived project is read-only everywhere', () => {
+  it('mod+n opens no New task form', async () => {
+    app('/p/old', 'archived=1');
+    await screen.findByRole('status', { name: 'Archived' });
+    fireEvent.keyDown(document.body, { key: 'n', ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: 'n', metaKey: true });
+    expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create task' })).toBeNull();
+  });
+
+  it('the empty timeline offers no New task or New milestone', async () => {
+    app('/p/old', 'archived=1');
+    await screen.findByRole('status', { name: 'Archived' });
+    expect(await screen.findByText('No tasks yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New milestone' })).toBeNull();
+  });
+
+  it('a pane link to New task or New milestone renders nothing', async () => {
+    app('/p/old', 'archived=1&new=task');
+    await screen.findByRole('status', { name: 'Archived' });
+    expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull();
+    cleanup();
+    app('/p/old', 'archived=1&new=milestone');
+    await screen.findByRole('status', { name: 'Archived' });
+    expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull();
   });
 });

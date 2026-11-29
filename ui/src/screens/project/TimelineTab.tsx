@@ -287,11 +287,15 @@ export function TimelineTab({
           built.hasTasks ? undefined : (
             <TimelineEmpty
               title="No tasks yet"
-              hint="Add a task, or set a milestone to aim for."
-              choices={[
-                { label: 'New task', visual: 'task', onClick: () => openNewTask(slug) },
-                { label: 'New milestone', visual: 'milestone', onClick: () => openNewMilestone(slug) },
-              ]}
+              hint={readOnly ? undefined : "Add a task, or set a milestone to aim for."}
+              choices={
+                readOnly
+                  ? undefined
+                  : [
+                      { label: 'New task', visual: 'task', onClick: () => openNewTask(slug) },
+                      { label: 'New milestone', visual: 'milestone', onClick: () => openNewMilestone(slug) },
+                    ]
+              }
             />
           )
         }

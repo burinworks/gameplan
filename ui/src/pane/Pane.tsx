@@ -40,7 +40,7 @@ export function openTask(slug: string, id: string): void {
 export function Pane({ slug, readOnly }: { slug: string; readOnly?: boolean }) {
   const search = useSearch();
   const state = parsePane(search);
-  if (!state) return null;
+  if (!state || (readOnly && (state.kind === 'newTask' || state.kind === 'newMilestone'))) return null;
   return (
     <aside className="gp-pane" aria-label="Details">
       {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} />}

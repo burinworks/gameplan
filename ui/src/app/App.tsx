@@ -64,7 +64,7 @@ export function App() {
 
   useShortcut('mod+k', () => setSearching(true));
   useShortcut('mod+shift+n', () => setNewProject(true));
-  useShortcut('mod+n', () => slug && openNewTask(slug), { when: () => !!slug });
+  useShortcut('mod+n', () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
   const tabKey = (tab: ProjectTab) => () => slug && navigate(paths.project(slug, tab));
   const onTabs = { when: () => !!slug && !loc.endsWith('/settings') };
   useShortcut('mod+1', tabKey('timeline'), onTabs);

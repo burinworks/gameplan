@@ -108,7 +108,7 @@ export function GroupPane({
   const dep = tasks.find((t) => t.id === depId);
   const msId = group.kind === 'milestone' ? group.id : (msChoice ?? milestones[0]?.id ?? '');
   const msStart = group.kind === 'milestone' ? group.milestoneStart : milestones.find((m) => m.id === msId)?.start;
-  const start = dep?.end ? addDays(dep.end, 1) : group.kind === 'milestone' && msStart ? maxDate(msStart, today) : today;
+  const start = dep?.end ? addDays(dep.end, 1) : msStart ? maxDate(msStart, today) : today;
   const end = addDays(start, Number(len) - 1);
   const canAdd = title.trim() !== '' && msId !== '' && !busy;
 

@@ -39,12 +39,12 @@ function Visual({ kind }: { kind: EmptyVisual }) {
  * Empty timeline prompt: a card laid over the (still drawn) grid with a title, a hint and one or more
  * square choices, each with a small picture of what it makes.
  */
-export function TimelineEmpty({ title, hint, choices }: { title: string; hint?: string; choices: EmptyChoice[] }) {
+export function TimelineEmpty({ title, hint, choices }: { title: string; hint?: string; choices?: EmptyChoice[] }) {
   return (
     <div className="tl-empty" data-timeline-empty>
       <div className="tl-empty-card" role="group" aria-label={title}>
         <div className="tl-empty-choices">
-          {choices.map((c) => (
+          {(choices ?? []).map((c) => (
             <button key={c.label} type="button" className="tl-empty-choice" onClick={c.onClick}>
               <Visual kind={c.visual} />
               <span className="tl-empty-label">{c.label}</span>
