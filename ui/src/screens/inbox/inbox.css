@@ -13,9 +13,6 @@
   padding: 0 var(--gp-s14);
   border-radius: var(--gp-r10);
 }
-.gp-inbox__undo {
-  max-width: calc(var(--gp-sheetW) + var(--gp-sidebar) - var(--gp-s32));
-}
 .gp-inbox .gp-empty {
   flex: 1;
 }

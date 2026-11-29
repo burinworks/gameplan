@@ -32,7 +32,6 @@ export function TaskForm({
   canSubmit,
   onSubmit,
   onCancel,
-  error,
   autoFocus,
   body,
   datesRequired = true,
@@ -52,7 +51,6 @@ export function TaskForm({
   canSubmit: boolean;
   onSubmit: () => void;
   onCancel: () => void;
-  error?: string | null;
   autoFocus?: boolean;
   body?: ReactNode;
   datesRequired?: boolean;
@@ -152,11 +150,6 @@ export function TaskForm({
       )}
 
       <footer className="gp-tp__foot gp-tp__foot--form">
-        {error && (
-          <p className="gp-tp__form-error" role="alert">
-            {error}
-          </p>
-        )}
         <Button variant="secondary" label="Cancel" onClick={onCancel} />
         {!body && <Button variant="primary" label={submitLabel} onClick={onSubmit} disabled={!canSubmit} />}
       </footer>

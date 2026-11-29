@@ -191,6 +191,9 @@
   --gp-z-menu: 40;
   --gp-z-sheet: 50;
   --gp-z-tooltip: 60;
+  --gp-z-toast: 70;
+  /* toasts */
+  --gp-toast-w: 380px;
 }
 
 :root[data-theme='dark'] {

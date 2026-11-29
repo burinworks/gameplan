@@ -29,7 +29,7 @@ These replace earlier spec decisions:
 - **Project settings** (breadcrumb `project › Settings`, two columns, 1.25fr / 1fr): left General (Name, Repository, New task priority, New task done by) and Milestones (header row Name / Start / Due; each row a 22px colour button with the milestone diamond inside — accent ring while its picker is open — then name, Start and Due date fields; a start after the due shows the engine's "Start must be on or before the due date" under the row; "Add milestone" closes the panel); right Areas (swatch → palette popover, rename, task count, delete when unused, add) and **Danger zone** (hairline outline, `risk` title; "Archive project" + "Archive" — "Unarchive" when archived — and "Delete project" + "Delete…" in `risk` text and outline). No status row: a project is active or archived. An archived project's settings are read-only except the Danger zone.
 - **Delete project sheet** (480px): title `Delete {name}?`, the line "This deletes the project, its milestones, tasks and history for good. Backups keep a copy for up to 30 days.", a field "Type the project name to confirm" (placeholder = the name), Cancel and "Delete project" (`risk` fill, disabled at 40% until the field equals the name exactly, case-sensitive). Deleting goes Home. Also reachable from the title menu ("Delete…").
 - **Archived** (`/archive`): title "Archived" with the count. 52px rows: name (500), `12 tasks · 3 milestones`, a Done or Dropped chip, `Archived Sep 18`, secondary "Unarchive", chevron. A row opens the project read-only (`/p/<slug>?archived=1`). Only archived projects are listed. Empty: the single line "Nothing archived".
-- **Archived project**: the header has no `+` and no Today; a banner under the header (40px, `sel`, radius 10): archive icon, `Archived Sep 18 · read-only`, "Unarchive" (back to the live project). Timeline, List and Updates read the archived copy; editing controls are hidden and the task pane is read-only. The title menu shows "Unarchive" instead of "Archive", plus "Delete…". A write the engine refuses with 409 shows "Project is archived — unarchive it first" on the shared error line.
+- **Archived project**: the header has no `+` and no Today; a banner under the header (40px, `sel`, radius 10): archive icon, `Archived Sep 18 · read-only`, "Unarchive" (back to the live project). Timeline, List and Updates read the archived copy; editing controls are hidden and the task pane is read-only. The title menu shows "Unarchive" instead of "Archive", plus "Delete…". A write the engine refuses with 409 shows "Project is archived — unarchive it first" as an error toast.
 - **App settings**: General · Home (Rescheduled, Show weekends on timelines) · Agents & MCP (endpoint with editable port + restart note, connect snippets from the engine with the token, Rotate token with a confirm sheet, "AI work needs my review", agent policy switches, connected agents) · Data (real database folder, backups, export).
 - **Search**: ⌘K palette over projects, milestones, tasks, to-dos, attachments.
 
@@ -37,3 +37,12 @@ These replace earlier spec decisions:
 - Today = local date in the configured time zone. Calendar days, inclusive.
 - UI drags never cascade; agents' `reschedule_task` may cascade.
 - Milestones have a due date only (no start).
+
+## Toasts
+
+Errors and short notices show as toasts, bottom centre of the window, above everything else. At most three show at once; a newer one pushes the oldest out. Each lasts 6s (`--gp-undo`), hovering or focusing the stack holds the clock, and × closes one.
+
+- **Error** (role alert): alert icon in `risk`, a faint `risk` ring, the message. Every refused request (the shared error path) and a refused task save use it. The same message twice shows once.
+- **Undo notice** (role status): "To-do removed", "Entry deleted", "<noun> removed", "Task archived", the Inbox triage lines, each with an Undo button in accent. The row hides at once; the change is made when the toast expires or is closed. The toast outlives the pane, so closing the pane keeps the Undo. Archiving a task closes the pane; Undo restores the task and opens it again.
+
+Field checks next to a field (a start after the due date, a port out of range) stay inline under that field.

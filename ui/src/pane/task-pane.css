@@ -402,15 +402,6 @@ textarea.gp-pane__input {
   padding-top: var(--gp-s14);
   border-top: 1px solid var(--gp-grid);
 }
-.gp-tp__form-error {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--gp-fs-meta);
-  line-height: var(--gp-lh-meta);
-  color: var(--gp-risk);
-  overflow-wrap: anywhere;
-}
 
 /* progress */
 .gp-tp__progress {
@@ -799,10 +790,6 @@ textarea.gp-pane__input {
   outline: none;
   box-shadow: var(--gp-focus);
 }
-.gp-log__entry.is-undo {
-  display: block;
-  padding: var(--gp-s4) 0;
-}
 
 /* New task in a project without milestones */
 .gp-tp__first {
@@ -1032,9 +1019,6 @@ textarea.gp-pane__input {
 .gp-links__field:focus {
   box-shadow: inset 0 0 0 var(--gp-ring) var(--gp-accent);
 }
-.gp-links__undo {
-  padding: var(--gp-s4) 0;
-}
 .gp-links__addfield {
   display: flex;
   align-items: center;
@@ -1096,10 +1080,6 @@ textarea.gp-pane__input {
 .gp-todo__menu:focus-visible {
   outline: none;
   box-shadow: var(--gp-focus);
-}
-.gp-todo--undo {
-  display: block;
-  padding: var(--gp-s4) 0;
 }
 .gp-todo__deps {
   display: flex;

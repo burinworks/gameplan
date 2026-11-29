@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
-import { useProject, useSettings } from '../api/hooks';
+import { setErrorLine, useProject, useSettings } from '../api/hooks';
 import type { TaskDetail, Todo } from '../api/types';
 import { errorLine } from '../lib/format';
 import { isDirty, planTaskSave, valuesOf, type SaveOp, type TaskFormValues } from '../lib/taskSave';
@@ -25,7 +25,6 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
   const qc = useQueryClient();
   const [init] = useState(() => valuesOf(task));
   const [values, setValues] = useState<TaskFormValues>(init);
-  const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
   /** Writes that landed (by op), and ids the engine gave to new to-dos (by form key): a retry repeats neither. */
   const landed = useRef(new Set<string>());
@@ -92,7 +91,6 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
   const save = async () => {
     if (!dirty || !valid || busy.current) return;
     busy.current = true;
-    setError(null);
     try {
       for (const op of planTaskSave(init, values, valuesOf(task))) {
         const key = JSON.stringify(op);
@@ -102,7 +100,7 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
       }
       onDone();
     } catch (e) {
-      setError(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e instanceof Error ? e.message : String(e) }));
+      setErrorLine(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e instanceof Error ? e.message : String(e) }));
     } finally {
       busy.current = false;
       if (landed.current.size) {
@@ -137,7 +135,6 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
       canSubmit={dirty && valid}
       onSubmit={() => void save()}
       onCancel={onDone}
-      error={error}
       autoFocus
       datesRequired={!!(task.start && task.end)}
     />

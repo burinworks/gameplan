@@ -204,11 +204,7 @@ export function Inbox() {
           inputRef={captureRef}
         />
       </div>
-      {undo && (
-        <div className="gp-inbox__undo">
-          <Undo key={undo.id} message={undo.message} onUndo={onUndo} onExpire={() => setUndo(null)} />
-        </div>
-      )}
+      {undo && <Undo key={undo.id} message={undo.message} onUndo={onUndo} onExpire={() => setUndo(null)} />}
       {items.length === 0 && !inbox.isPending ? (
         <EmptyState
           icon="inbox"

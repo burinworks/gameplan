@@ -12,6 +12,7 @@ import { NewTask } from '../src/pane/NewTask';
 import { TaskPane } from '../src/pane/TaskPane';
 import { readFileSync } from 'node:fs';
 import paneCss from '../src/pane/task-pane.css?raw';
+import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
 import { projectTree, taskDetail, todo, treeTask } from './fixtures/pane';
 
@@ -28,6 +29,7 @@ function mount(ui: ReactNode, routes: Record<string, unknown>) {
       <Router hook={hook} searchHook={searchHook}>
         {ui}
         <Probe />
+        <Toaster />
       </Router>
     </QueryClientProvider>,
   );

@@ -1,22 +1,26 @@
 import { useEffect, useRef } from 'react';
-import { Button } from './Button';
+import { TOAST_MS, toast } from './toast';
 
-export const UNDO_MS = 6000; // --gp-undo
+export const UNDO_MS = TOAST_MS; // --gp-undo
 
-/** In-place undo line. Calls onExpire after 6s unless unmounted. */
+/**
+ * Shows "<message> · Undo" as a toast for 6s and renders nothing in place. onUndo runs if Undo is pressed;
+ * otherwise onExpire runs when the toast times out or is closed. The toast outlives this component, so closing
+ * the pane does not lose the Undo.
+ */
 export function Undo({ message, onUndo, onExpire }: { message: string; onUndo: () => void; onExpire?: () => void }) {
-  const expire = useRef(onExpire);
-  expire.current = onExpire;
+  const cb = useRef({ onUndo, onExpire });
+  cb.current = { onUndo, onExpire };
+  const shown = useRef(false);
   useEffect(() => {
-    const t = setTimeout(() => expire.current?.(), UNDO_MS);
-    return () => clearTimeout(t);
-  }, []);
-  return (
-    <div className="gp-undo" role="status">
-      <span className="gp-undo__msg" dir="auto">
-        {message}
-      </span>
-      <Button variant="quiet" label="Undo" onClick={onUndo} />
-    </div>
-  );
+    if (shown.current) return;
+    shown.current = true;
+    toast({
+      message,
+      duration: UNDO_MS,
+      action: { label: 'Undo', onClick: () => cb.current.onUndo() },
+      onExpire: () => cb.current.onExpire?.(),
+    });
+  }, [message]);
+  return null;
 }

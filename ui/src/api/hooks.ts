@@ -1,6 +1,7 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { createContext, useContext, useSyncExternalStore } from 'react';
+import { createContext, useContext } from 'react';
 import { errorLine } from '../lib/format';
+import { clearErrorToasts, toast, useLatestError } from '../ui/toast';
 import { api, ApiError } from './client';
 import type {
   Attachment,
@@ -26,26 +27,15 @@ import type {
   UpdateRow,
 } from './types';
 
-// ---------- shared error line ----------
+// ---------- errors as toasts ----------
 
-let errorText: string | null = null;
-let errorTimer: ReturnType<typeof setTimeout> | undefined;
-const errorSubs = new Set<() => void>();
-/** Set (or clear with null) the message shown in the shared error line. */
+/** Shows an error toast (null closes the error toasts: a later request went through). */
 export function setErrorLine(message: string | null): void {
-  errorText = message;
-  clearTimeout(errorTimer);
-  if (message) errorTimer = setTimeout(() => setErrorLine(null), 6000);
-  errorSubs.forEach((f) => f());
+  if (message) toast({ kind: 'error', message });
+  else clearErrorToasts();
 }
-export const useErrorLine = (): string | null =>
-  useSyncExternalStore(
-    (f) => {
-      errorSubs.add(f);
-      return () => void errorSubs.delete(f);
-    },
-    () => errorText,
-  );
+/** The newest error toast's text, or null. */
+export const useErrorLine = (): string | null => useLatestError();
 const onError = (e: Error) => setErrorLine(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e.message }));
 const mut = { onError, onSuccess: () => setErrorLine(null) };
 /** For a caller that shows the refusal in place: skips the shared error line. */

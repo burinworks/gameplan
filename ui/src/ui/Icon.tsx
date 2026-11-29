@@ -1,7 +1,7 @@
 export type IconName =
   | 'home' | 'search' | 'inbox' | 'plus' | 'archive' | 'settings' | 'more' | 'check' | 'chevron'
   | 'link' | 'commit' | 'pr' | 'file' | 'ticket' | 'star' | 'close' | 'minus'
-  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar';
+  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert';
 
 const PATHS: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
@@ -25,6 +25,7 @@ const PATHS: Record<IconName, string> = {
   chevronDown: 'M6 9l6 6 6-6',
   chevronLeft: 'M15 6l-6 6 6 6',
   calendar: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4',
+  alert: 'M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 100-17zM12 8v4.5M12 16h.01',
 };
 
 /** 24-grid line icon, currentColor, decorative (aria-hidden). */

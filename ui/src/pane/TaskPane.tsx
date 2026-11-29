@@ -3,14 +3,15 @@ import { useArchive, useProject, useRestore, useTask, useUpdateTask } from '../a
 import type { TaskDetail } from '../api/types';
 import { today } from '../app/today';
 import { executorLabel, fmtDayDate, fmtLate, statusLabel } from '../lib/format';
-import { Button, Chip, Icon, Undo } from '../ui';
+import { Button, Chip, Icon } from '../ui';
+import { toast } from '../ui/toast';
 import { areaOptions, DepChips, PRIORITIES, ReadRow } from './Details';
 import { EditTask } from './EditTask';
 import { ExecutionLog } from './ExecutionLog';
 import { PaneIcon } from './icons';
 import { AddLinkField, LinkChips, Links } from './Links';
 import { mdToHtml } from './markdown';
-import { useCloseTask } from './Pane';
+import { useCloseTask, usePaneNav } from './Pane';
 import { ReviewBar } from './ReviewBar';
 import { Todos } from './Todos';
 import './task-pane.css';
@@ -243,23 +244,30 @@ export function TaskPane({ taskId, slug, readOnly = false }: { taskId: string; s
   const q = useTask(taskId, readOnly ? { archived: true } : {});
   const restore = useRestore();
   const close = useCloseTask();
-  const [archived, setArchived] = useState(false);
+  const { openTask } = usePaneNav();
   const [tab, setTab] = useState<Tab>('details');
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [taskId]);
 
-  if (editing && !readOnly && q.data && !archived) return <EditTask key={taskId} task={q.data} slug={slug} onDone={() => setEditing(false)} />;
+  if (editing && !readOnly && q.data) return <EditTask key={taskId} task={q.data} slug={slug} onDone={() => setEditing(false)} />;
 
   return (
     <section className="gp-tp" aria-label="Task">
-      {archived ? (
-        <Undo
-          message="Task archived"
-          onUndo={() => restore.mutate({ entity: 'task', id: taskId }, { onSuccess: () => setArchived(false) })}
-          onExpire={close}
-        />
-      ) : q.data ? (
-        <TaskBody task={q.data} slug={slug} readOnly={readOnly} tab={tab} setTab={setTab} onEdit={() => setEditing(true)} onArchived={() => setArchived(true)} />
+      {q.data ? (
+        <TaskBody task={q.data} slug={slug} readOnly={readOnly} tab={tab} setTab={setTab} onEdit={() => setEditing(true)} onArchived={() => {
+            // The pane closes at once; the toast's Undo restores the task and opens it again.
+            toast({
+              message: 'Task archived',
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  restore.mutate({ entity: 'task', id: taskId });
+                  openTask(slug, taskId);
+                },
+              },
+            });
+            close();
+          }} />
       ) : q.isError ? (
         <>
           <header className="gp-tp__top">

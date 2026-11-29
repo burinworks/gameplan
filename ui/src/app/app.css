@@ -27,14 +27,3 @@
   flex-direction: column;
   overflow-y: auto;
 }
-.gp-errorline {
-  flex: none;
-  padding: var(--gp-s8) var(--gp-s24) 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--gp-fs-meta);
-  line-height: var(--gp-lh-meta);
-  font-weight: var(--gp-fw-medium);
-  color: var(--gp-risk);
-}

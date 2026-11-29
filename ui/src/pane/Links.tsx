@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAttach, useDetach, useUpdateAttachment } from '../api/hooks';
 import type { Attachment } from '../api/types';
 import { fmtActor } from '../lib/format';
@@ -94,33 +94,27 @@ function EditLink({ a, onDone }: { a: Attachment; onDone: () => void }) {
 
 /**
  * Attachment rows: kind icon, title, meta line. With `editable`, each row shows Edit and Remove on hover or focus;
- * Remove shows an in-place Undo ("<noun> removed") and detaches when it expires (or when the pane closes).
+ * Remove hides the row and shows an Undo toast ("<noun> removed"); it detaches when the toast expires.
  */
 export function Links({ items, editable, noun = 'Link', label }: { items: Attachment[]; editable?: boolean; noun?: string; label?: string }) {
   const detach = useDetach();
   const [editing, setEditing] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
-  const pendingRef = useRef(pending);
-  pendingRef.current = pending;
-  const detachRef = useRef(detach.mutate);
-  detachRef.current = detach.mutate;
-  useEffect(() => () => pendingRef.current.forEach((id) => detachRef.current(id)), []);
 
   return (
     <ul className="gp-links" aria-label={label}>
       {items.map((a) => {
         if (pending.includes(a.id))
           return (
-            <li key={a.id} className="gp-links__undo">
-              <Undo
-                message={`${noun} removed`}
-                onUndo={() => setPending((p) => p.filter((x) => x !== a.id))}
-                onExpire={() => {
-                  setPending((p) => p.filter((x) => x !== a.id));
-                  detach.mutate(a.id);
-                }}
-              />
-            </li>
+            <Undo
+              key={a.id}
+              message={`${noun} removed`}
+              onUndo={() => setPending((p) => p.filter((x) => x !== a.id))}
+              onExpire={() => {
+                setPending((p) => p.filter((x) => x !== a.id));
+                detach.mutate(a.id);
+              }}
+            />
           );
         if (editing === a.id) return <EditLink key={a.id} a={a} onDone={() => setEditing(null)} />;
         const label = labelOf(a);

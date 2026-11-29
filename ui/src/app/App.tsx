@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
-import { ArchivedView, setErrorLine, useErrorLine, useSettings } from '../api/hooks';
+import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
 import { AppSettings } from '../screens/settings/AppSettings';
@@ -14,28 +14,13 @@ import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
 import { Sidebar } from '../shell/Sidebar';
 import { applyTheme } from '../theme';
+import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
 import './app.css';
 import { AppActionsContext } from './appActions';
 import { useArchivedFlag } from './archived';
 import { isTab, parsePane, paths, type ProjectTab } from './routes';
 import { useShortcut } from './shortcuts';
-
-const ERROR_MS = 6000; // --gp-undo
-
-function ErrorLine() {
-  const line = useErrorLine();
-  useEffect(() => {
-    if (!line) return;
-    const t = setTimeout(() => setErrorLine(null), ERROR_MS);
-    return () => clearTimeout(t);
-  }, [line]);
-  return line ? (
-    <div className="gp-errorline" role="alert" dir="auto">
-      {line}
-    </div>
-  ) : null;
-}
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
   return <ProjectScreen slug={slug} tab={isTab(tab) ? tab : 'timeline'} />;
@@ -84,11 +69,11 @@ export function App() {
     <AppActionsContext.Provider value={actions}>
     <div className="gp-window">
       <EngineDown />
+      <Toaster />
       <div className="gp-app">
         <Sidebar onSearch={() => setSearching(true)} onNewProject={() => setNewProject(true)} />
         <div className="gp-card">
           <main className="gp-main">
-            <ErrorLine />
             <ArchivedView.Provider value={archivedView}>
             <Switch>
               <Route path={paths.home}>

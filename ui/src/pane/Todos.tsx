@@ -124,12 +124,7 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const [renaming, setRenaming] = useState<string | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
-  const pendingRef = useRef(pending);
-  pendingRef.current = pending;
-  const removeRef = useRef(remove.mutate);
-  removeRef.current = remove.mutate;
-  // Closing the pane while an Undo is showing still removes.
-  useEffect(() => () => pendingRef.current.forEach((id) => removeRef.current(id)), []);
+  // A removed to-do hides at once; its Undo toast outlives the pane and removes it when it expires.
   useEffect(() => {
     setOrder(todos.map((t) => t.id));
     setAfterOver({});
@@ -195,16 +190,15 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
 
   const row = (t: TreeTodo, block: number) =>
     pending.includes(t.id) ? (
-      <li key={t.id} className="gp-todo gp-todo--undo">
-        <Undo
-          message="To-do removed"
-          onUndo={() => setPending((p) => p.filter((x) => x !== t.id))}
-          onExpire={() => {
-            setPending((p) => p.filter((x) => x !== t.id));
-            remove.mutate(t.id);
-          }}
-        />
-      </li>
+      <Undo
+        key={t.id}
+        message="To-do removed"
+        onUndo={() => setPending((p) => p.filter((x) => x !== t.id))}
+        onExpire={() => {
+          setPending((p) => p.filter((x) => x !== t.id));
+          remove.mutate(t.id);
+        }}
+      />
     ) : (
       <Fragment key={t.id}>
         <li
