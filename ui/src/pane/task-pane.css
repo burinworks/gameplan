@@ -130,7 +130,7 @@
 .gp-tp__tab[aria-selected='true'] {
   color: var(--gp-text);
   font-weight: var(--gp-fw-semibold);
-  box-shadow: inset 0 -2px 0 var(--gp-accent);
+  box-shadow: inset 0 calc(var(--gp-ring) * -1) 0 var(--gp-accent);
 }
 .gp-tp__tab-count {
   font-size: var(--gp-fs-caption);
@@ -683,7 +683,7 @@ textarea.gp-pane__input {
   height: var(--gp-s8);
   margin-top: var(--gp-s6);
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--gp-text3);
+  box-shadow: inset 0 0 0 var(--gp-ring-thin) var(--gp-text3);
 }
 .gp-log__entry.is-latest .gp-log__dot {
   background: var(--gp-accent);
@@ -973,7 +973,7 @@ textarea.gp-pane__input {
   color: var(--gp-text2);
 }
 .gp-links__field:focus {
-  box-shadow: inset 0 0 0 2px var(--gp-accent);
+  box-shadow: inset 0 0 0 var(--gp-ring) var(--gp-accent);
 }
 .gp-links__undo {
   padding: var(--gp-s4) 0;
@@ -991,7 +991,7 @@ textarea.gp-pane__input {
   cursor: text;
 }
 .gp-links__addfield:focus-within {
-  box-shadow: inset 0 0 0 2px var(--gp-accent);
+  box-shadow: inset 0 0 0 var(--gp-ring) var(--gp-accent);
 }
 .gp-links__addfield input {
   flex: 1;
@@ -1082,7 +1082,7 @@ textarea.gp-pane__input {
 }
 .gp-todo__dep[aria-pressed='true'] {
   color: var(--gp-text);
-  box-shadow: inset 0 0 0 1.5px var(--gp-accent);
+  box-shadow: inset 0 0 0 var(--gp-ring-thin) var(--gp-accent);
 }
 .gp-todo__dep:focus-visible {
   outline: none;

@@ -86,6 +86,8 @@ Auto-assign order (new milestones and areas take the next unused one; projects h
 
 Bars: fill = area colour (no area: milestone colour) at 16% (dark 22%); progress = 26% (dark 34%); a solid `bar-strip` (3px) milestone-colour strip on the left edge. Token `--gp-bar-strip: 3px`.
 
+Focus and selection rings (inset box-shadow widths): `--gp-ring: 2px`, `--gp-ring-thin: 1.5px`.
+
 ## Spacing
 2px base. Allowed: `2 4 6 8 10 12 14 16 18 20 22 24 28 32`. Common: row gap 10 · panel gap 12–14 · card padding 32 · pane padding 20.
 

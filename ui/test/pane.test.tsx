@@ -10,6 +10,7 @@ import { htmlToMd, mdToHtml } from '../src/pane/markdown';
 import { NewMilestone } from '../src/pane/NewMilestone';
 import { NewTask } from '../src/pane/NewTask';
 import { markJustCreated, TaskPane } from '../src/pane/TaskPane';
+import { readFileSync } from 'node:fs';
 import paneCss from '../src/pane/task-pane.css?raw';
 import { mockFetch } from './setup';
 import { projectTree, taskDetail, todo, treeTask } from './fixtures/pane';
@@ -948,6 +949,13 @@ describe('Task pane: edit mode, durations, deliverables, to-do menu, log (QA rou
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('box-shadow rings use tokens, not raw widths', () => {
+    const css = readFileSync('ui/src/pane/task-pane.css', 'utf8');
+    expect(css).toContain('box-shadow');
+    const raw = [...css.matchAll(/box-shadow:([^;]*);/g)].map((m) => m[1]!).filter((v) => /(^|[\s(-])(?!1px)\d*\.?\d+px/.test(v));
+    expect(raw).toEqual([]);
   });
 
   it('the log … button is visible without hover', async () => {

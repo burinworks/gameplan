@@ -96,6 +96,8 @@
   --gp-tracking-normal: 0;
 
   /* spacing, 2px base */
+  --gp-ring: 2px;
+  --gp-ring-thin: 1.5px;
   --gp-s2: 2px;
   --gp-s4: 4px;
   --gp-s6: 6px;
