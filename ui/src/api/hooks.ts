@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { errorLine } from '../lib/format';
 import { api, ApiError } from './client';
 import type {
@@ -92,20 +92,33 @@ export type ProjectStatusFilter = 'active' | 'done' | 'dropped' | 'all';
 export const useProjects = (status: ProjectStatusFilter = 'active') =>
   useQuery({ queryKey: ['projects', status], queryFn: () => api<ProjectListItem[]>('GET', `/api/projects?status=${status}`) });
 
-/** `{ archived: true }` reads an archived project (read-only) instead of failing with 404. */
-export const useProject = (slug: string | undefined, opts: { archived?: boolean } = {}) =>
-  useQuery({
-    queryKey: opts.archived ? ['project', slug, 'archived'] : ['project', slug],
-    queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug!)}${opts.archived ? '?archived=1' : ''}`),
+/**
+ * True while the open project is archived (read-only view). The App sets it from `?archived=1` or the overview;
+ * `useProject` / `useTask` read the archived copy by default inside it, so every screen and the pane follow.
+ */
+export const ArchivedView = createContext(false);
+export const useArchivedView = (): boolean => useContext(ArchivedView);
+
+/** `{ archived: true }` reads an archived project (read-only) instead of failing with 404. Defaults to `ArchivedView`. */
+export const useProject = (slug: string | undefined, opts: { archived?: boolean } = {}) => {
+  const inArchived = useContext(ArchivedView);
+  const archived = opts.archived ?? inArchived;
+  return useQuery({
+    queryKey: archived ? ['project', slug, 'archived'] : ['project', slug],
+    queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug!)}${archived ? '?archived=1' : ''}`),
     enabled: !!slug,
   });
+};
 
-export const useTask = (id: string | undefined, opts: { archived?: boolean } = {}) =>
-  useQuery({
-    queryKey: opts.archived ? ['task', id, 'archived'] : ['task', id],
-    queryFn: () => api<TaskDetail>('GET', `/api/tasks/${encodeURIComponent(id!)}${opts.archived ? '?archived=1' : ''}`),
+export const useTask = (id: string | undefined, opts: { archived?: boolean } = {}) => {
+  const inArchived = useContext(ArchivedView);
+  const archived = opts.archived ?? inArchived;
+  return useQuery({
+    queryKey: archived ? ['task', id, 'archived'] : ['task', id],
+    queryFn: () => api<TaskDetail>('GET', `/api/tasks/${encodeURIComponent(id!)}${archived ? '?archived=1' : ''}`),
     enabled: !!id,
   });
+};
 
 /** Live entries of a task's execution log, newest first. (`useTask(id).data.log` carries the same list.) */
 export const useTaskLog = (id: string | undefined) =>
@@ -204,8 +217,7 @@ export const useCreateProject = () => useMutation({ mutationFn: (b: CreateProjec
 export interface ConfigureProjectBody {
   name?: string;
   color?: string | null;
-  /** `paused` no longer exists in the engine (400); still typed until the project settings screen drops Pause. */
-  status?: 'active' | 'paused' | 'done' | 'dropped';
+  status?: 'active' | 'done' | 'dropped';
   vaultNote?: string | null;
   repo?: string | null;
   github?: string | null;
@@ -227,10 +239,10 @@ export interface MilestoneBody {
   /** `#RRGGBB`; omitted on create → the engine picks the next unused palette colour. */
   color?: string;
 }
-export const useCreateMilestone = () =>
-  useMutation({ mutationFn: (v: { slug: string; body: MilestoneBody }) => api<Milestone>('POST', `/api/projects/${encodeURIComponent(v.slug)}/milestones`, v.body), ...mut });
-export const useUpdateMilestone = () =>
-  useMutation({ mutationFn: (v: { id: string; patch: Partial<MilestoneBody> }) => api<Milestone>('PATCH', `/api/milestones/${encodeURIComponent(v.id)}`, v.patch), ...mut });
+export const useCreateMilestone = (o?: InlineErrorOpt) =>
+  useMutation({ mutationFn: (v: { slug: string; body: MilestoneBody }) => api<Milestone>('POST', `/api/projects/${encodeURIComponent(v.slug)}/milestones`, v.body), ...mutFor(o) });
+export const useUpdateMilestone = (o?: InlineErrorOpt) =>
+  useMutation({ mutationFn: (v: { id: string; patch: Partial<MilestoneBody> }) => api<Milestone>('PATCH', `/api/milestones/${encodeURIComponent(v.id)}`, v.patch), ...mutFor(o) });
 
 export interface TaskBody {
   title: string;

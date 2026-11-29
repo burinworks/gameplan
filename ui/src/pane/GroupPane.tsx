@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties } from 'react';
-import { useCreateTask, useProject, useSettings, useUpdateMilestone } from '../api/hooks';
+import { useArchivedView, useCreateTask, useProject, useSettings, useUpdateMilestone } from '../api/hooks';
 import { highlight } from '../api/live';
 import type { ProjectTree, TreeMilestone, TreeTask } from '../api/types';
 import { today as todayStr } from '../app/today';
@@ -306,6 +306,7 @@ export function GroupPaneRoute({ slug, kind, id }: { slug: string; kind: 'milest
   const { openTask } = usePaneNav();
   const create = useCreateTask();
   const update = useUpdateMilestone();
+  const archivedView = useArchivedView();
   if (!tree) return null;
   const found = groupOf(tree, kind, id);
   if (!found) return null;
@@ -320,7 +321,7 @@ export function GroupPaneRoute({ slug, kind, id }: { slug: string; kind: 'milest
       colourOf={colourOf}
       milestones={open}
       weekStart={settings.data?.week_start === 'sun' ? 'sun' : 'mon'}
-      readOnly={!!tree.project.archivedAt}
+      readOnly={archivedView || !!tree.project.archivedAt}
       onClose={close}
       onFocusTask={(taskId) => {
         requestCentre(taskId);

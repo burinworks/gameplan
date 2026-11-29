@@ -92,15 +92,20 @@ describe('home', () => {
 });
 
 describe('overview / listProjects', () => {
-  it('lists archived (and done or dropped) projects', () => {
+  it('lists only archived projects, newest archive first', () => {
     const w = world();
     const o = overview(w.db, TODAY);
     expect(o).not.toHaveProperty('paused');
-    expect(o.archived).toEqual(expect.arrayContaining([
-      expect.objectContaining({ slug: 'old', status: 'done', tasks: 1, milestones: 1, isArchived: true }),
-      expect.objectContaining({ slug: 'side', status: 'dropped', isArchived: false }),
-    ]));
-    expect(o.count).toBe(2);
+    expect(o.archived).toEqual([expect.objectContaining({ slug: 'old', status: 'done', tasks: 1, milestones: 1, archivedAt: expect.any(String) })]);
+    expect(o.archived[0]).not.toHaveProperty('isArchived');
+    expect(o.count).toBe(1);
+  });
+
+  it('a done or dropped project that is not archived is not listed', () => {
+    const w = world();
+    expect(overview(w.db, TODAY).archived.map((p) => p.slug)).not.toContain('side');
+    w.store.archive(YOU, 'project', w.store.project('side').id);
+    expect(overview(w.db, TODAY).archived.map((p) => p.slug)).toEqual(expect.arrayContaining(['old', 'side']));
   });
 
   it('listProjects excludes dropped and archived', () => {

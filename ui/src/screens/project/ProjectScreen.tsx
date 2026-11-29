@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
-import { useProject } from '../../api/hooks';
+import { useArchivedView, useProject } from '../../api/hooks';
 import { paths, type ProjectTab } from '../../app/routes';
 import { usePaneNav } from '../../pane/Pane';
 import { useShortcut } from '../../app/shortcuts';
@@ -8,6 +8,7 @@ import type { TimelineHandle } from '../../timeline/Timeline';
 import { Button, Icon, Menu, Page, Segmented, Select } from '../../ui';
 import { ListTab } from './ListTab';
 import { TimelineTab, type GroupBy } from './TimelineTab';
+import { ArchivedBanner } from './ArchivedBanner';
 import { TitleMenu } from './TitleMenu';
 import { UpdatesTab, type Actor } from './UpdatesTab';
 import './project.css';
@@ -24,11 +25,14 @@ type TimelineZoom = NonNullable<Parameters<typeof TimelineTab>[0]['zoom']>;
 /**
  * `readOnly` (an archived project): no `+`, no Today (S14), and the timeline turns off dragging, linking and quick tasks.
  */
-export function ProjectScreen({ slug, tab, readOnly = false }: { slug: string; tab: ProjectTab; readOnly?: boolean }) {
+export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { slug: string; tab: ProjectTab; readOnly?: boolean }) {
   const [, navigate] = useLocation();
   const search = useSearch();
   const { openNewTask, openNewMilestone } = usePaneNav();
   const project = useProject(slug);
+  // Archived: read-only (no + menu, banner under the header).
+  const archived = useArchivedView();
+  const readOnly = readOnlyProp || archived;
   const [zoom, setZoom] = useState<Zoom>('week');
   const [groupBy, setGroupBy] = useState<GroupBy>('milestone');
   const [actor, setActor] = useState<Actor>('all');
@@ -107,9 +111,10 @@ export function ProjectScreen({ slug, tab, readOnly = false }: { slug: string; t
       toolbar={<Segmented label="Project views" options={TABS} value={tab} onChange={goTab} />}
       actions={actions}
     >
+      {readOnly && project.data && <ArchivedBanner project={project.data.project} />}
       {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} groupBy={groupBy} readOnly={readOnly} timelineRef={timeline} />}
-      {tab === 'list' && <ListTab slug={slug} />}
-      {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} />}
+      {tab === 'list' && <ListTab slug={slug} readOnly={readOnly} />}
+      {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} readOnly={readOnly} />}
     </Page>
   );
 }

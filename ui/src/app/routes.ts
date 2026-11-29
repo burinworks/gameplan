@@ -12,6 +12,8 @@ export const paths = {
   /** Project settings page (`/p/:slug/settings`). */
   projectSettings: (slug: string) => `/p/${enc(slug)}/settings`,
   project: (slug: string, tab: ProjectTab = 'timeline') => `/p/${enc(slug)}/${tab}`,
+  /** An archived project, read-only (`?archived=1`). */
+  archivedProject: (slug: string) => `/p/${enc(slug)}?archived=1`,
   /** Project route with the task pane open (`?task=<id>`). */
   task: (slug: string, taskId: string, tab: ProjectTab = 'timeline') => `${paths.project(slug, tab)}?task=${enc(taskId)}`,
   /** Project route with the new-task pane open. */

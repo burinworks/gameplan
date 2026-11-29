@@ -12,12 +12,8 @@ export type TimelineRows = ReturnType<typeof timeline>;
 export type ProjectListItem = ReturnType<typeof listProjects>[number];
 export type TaskDetail = ReturnType<typeof taskDetail>;
 export type MilestoneDetail = ReturnType<typeof milestoneDetail>;
-/** The engine no longer has a paused state; `paused` stays optional (never sent) until the Projects screen drops it. */
-export type Overview = ReturnType<typeof overview> & {
-  paused?: { slug: string; name: string; color: string | null; progress: { pct: number }; nextMilestone: { name: string; due: string | null } | null; pausedSince: string | null }[];
-};
-/** `show_paused` was removed from the engine; kept optional (never sent) until the Settings screen drops it. */
-export type PublicSettings = ReturnType<typeof publicSettings> & { show_paused?: boolean };
+export type Overview = ReturnType<typeof overview>;
+export type PublicSettings = ReturnType<typeof publicSettings>;
 export type TemplateInfo = ReturnType<typeof listTemplates>[number];
 
 /** One execution-log entry as the HTTP routes return it (newest first in lists). */

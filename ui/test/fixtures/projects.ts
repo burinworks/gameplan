@@ -49,17 +49,6 @@ export const tree = {
 };
 
 export const overview = {
-  paused: [
-    {
-      id: 'p2',
-      slug: 'side',
-      name: 'Side',
-      color: '#3FA796',
-      progress: { pct: 40, done: 2, total: 5 },
-      nextMilestone: { id: 'm1', name: 'Beta', due: '2026-12-01' },
-      pausedSince: '2026-11-20T09:00:00.000Z',
-    },
-  ],
-  archived: [{ id: 'p3', slug: 'old', name: 'Old', color: null, status: 'done', archivedAt: '2026-11-10T09:00:00.000Z', isArchived: true, tasks: 7, milestones: 2 }],
-  count: 2,
+  archived: [{ id: 'p3', slug: 'old', name: 'Old', color: null, status: 'done', archivedAt: '2026-11-10T09:00:00.000Z', tasks: 7, milestones: 2 }],
+  count: 1,
 };
