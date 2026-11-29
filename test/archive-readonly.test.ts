@@ -139,3 +139,28 @@ describe('archived projects are read-only', () => {
     ]);
   });
 });
+
+describe('agents and archived projects', () => {
+  it('an agent cannot unarchive a project unless agents_can_archive is on', async () => {
+    const w = await world();
+    w.store.archive(YOU, 'project', w.project.id);
+    const r = await w.call('restore', { entity: 'project', id: w.project.id });
+    expect(r.isError).toBe(true);
+    expect(r.text).toBe('forbidden: Only you can unarchive a project');
+    expect(w.store.project('x', { archived: true }).archivedAt).not.toBeNull();
+    expect(() => w.store.restore({ actor: 'ai:codex' }, 'project', w.project.id)).toThrow('Only you can unarchive a project');
+    w.store.setSettings(YOU, { agents_can_archive: true });
+    expect((await w.call('restore', { entity: 'project', id: w.project.id })).isError).toBe(false);
+    expect(w.store.project('x').archivedAt).toBeNull();
+  });
+
+  it('reverting a change inside an archived project is refused', async () => {
+    const w = await world();
+    w.store.updateTask(YOU, w.task.id, { title: 'T2' });
+    const ev = w.db.prepare("SELECT id FROM events WHERE entity = 'task' AND kind = 'updated' ORDER BY rowid DESC").get() as { id: string };
+    w.store.archive(YOU, 'project', w.project.id);
+    const r = await w.http('POST', `/api/events/${ev.id}/revert`);
+    expect(r.status).toBe(409);
+    expect(r.body.error.message).toBe(MSG);
+  });
+});

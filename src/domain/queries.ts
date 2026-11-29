@@ -225,7 +225,7 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
     const counted = mt.filter((t) => t.status !== 'cancelled');
     const tasksDone = counted.filter((t) => t.status === 'done').length;
     const span = milestoneSpan(mt, m.due);
-    if (m.start) span.start = m.start;
+    if (m.start && (span.end === null || m.start <= span.end)) span.start = m.start;
     return {
       ...m,
       progress: rollup(mt.map((t) => ({ status: t.status, todos: t.todos }))),
