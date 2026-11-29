@@ -103,7 +103,7 @@ export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { s
       actions={actions}
     >
       {readOnly && project.data && <ArchivedBanner project={project.data.project} />}
-      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} view={view} readOnly={readOnly} timelineRef={timeline} />}
+      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} view={view} readOnly={readOnly} onResetFilters={() => setView({ priority: [], executor: [], importantOnly: false })} timelineRef={timeline} />}
       {tab === 'list' && <ListTab slug={slug} view={view} readOnly={readOnly} />}
       {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} readOnly={readOnly} />}
     </Page>

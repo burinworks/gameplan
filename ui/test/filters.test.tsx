@@ -69,6 +69,19 @@ describe('Filters popover', () => {
     expect([...table.querySelectorAll('.pl-title')].map((e) => e.textContent)).toEqual(['Signed npm release']);
   });
 
+  it('filters that hide every task keep the groups and offer Reset instead of the empty state', async () => {
+    localStorage.setItem('gameplan.view.ship', JSON.stringify({ ...DEFAULT_VIEW, priority: ['p1'], executor: ['together'] }));
+    setup();
+    await waitFor(() => expect(document.querySelector('[data-group="m1"]')).not.toBeNull());
+    expect(barsShown()).toEqual([]);
+    expect(screen.queryByText('No tasks yet')).toBeNull();
+    expect(screen.getByText('No tasks match the filters')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    await waitFor(() => expect(barsShown()).toContain(tasks.spec.id));
+    expect(screen.queryByText('No tasks match the filters')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+  });
+
   it('drops links that touch a hidden task', async () => {
     setup();
     await waitFor(() => expect(document.querySelector(`[data-link="${tasks.spec.id}>${tasks.review.id}"]`)).not.toBeNull());

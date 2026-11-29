@@ -325,3 +325,13 @@
 .pl-head .pl-col-num {
   display: block;
 }
+
+/* filters hide every task: a quiet line above the groups */
+.pj-nomatch {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s8);
+  padding: var(--gp-s8) var(--gp-s16);
+  color: var(--gp-text2);
+  font-size: var(--gp-fs-body);
+}

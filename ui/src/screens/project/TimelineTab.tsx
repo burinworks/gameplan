@@ -12,6 +12,7 @@ import { onCentreRequest } from '../../timeline/focus';
 import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
 import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
+import { Button } from '../../ui';
 
 export type GroupBy = 'milestone' | 'area';
 
@@ -53,6 +54,7 @@ export function TimelineTab({
   view = DEFAULT_VIEW,
   groupBy = view.groupBy,
   readOnly = false,
+  onResetFilters,
   timelineRef,
 }: {
   slug: string;
@@ -63,6 +65,8 @@ export function TimelineTab({
   groupBy?: GroupBy;
   /** Archived project: no dragging, linking or quick task. */
   readOnly?: boolean;
+  /** Clears the task filters (the quiet "Reset filters" when they hide everything). */
+  onResetFilters?: () => void;
   /** Exposes the timeline's handle (Today, centre on a task) to the header. */
   timelineRef?: Ref<TimelineHandle | null>;
 }) {
@@ -238,7 +242,7 @@ export function TimelineTab({
     const from = addDays(starts.length ? starts.reduce(minDate) : now, -7);
     const to = maxDate(addDays(ends.length ? ends.reduce(maxDate) : now, 14), addDays(now, 45));
     // Start on a week boundary so the first column is a full, labelled week.
-    return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: taskIds.size > 0 || !!draft };
+    return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: tree.milestones.some((m) => m.tasks.length > 0) || !!draft, filteredOut: taskIds.size === 0 };
   }, [project.data, groupBy, view, collapsed, draft, now, weekStart]);
 
   // The group pane asks to centre a task: expand its group if it is collapsed, then centre once it is drawn.
@@ -263,6 +267,12 @@ export function TimelineTab({
   }
   return (
     <section aria-label="Timeline" className="pj-body tl-host">
+      {built.hasTasks && built.filteredOut && (
+        <div className="pj-nomatch">
+          <span>No tasks match the filters</span>
+          {onResetFilters && <Button variant="quiet" label="Reset filters" onClick={onResetFilters} />}
+        </div>
+      )}
       <Timeline
         ref={tl}
         key={`${slug}:${groupBy}:${zoom}`}
