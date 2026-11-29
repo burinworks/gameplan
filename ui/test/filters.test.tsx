@@ -126,6 +126,32 @@ describe('Filters popover', () => {
     expect(barsShown()).toContain(tasks.spec.id);
   });
 
+  it('popover Reset keeps Group by and Show on bars, like Reset filters', async () => {
+    localStorage.setItem('gameplan.view.ship', JSON.stringify({ ...DEFAULT_VIEW, groupBy: 'area', priority: ['p1'], executor: ['ai'], importantOnly: true, show: { priority: true, executor: true, important: false } }));
+    setup();
+    const pop = await openFilters();
+    fireEvent.click(within(pop).getByRole('button', { name: 'Reset' }));
+    expect(JSON.parse(localStorage.getItem('gameplan.view.ship')!)).toEqual({ ...DEFAULT_VIEW, groupBy: 'area', show: { priority: true, executor: true, important: false } });
+  });
+
+  it('Reset filters keeps Group by and Show on bars', async () => {
+    localStorage.setItem('gameplan.view.ship', JSON.stringify({ ...DEFAULT_VIEW, groupBy: 'area', priority: ['p1'], executor: ['together'], show: { priority: true, executor: true, important: false } }));
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset filters' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('gameplan.view.ship')!).priority).toEqual([]));
+    expect(JSON.parse(localStorage.getItem('gameplan.view.ship')!)).toEqual({ ...DEFAULT_VIEW, groupBy: 'area', show: { priority: true, executor: true, important: false } });
+  });
+
+  it('the List tab says no tasks match and offers Reset filters', async () => {
+    localStorage.setItem('gameplan.view.ship', JSON.stringify({ ...DEFAULT_VIEW, priority: ['p1'], executor: ['together'] }));
+    setup('/p/ship/list');
+    expect(await screen.findByText('No tasks match the filters')).toBeInTheDocument();
+    expect(screen.queryByText('No tasks yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    await waitFor(() => expect(screen.queryByText('No tasks match the filters')).toBeNull());
+    expect(await screen.findByText('Signed npm release')).toBeInTheDocument();
+  });
+
   it('works with defaults when storage is unavailable', async () => {
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');

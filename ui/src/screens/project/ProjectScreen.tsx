@@ -6,7 +6,7 @@ import { usePaneNav } from '../../pane/Pane';
 import { useShortcut } from '../../app/shortcuts';
 import type { TimelineHandle } from '../../timeline/Timeline';
 import { Button, Icon, Menu, Page, Segmented } from '../../ui';
-import { Filters, useProjectView } from './Filters';
+import { CLEARED_FILTERS, Filters, useProjectView } from './Filters';
 import { ListTab } from './ListTab';
 import { TimelineTab } from './TimelineTab';
 import { ArchivedBanner } from './ArchivedBanner';
@@ -103,8 +103,8 @@ export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { s
       actions={actions}
     >
       {readOnly && project.data && <ArchivedBanner project={project.data.project} />}
-      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} view={view} readOnly={readOnly} onResetFilters={() => setView({ priority: [], executor: [], importantOnly: false })} timelineRef={timeline} />}
-      {tab === 'list' && <ListTab slug={slug} view={view} readOnly={readOnly} />}
+      {tab === 'timeline' && <TimelineTab key={slug} slug={slug} zoom={zoom as TimelineZoom} view={view} readOnly={readOnly} onResetFilters={() => setView(CLEARED_FILTERS)} timelineRef={timeline} />}
+      {tab === 'list' && <ListTab slug={slug} view={view} readOnly={readOnly} onResetFilters={() => setView(CLEARED_FILTERS)} />}
       {tab === 'updates' && <UpdatesTab slug={slug} actor={actor} readOnly={readOnly} />}
     </Page>
   );

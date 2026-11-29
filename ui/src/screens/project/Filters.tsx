@@ -20,6 +20,9 @@ export const DEFAULT_VIEW: ProjectView = {
   show: { priority: false, executor: false, important: true },
 };
 
+/** What both resets apply: the counted filters only; Group by and Show on bars stay. */
+export const CLEARED_FILTERS = { priority: [], executor: [], importantOnly: false } satisfies Partial<ProjectView>;
+
 const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 'p1', label: 'P1' },
   { value: 'p2', label: 'P2' },
@@ -220,7 +223,7 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
               <Toggle label="Show important" checked={view.show.important} onChange={(v) => set('important', v)} />
             </div>
             <div>
-              <button type="button" className="pj-filters__reset" onClick={() => onChange(DEFAULT_VIEW)}>
+              <button type="button" className="pj-filters__reset" onClick={() => onChange(CLEARED_FILTERS)}>
                 Reset
               </button>
             </div>

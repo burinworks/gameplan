@@ -72,7 +72,7 @@ function DependsOn({ todo, others, onClose }: { todo: TreeTodo; others: TreeTodo
   const toggle = (id: string) => {
     const next = after.includes(id) ? after.filter((x) => x !== id) : [...after, id];
     setAfter(next);
-    patch.mutate({ id: todo.id, patch: { after: next } });
+    patch.mutate({ id: todo.id, patch: { after: next } }, { onError: () => setAfter(after) });
   };
   return (
     <li

@@ -920,6 +920,18 @@ describe('Task pane: edit mode, durations, deliverables, to-do menu, log (QA rou
     await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d2')).toEqual([{ after: ['d1'] }]));
   });
 
+  it('to-do Depends on… rolls the toggle back when the engine refuses', async () => {
+    const todos = [todo({ id: 'd1', title: 'First', state: 'next' }), todo({ id: 'd2', title: 'Second', ord: 1 })];
+    const refuse = () => Response.json({ error: { code: 'conflict', message: 'cycle' } }, { status: 409 });
+    mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ todos }), 'PATCH /api/todos/d2': refuse });
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'To-do actions' })[1]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Depends on…' }));
+    const btn = within(screen.getByRole('group', { name: 'Second depends on' })).getByRole('button', { name: 'First' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute('aria-pressed', 'false'));
+  });
+
   it('to-do Remove shows Undo, then DELETEs when it expires', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

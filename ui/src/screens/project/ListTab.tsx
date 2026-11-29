@@ -4,7 +4,7 @@ import type { TreeMilestone, TreeTask } from '../../api/types';
 import { today as todayStr } from '../../app/today';
 import { fmtDate, statusLabel } from '../../lib/format';
 import { usePaneNav } from '../../pane/Pane';
-import { Chip, EmptyState, Icon } from '../../ui';
+import { Button, Chip, EmptyState, Icon } from '../../ui';
 import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
 import { Glyph } from './glyphs';
 
@@ -54,7 +54,7 @@ interface ListGroup {
 const NO_AREA = 'no-area';
 
 /** `view` filters the rows and picks milestone or area groups; `readOnly` (archived) drops the New task action. */
-export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false }: { slug: string; view?: ProjectView; readOnly?: boolean }) {
+export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false, onResetFilters }: { slug: string; view?: ProjectView; readOnly?: boolean; onResetFilters?: () => void }) {
   const project = useProject(slug);
   const { openTask, openNewTask } = usePaneNav();
   const [dir, setDir] = useState<Dir>('asc');
@@ -107,8 +107,15 @@ export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false }: { slug:
   const areaSlot = new Map((project.data?.project.areas ?? []).map((a, i) => [a.id, i]));
   const areaColour = (a: { id: string; color: string | null }) => a.color ?? `var(--gp-p${((areaSlot.get(a.id) ?? 0) % 8) + 1})`;
 
+  const filteredOut = groups.every((g) => g.tasks.length === 0);
   return (
     <section aria-label="List" className="pj-body">
+      {filteredOut && (
+        <div className="pj-nomatch">
+          <span>No tasks match the filters</span>
+          {onResetFilters && <Button variant="quiet" label="Reset filters" onClick={onResetFilters} />}
+        </div>
+      )}
       <table className="pl" role="table" aria-label="Tasks">
         <thead role="rowgroup">
           <tr role="row" className="pl-head">
