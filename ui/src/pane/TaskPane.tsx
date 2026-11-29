@@ -87,6 +87,13 @@ function TaskBody({ task, slug, readOnly, onArchived, initialEditing }: { task: 
   const editing = editingState && !readOnly;
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  /** Edit mode lives on the Details tab: the pencil and `E` go there from the other tabs. */
+  const startEditing = () => {
+    setTab('details');
+    setEditing(true);
+  };
 
   // `e` toggles edit mode (focus outside a field); Esc leaves edit mode before the app closes the pane. A document
   // listener runs after the pane's own handlers (which stop or prevent the Escapes they use) and before the app's
@@ -100,7 +107,8 @@ function TaskBody({ task, slug, readOnly, onArchived, initialEditing }: { task: 
         setEditing(false);
       } else if ((e.key === 'e' || e.key === 'E') && !e.shiftKey && !inField(e.target)) {
         e.preventDefault();
-        setEditing((v) => !v);
+        if (tabRef.current !== 'details') startEditing();
+        else setEditing((v) => !v);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -167,7 +175,7 @@ function TaskBody({ task, slug, readOnly, onArchived, initialEditing }: { task: 
             (editing ? (
               <Button variant="quiet" label="Done" className="gp-tp__done" onClick={() => setEditing(false)} />
             ) : (
-              <button type="button" className="gp-tp__edit" aria-label="Edit task" title="Edit (E)" onClick={() => setEditing(true)}>
+              <button type="button" className="gp-tp__edit" aria-label="Edit task" title="Edit (E)" onClick={startEditing}>
                 <PaneIcon name="pencil" />
               </button>
             ))}

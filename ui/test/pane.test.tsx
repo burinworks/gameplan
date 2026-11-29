@@ -208,6 +208,27 @@ describe('TaskPane', () => {
     expect(screen.queryByText(/Waits for Second/)).toBeNull();
   });
 
+  it.each([
+    ['To-dos', /To-dos/],
+    ['Execution log', /Execution log/],
+  ])('the pencil on the %s tab switches to Details in edit mode', async (_name, tabName) => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    fireEvent.click(await screen.findByRole('tab', { name: tabName }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
+    expect(screen.getByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+  });
+
+  it('E on the To-dos tab switches to Details in edit mode; E on Details still toggles', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.keyDown(document.body, { key: 'e' });
+    expect(screen.getByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'e' });
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull());
+  });
+
   const group = (name: string) => within(screen.getByRole('group', { name }));
 
   it('Next day on Start moves the whole task (length kept), no cascade', async () => {
