@@ -36,7 +36,7 @@ Every change you make is logged with your name and shown to the user.
 const REVIEW_NOTE = "waiting for the user's review — tell them it is ready to review, not that it is done";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
-const todoItem = z.object({ title: z.string().min(1), after: z.array(z.number().int()).optional().describe('indices of to-dos in this list that must be done first; default: the previous one') });
+const todoItem = z.object({ title: z.string().min(1), after: z.array(z.number().int()).optional().describe('indices of to-dos in this list that must be done first; default: none — to-dos can be done in any order') });
 const link = z.object({ url: z.string().min(1), title: z.string().optional() });
 const taskFields = {
   title: z.string().min(1),
@@ -361,7 +361,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   );
 
   // ----- to-dos -----
-  tool('add_todos', 'Append to-dos to a task (linear order by default).', { task_id: z.string(), todos: z.array(todoItem).min(1) }, (a) =>
+  tool('add_todos', 'Append to-dos to a task. To-dos are free-order: one waits for another only when you give it after.', { task_id: z.string(), todos: z.array(todoItem).min(1) }, (a) =>
     store.addTodos(ctx(), a.task_id, a.todos).map((t) => ({ id: t.id, title: t.title })),
   );
 

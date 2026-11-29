@@ -1133,14 +1133,10 @@ export class Store {
       const t = this.task(taskId);
       const projectId = this.projectIdOfTask(taskId);
       if (!Array.isArray(items) || !items.length) throw new GameplanError('invalid', 'to-dos must be a non-empty array');
-      const existing = this.todosOf(taskId);
       const ids = items.map(() => newId('td'));
+      // To-dos are free-order: one waits for another only when `after` says so.
       const afters = items.map((it, i) => {
-        if (it.after === undefined) {
-          if (i > 0) return [ids[i - 1]!];
-          const last = existing.at(-1);
-          return last ? [last.id] : [];
-        }
+        if (it.after === undefined) return [];
         if (!Array.isArray(it.after)) throw new GameplanError('invalid', 'to-do after must be an array of indices');
         return it.after.map((j) => {
           if (!Number.isInteger(j) || j < 0 || j >= items.length || j === i)

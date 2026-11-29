@@ -12,7 +12,7 @@ async function harness() {
   const s = setup();
   s.store.createProject(YOU, { name: 'Learn Studio', firstMilestone: { name: 'Proto', due: '2026-12-20' } });
   const msId = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
-  const task = s.store.createTask(YOU, msId, { title: 'Build', start: '2026-11-26', end: '2026-11-28', status: 'doing', todos: [{ title: 'a' }, { title: 'b' }, { title: 'c' }] });
+  const task = s.store.createTask(YOU, msId, { title: 'Build', start: '2026-11-26', end: '2026-11-28', status: 'doing', todos: [{ title: 'a' }, { title: 'b', after: [0] }, { title: 'c', after: [1] }] });
   const todos = s.store.todosOf(task.id);
   const server = new McpServer({ name: 'gameplan', version: '0.1.0' });
   registerTools(server, { store: s.store, db: s.db, clock: s.clock, actor: () => `ai:${server.server.getClientVersion()?.name ?? 'unknown'}` });
@@ -44,7 +44,7 @@ describe('edit to-dos in place', () => {
     const { call, task, todos, db } = await harness();
     const r = await call('update_todo', { id: todos[0], title: 'a (renamed)' });
     expect(r.isError).toBe(false);
-    expect(r.data).toEqual({ id: todos[0], title: 'a (renamed)', state: 'next' });
+    expect(r.data).toEqual({ id: todos[0], title: 'a (renamed)', state: 'open' });
     const t = await call('get_task', { id: task.id });
     expect(t.data.todos[0].title).toBe('a (renamed)');
     const ev = db.prepare("SELECT actor FROM events WHERE entity = 'todo' AND entity_id = ? AND kind = 'updated'").get(todos[0]) as { actor: string };
@@ -81,7 +81,7 @@ describe('edit to-dos in place', () => {
     expect(store.todo(todos[1]).after).toEqual([]);
     const t = await call('get_task', { id: store.todo(todos[1]).taskId });
     expect(t.data.todos.map((x: { id: string; state: string }) => [x.id, x.state])).toEqual([
-      [todos[1], 'next'],
+      [todos[1], 'open'],
       [todos[2], 'locked'],
     ]);
   });

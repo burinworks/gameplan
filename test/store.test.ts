@@ -65,7 +65,7 @@ describe('tasks', () => {
       title: 'Build', todos: [{ title: 'a' }, { title: 'b' }, { title: 'c' }], after: [other.id], links: [{ url: 'projects/x/x.md' }],
     });
     const todos = store.db.prepare('SELECT id, title, after_json, ord FROM todos WHERE task_id = ? ORDER BY ord').all(t.id) as { id: string; after_json: string }[];
-    expect(todos.map((x) => JSON.parse(x.after_json))).toEqual([[], [todos[0]!.id], [todos[1]!.id]]);
+    expect(todos.map((x) => JSON.parse(x.after_json))).toEqual([[], [], []]);
     expect(store.db.prepare('SELECT from_task_id, to_task_id FROM dependencies').all()).toEqual([{ from_task_id: t.id, to_task_id: other.id }]);
     expect(store.db.prepare('SELECT role, kind, title FROM attachments').all()).toEqual([{ role: 'context', kind: 'note', title: 'x.md' }]);
     const added = events(store).slice(before);
@@ -151,12 +151,12 @@ describe('to-dos', () => {
     expectCode(() => store.updateTodo(YOU, b.id, { after: [a.id] }), 'invalid');
   });
 
-  it('addTodos appends linearly after existing ones', () => {
+  it('addTodos appends after existing ones without waiting for them', () => {
     const { store, msId } = base();
     const t = store.createTask(YOU, msId, { title: 'x', todos: [{ title: 'a' }] });
     store.addTodos(YOU, t.id, [{ title: 'b' }]);
     const rows = store.db.prepare('SELECT id, after_json FROM todos WHERE task_id = ? ORDER BY ord').all(t.id) as { id: string; after_json: string }[];
-    expect(JSON.parse(rows[1]!.after_json)).toEqual([rows[0]!.id]);
+    expect(rows.map((r) => JSON.parse(r.after_json))).toEqual([[], []]);
   });
 });
 

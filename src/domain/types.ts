@@ -221,7 +221,7 @@ export interface TaskInput {
 
 export interface TodoInput {
   title: string;
-  /** Indices into the same call's list. Omitted → after the previous item (linear). */
+  /** Indices into the same call's list of to-dos that must be done first. Omitted → none (to-dos are free-order). */
   after?: number[];
 }
 

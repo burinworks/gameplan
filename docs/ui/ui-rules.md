@@ -51,7 +51,7 @@ One primary (accent-filled) button per view, at most.
 
 **Two-line row** — title (13px 500, ellipsis) + meta line (12px `text2`, ellipsis, often prefixed `↳ `). Never three lines.
 
-**Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. Locked (blocked by previous to-do) = `text3` outline at 50% + not focusable. In review, checkboxes use `review`.
+**Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. To-dos are free-order: any open to-do can be ticked. Locked (only when it explicitly depends on a to-do that is still open) = `text3` outline at 50% + not focusable, title in `text2`, and `Waits for <title>` in `text2` meta at the row's end. A to-do whose dependencies are all done is `next`: accent tint 8% and a medium title. In review, checkboxes use `review`.
 
 **Progress** — task pane: 4px bar radius 2, `track` + accent fill. Bars on the timeline show progress as a darker fill of the project colour from the left.
 

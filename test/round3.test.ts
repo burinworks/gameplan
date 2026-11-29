@@ -173,7 +173,7 @@ describe('migration 003 on a populated v2 database', () => {
         ('tk_2','ms_a','T2','todo','2026-11-01','2026-11-01',NULL,NULL,NULL);`);
     d.close();
     const db = openDb(path);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(5);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(6);
     expect((db.prepare('SELECT id, color FROM milestones ORDER BY id').all() as { id: string; color: string }[]).map((r) => r.color)).toEqual([PALETTE[0], PALETTE[1], PALETTE[0]]);
     const log = db.prepare('SELECT * FROM task_log').all();
     expect(log).toEqual([{ id: 'lg_tk_1', task_id: 'tk_1', text: 'Stopped at parser', actor: 'ai:codex', created_at: '2026-11-03T10:00:00.000Z', edited_at: null, deleted_at: null }]);

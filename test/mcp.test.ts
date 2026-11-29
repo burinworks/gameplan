@@ -70,7 +70,7 @@ describe('mcp tools', () => {
     const { call, msId, db, store } = await connect();
     const plan = await call('plan_milestone', { milestone_id: msId, ...PLAN });
     const task = await call('get_task', { id: plan.data.tasks.d });
-    expect(task.data.todos[0].state).toBe('next');
+    expect(task.data.todos.map((t: { state: string }) => t.state)).toEqual(['open', 'open']);
     const done = await call('complete_todo', { id: task.data.todos[0].id });
     expect(done.isError).toBe(false);
     const ev = db.prepare("SELECT actor FROM events WHERE kind = 'todo_done'").get() as { actor: string };

@@ -46,7 +46,7 @@ describe('projectTree', () => {
     expect(t.dependsOn).toEqual([expect.objectContaining({ id: w.readme.id, title: 'README', bad: true })]);
     const r = m4.tasks.find((x) => x.title === 'README')!;
     expect(r.blocks).toEqual([expect.objectContaining({ id: w.tomorrow.id, bad: true })]);
-    expect(r.todos.map((x) => x.state)).toEqual(['next', 'locked']);
+    expect(r.todos.map((x) => x.state)).toEqual(['open', 'open']);
     expect(r.area).toEqual(expect.objectContaining({ name: 'Docs' }));
     expect(m4.tasks.find((x) => x.title === 'Late one')!.reasons).toEqual(['7 days late']);
     expect(m4.tasks.find((x) => x.title === 'Undated')!.health).toBe('unscheduled');

@@ -189,6 +189,25 @@ describe('TaskPane', () => {
     expect(screen.getByText('0 / 2')).toBeInTheDocument();
   });
 
+  it('free-order to-dos: any open to-do can be ticked, whatever its position; only a to-do with an open dependency is locked and says what it waits for', async () => {
+    const todos = [
+      todo({ id: 'd1', title: 'First', state: 'open' }),
+      todo({ id: 'd2', title: 'Second', state: 'open', ord: 1 }),
+      todo({ id: 'd3', title: 'Third', state: 'locked', ord: 2, after: ['d1'] }),
+    ];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos }));
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    const second = await screen.findByRole('checkbox', { name: 'Second' });
+    expect(second).not.toHaveAttribute('aria-disabled');
+    expect(second).toHaveAttribute('tabindex', '0');
+    expect(second.closest('li')).not.toHaveClass('is-locked');
+    fireEvent.click(second);
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d2')).toEqual([{ done: true }]));
+    expect(screen.getByRole('checkbox', { name: 'Third' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Waits for First')).toBeInTheDocument();
+    expect(screen.queryByText(/Waits for Second/)).toBeNull();
+  });
+
   const group = (name: string) => within(screen.getByRole('group', { name }));
 
   it('Next day on Start moves the whole task (length kept), no cascade', async () => {

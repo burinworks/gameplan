@@ -102,6 +102,15 @@ function DependsOn({ todo, others, onClose }: { todo: TreeTodo; others: TreeTodo
   );
 }
 
+/** The open to-dos a locked one waits for, by title. */
+function waitsFor(t: TreeTodo, byId: Map<string, TreeTodo>): string {
+  return (t.after ?? [])
+    .map((id) => byId.get(id))
+    .filter((x): x is TreeTodo => !!x && !x.done)
+    .map((x) => x.title)
+    .join(', ');
+}
+
 export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId: string; todos: TreeTodo[]; tone?: 'ok' | 'review'; readOnly?: boolean }) {
   const patch = usePatchTodo();
   const add = useAddTodos();
@@ -177,6 +186,11 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
               ) : (
                 <span className="gp-todo__title" dir="auto">
                   {t.title}
+                </span>
+              )}
+              {t.state === 'locked' && renaming !== t.id && (
+                <span className="gp-todo__wait" title={`Waits for ${waitsFor(t, byId)}`}>
+                  Waits for {waitsFor(t, byId)}
                 </span>
               )}
               {!readOnly && (
