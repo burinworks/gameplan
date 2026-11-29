@@ -124,7 +124,7 @@ test.describe('smoke', () => {
     await bar.click();
     const pane = page.getByLabel('Task', { exact: true });
     await expect(pane).toBeVisible();
-    await expect(pane.getByRole('group', { name: 'Start' }).getByRole('button').first()).toHaveText(/\d/);
+    await expect(pane.locator('dt', { hasText: 'Start' }).locator('xpath=following-sibling::dd[1]')).toHaveText(/\d/);
     await page.keyboard.press('Escape');
     await expect(pane).toHaveCount(0);
     const mod = (await page.evaluate(() => /mac/i.test(navigator.platform || navigator.userAgent))) ? 'Meta' : 'Control';
@@ -137,9 +137,9 @@ test.describe('smoke', () => {
     const { dragTask, projectSlug } = engine.ids;
     await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?task=${dragTask}`);
     const pane = page.getByLabel('Task', { exact: true });
-    await expect(pane.getByLabel('Title')).toHaveValue('Interview notes');
+    await expect(pane.getByRole('heading', { level: 2, name: 'Interview notes', exact: true })).toBeVisible();
     await mcpCall(engine.baseURL, 'update_task', { id: dragTask, title: 'Interview notes, round two' });
-    await expect(pane.getByLabel('Title')).toHaveValue('Interview notes, round two');
+    await expect(pane.getByRole('heading', { level: 2, name: 'Interview notes, round two' })).toBeVisible();
     await expect(page.locator(`[data-bar="${dragTask}"].is-changed`)).toBeVisible({ timeout: 1500 });
     expect((await task(engine, dragTask)).title).toBe('Interview notes, round two');
   });
@@ -181,5 +181,127 @@ test.describe('smoke', () => {
       });
       expect(bad, path).toEqual([]);
     }
+  });
+  test('9 timeline: collapse, quick task, focus, filters', async ({ page, engine }) => {
+    const { projectSlug, milestoneId, milestoneName, dragTask, p1Task } = engine.ids;
+    const errors = watchErrors(page);
+    await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline`);
+    const bar = page.locator(`[data-bar="${dragTask}"]`);
+    await expect(bar).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await shot(page, 'timeline-expanded');
+
+    // (a) collapse: the line and the diamond stay, the task rows go
+    const group = page.locator(`[data-group="${milestoneId}"]`);
+    await group.getByRole('button', { name: `Collapse ${milestoneName}` }).click();
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator(`[data-group-line="${milestoneId}"]`)).toBeVisible();
+    await expect(page.locator('[data-milestone]').first()).toBeVisible();
+    await shot(page, 'timeline-collapsed');
+    await group.getByRole('button', { name: `Expand ${milestoneName}` }).click();
+    await expect(bar).toBeVisible();
+
+    // (b) quick task from the milestone menu: a 7-day bar
+    await group.getByRole('button', { name: milestoneName, exact: true }).click();
+    const quick = page.getByRole('region', { name: 'Quick task' });
+    await expect(quick).toBeVisible();
+    await quick.getByLabel('Task name').fill('Quick scratch task');
+    await quick.getByRole('radio', { name: '7d' }).click();
+    await quick.getByRole('button', { name: 'Add task' }).click();
+    const find = async () => {
+      const tree = (await (await fetch(`${engine.baseURL}/api/projects/${projectSlug}`)).json()) as { milestones: { tasks: { id: string; title: string; start: string; end: string }[] }[] };
+      return tree.milestones.flatMap((m) => m.tasks).find((t) => t.title === 'Quick scratch task');
+    };
+    await expect.poll(find).toBeTruthy();
+    const q = (await find())!;
+    expect((Date.parse(q.end) - Date.parse(q.start)) / 86_400_000).toBe(6);
+    await expect(page.locator(`[data-bar="${q.id}"]`)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // (c) a task label opens the pane and the bar sits in the middle third of the plane
+    await page.locator('[data-row-label]', { hasText: 'Interview notes' }).click();
+    const pane = page.getByLabel('Task', { exact: true });
+    await expect(pane).toBeVisible();
+    await expect(pane.getByRole('button', { name: 'Edit task' })).toBeVisible();
+    await shot(page, 'task-pane-readonly');
+    await expect
+      .poll(async () => {
+        const plane = (await page.locator('.tl-main').boundingBox())!;
+        const b = (await bar.boundingBox())!;
+        const c = b.x + b.width / 2;
+        return c > plane.x + plane.width / 3 && c < plane.x + (plane.width * 2) / 3;
+      })
+      .toBe(true);
+    await page.keyboard.press('Escape');
+
+    // (d) Filters P1: only the P1 bar remains
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const pop = page.getByRole('dialog', { name: 'Filters' });
+    await pop.getByRole('button', { name: 'P1', exact: true }).click();
+    await shot(page, 'filters');
+    await page.keyboard.press('Escape');
+    await expect(page.locator(`[data-bar="${p1Task}"]`)).toBeVisible();
+    await expect(page.locator('[data-bar]')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('10 archive, read-only, unarchive, delete', async ({ page, engine }) => {
+    const post = async (method: string, path: string, body: unknown) => (await fetch(`${engine.baseURL}${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const mk = async (name: string) => (await post('POST', '/api/projects', { name, template: 'report', startDate: '2026-01-05' })) as { id: string; slug: string };
+    const old = await mk('Old archive');
+    await post('POST', '/api/projects', { name: 'Scratch project', template: 'report', startDate: '2026-01-05' });
+    const scratch = (await (await fetch(`${engine.baseURL}/api/projects`)).json()) as { slug: string; name: string }[] | { projects: { slug: string; name: string }[] };
+    const list = Array.isArray(scratch) ? scratch : scratch.projects;
+    const scratchSlug = list.find((p) => p.name === 'Scratch project')!.slug;
+
+    // (e) archive from the project menu, find it on the Archived page, open it read-only, unarchive
+    await page.goto(`${engine.baseURL}/p/${old.slug}/timeline`);
+    await page.getByRole('button', { name: 'Old archive' }).first().click();
+    await page.getByRole('menuitem', { name: 'Archive' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click();
+    await page.goto(`${engine.baseURL}/archive`);
+    await expect(page.getByRole('heading', { name: /Archived/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Old archive' }).click();
+    const banner = page.getByRole('status', { name: 'Archived' });
+    await expect(banner).toContainText('read-only');
+    await shot(page, 'archived-project');
+    await banner.getByRole('button', { name: 'Unarchive' }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Old archive' }).first()).toBeVisible();
+
+    // settings: Danger zone and a milestone colour picker
+    await page.goto(`${engine.baseURL}/p/${old.slug}/settings`);
+    const danger = page.getByLabel('Danger zone');
+    await expect(danger).toBeVisible();
+    await shot(page, 'danger-zone');
+
+    // (f) delete the scratch project through the sheet
+    await page.goto(`${engine.baseURL}/p/${scratchSlug}/settings`);
+    await page.getByLabel('Danger zone').getByRole('button', { name: 'Delete…' }).click();
+    const sheet = page.getByRole('dialog');
+    const del = sheet.getByRole('button', { name: 'Delete project' });
+    await expect(del).toBeDisabled();
+    await sheet.getByLabel('Type the project name to confirm').fill('Scratch project');
+    await expect(del).toBeEnabled();
+    await del.click();
+    await expect(page).toHaveURL(`${engine.baseURL}/`);
+    expect((await fetch(`${engine.baseURL}/api/projects/${scratchSlug}`)).status).toBe(404);
+  });
+
+  test('11 colour picker in settings', async ({ page, engine }) => {
+    await page.goto(`${engine.baseURL}/p/${engine.ids.projectSlug}/settings`);
+    await page.getByRole('button', { name: /colou?r/i }).first().click();
+    await expect(page.locator('.gp-cp')).toBeVisible();
+    await shot(page, 'colour-picker');
+  });
+
+  test('12 agent renames a to-do while the pane is open', async ({ page, engine }) => {
+    const { dragTask, projectSlug, todoId } = engine.ids;
+    await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?task=${dragTask}`);
+    const pane = page.getByLabel('Task', { exact: true });
+    await pane.getByRole('tab', { name: /To-dos/ }).click();
+    await expect(pane.getByText('Call the editor')).toBeVisible();
+    await mcpCall(engine.baseURL, 'update_todo', { id: todoId, title: 'Call the editor tomorrow' });
+    await expect(pane.getByText('Call the editor tomorrow')).toBeVisible();
   });
 });

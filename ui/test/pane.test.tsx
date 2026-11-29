@@ -90,7 +90,7 @@ describe('TaskPane', () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/tasks/t1/log': logEntry('l9', 'x') });
     await openLog();
     const input = screen.getByRole('textbox', { name: 'Add to the execution log' });
-    expect(input).toHaveAttribute('placeholder', 'What did you do / where did you stop…');
+    expect(input).toHaveAttribute('placeholder', 'Where did you stop?');
     fireEvent.change(input, { target: { value: 'Stopped at the dry run' } });
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
     expect(bodies(fetchMock, 'POST', '/api/tasks/t1/log')).toEqual([]);

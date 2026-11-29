@@ -8,7 +8,7 @@ import { Icon } from '../ui/Icon';
 export const LOG_MAX = 2000;
 /** "You · 7m" reads as "You · 7m ago". */
 const withAgo = (s: string) => (/\d+[mhd]$/.test(s) ? `${s} ago` : s);
-export const LOG_PLACEHOLDER = 'What did you do / where did you stop…';
+export const LOG_PLACEHOLDER = 'Where did you stop?';
 
 /** Grows a textarea to its content. */
 const fit = (el: HTMLTextAreaElement | null) => {
