@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useAddTodos, usePatchTodo, useRemoveTodo, useReorder } from '../api/hooks';
 import type { TreeTodo } from '../api/types';
+import { newKey, type FormTodo } from '../lib/taskSave';
 import { Button, Checkbox, Icon, Menu, Undo } from '../ui';
 import { PaneIcon } from './icons';
 import { useRowDrag } from './useRowDrag';
@@ -255,8 +256,11 @@ function GripIcon() {
   );
 }
 
-/** To-dos of a task that doesn't exist yet: one-line inputs. Enter adds a row, Backspace on an empty row removes it. */
-export function DraftTodos({ items, onChange }: { items: string[]; onChange: (items: string[]) => void }) {
+/**
+ * The task form's to-dos (New task and Edit task): one-line inputs, saved with the form. Enter goes to the add row,
+ * Backspace on an empty row removes it.
+ */
+export function DraftTodos({ items, onChange }: { items: FormTodo[]; onChange: (items: FormTodo[]) => void }) {
   const list = useRef<HTMLUListElement>(null);
   const addInput = useRef<HTMLInputElement>(null);
   const focusRow = (i: number) => {
@@ -266,30 +270,30 @@ export function DraftTodos({ items, onChange }: { items: string[]; onChange: (it
   return (
     <ul className="gp-todos__list" ref={list}>
       {items.map((t, i) => (
-        <li key={i} className="gp-todo">
+        <li key={t.key} className="gp-todo">
           <span className="gp-todo__box" aria-hidden="true" />
           <input
             className="gp-todo__input"
             data-row={i}
             dir="auto"
             aria-label={`To-do ${i + 1}`}
-            value={t}
-            onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+            value={t.title}
+            onChange={(e) => onChange(items.map((x) => (x.key === t.key ? { ...x, title: e.target.value } : x)))}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 e.stopPropagation();
                 addInput.current?.focus();
-              } else if (e.key === 'Backspace' && t === '') {
+              } else if (e.key === 'Backspace' && t.title === '') {
                 e.preventDefault();
-                onChange(items.filter((_, j) => j !== i));
+                onChange(items.filter((x) => x.key !== t.key).map((x) => (x.after.includes(t.key) ? { ...x, after: x.after.filter((k) => k !== t.key) } : x)));
                 setTimeout(() => focusRow(i - 1), 0);
               }
             }}
           />
         </li>
       ))}
-      <AddRow inputRef={addInput} onAdd={(title) => onChange([...items, title])} />
+      <AddRow inputRef={addInput} onAdd={(title) => onChange([...items, { key: newKey('todo'), title, after: [] }])} />
     </ul>
   );
 }

@@ -184,21 +184,24 @@ export function AddLinkField({ taskId, role, placeholder }: { taskId: string; ro
   );
 }
 
-/** Links not yet saved (New task): the same chips, removable by index. */
-export function DraftLinks({ urls, onRemove }: { urls: string[]; onRemove: (i: number) => void }) {
+/** Links of the task form (not saved yet): the same chips, removable by key. */
+export function DraftLinks({ items, onRemove }: { items: { key: string; url: string; label?: string | null }[]; onRemove: (key: string) => void }) {
   return (
     <ul className="gp-links gp-links--chips">
-      {urls.map((u, i) => (
-        <li key={u} className="gp-links__row">
-          <Icon name="link" size={12} />
-          <span className="gp-links__label" dir="auto" title={u}>
-            {host(u)}
-          </span>
-          <button type="button" className="gp-links__x" aria-label={`Remove ${host(u)}`} onClick={() => onRemove(i)}>
-            <Icon name="close" size={11} />
-          </button>
-        </li>
-      ))}
+      {items.map((l) => {
+        const label = l.label && l.label !== l.url ? l.label : host(l.url);
+        return (
+          <li key={l.key} className="gp-links__row">
+            <Icon name="link" size={12} />
+            <span className="gp-links__label" dir="auto" title={l.url}>
+              {label}
+            </span>
+            <button type="button" className="gp-links__x" aria-label={`Remove ${label}`} onClick={() => onRemove(l.key)}>
+              <Icon name="close" size={11} />
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

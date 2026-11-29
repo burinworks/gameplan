@@ -55,6 +55,8 @@ One primary (accent-filled) button per view, at most.
 
 **Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. To-dos are free-order: any open to-do can be ticked. Locked (only when it explicitly depends on a to-do that is still open) = `text3` outline at 50% + not focusable, title in `text2`, and `Waits for <title>` in `text2` meta at the row's end. A to-do whose dependencies are all done is `next`: accent tint 8% and a medium title. In review, checkboxes use `review`.
 
+**Task form footer** — pinned to the bottom of the pane, 1px `grid` top rule, 14px above; Cancel (secondary) then the primary, right-aligned, 8 apart. A refused save puts the engine's message at the left of the footer in `risk` meta text (`role=alert`).
+
 **Progress** — task pane: 4px bar radius 2, `track` + accent fill. Bars on the timeline show progress as a darker fill of the project colour from the left.
 
 ## Timeline
@@ -73,7 +75,7 @@ default · hover (`sel` tint, 160ms) · pressed (`sel` ×1.5) · focus-visible (
 
 ## Interaction
 - Keyboard first: `⌘N` new task (in project) · `⌘⇧N` new project · `⌘K` search · `⌘1–3` tabs · `Esc` closes pane/sheet · `Space` toggles the focused to-do · `↑↓` moves through rows. No global shortcut.
-- Edits save on blur/Enter; no Save buttons except in sheets.
+- Edits save on blur/Enter; no Save buttons except in sheets and the **task form**. The task form is one component for New task and Edit task: same header slot, title field, rows, sections and footer (Cancel + one primary: Create task / Save task). Editing a task collects the changes and sends them on Save; Esc or Cancel throws them away.
 - Destructive actions are soft (archive/delete with Undo in place for 6s); permanent delete needs a sheet.
 - Agent writes appear live via SSE; never steal focus or move the row the user is editing.
 - Capture field (Home header + menu bar menu): Enter sends to Inbox and clears; the field keeps focus; the menu stays open.

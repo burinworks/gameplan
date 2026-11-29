@@ -402,6 +402,15 @@ textarea.gp-pane__input {
   padding-top: var(--gp-s14);
   border-top: 1px solid var(--gp-grid);
 }
+.gp-tp__form-error {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--gp-fs-meta);
+  line-height: var(--gp-lh-meta);
+  color: var(--gp-risk);
+  overflow-wrap: anywhere;
+}
 
 /* progress */
 .gp-tp__progress {
@@ -869,15 +878,6 @@ textarea.gp-pane__input {
 .gp-tp__edit:focus-visible {
   outline: none;
   box-shadow: var(--gp-focus);
-}
-.gp-tp__top .gp-tp__done {
-  height: var(--gp-control);
-  padding: 0 var(--gp-s10);
-  border-radius: var(--gp-r7);
-  background: var(--gp-sel);
-  color: var(--gp-text);
-  font-size: var(--gp-fs-meta);
-  font-weight: var(--gp-fw-button);
 }
 .gp-tp__name {
   margin: 0;

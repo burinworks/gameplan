@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test as base, type Page } from '@playwright/test';
-import { startSeeded, type Seeded } from './seed.js';
+import { dayOffset, startSeeded, type Seeded } from './seed.js';
 
 const test = base.extend<object, { engine: Seeded }>({
   engine: [
@@ -304,5 +304,55 @@ test.describe('smoke', () => {
     await expect(pane.getByText('Call the editor')).toBeVisible();
     await mcpCall(engine.baseURL, 'update_todo', { id: todoId, title: 'Call the editor tomorrow' });
     await expect(pane.getByText('Call the editor tomorrow')).toBeVisible();
+  });
+
+  test('13 edit a task in the same form as New task', async ({ page, engine }) => {
+    const { projectSlug, milestoneId } = engine.ids;
+    const call = async <T,>(method: string, path: string, body?: unknown): Promise<T> =>
+      (await (await fetch(`${engine.baseURL}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })).json()) as T;
+    const made = await call<{ id: string }>('POST', `/api/milestones/${milestoneId}/tasks`, {
+      title: 'Write the methods section',
+      start: dayOffset(3),
+      end: dayOffset(9),
+      description: 'Two pages, plain words.',
+      todos: [{ title: 'Outline' }, { title: 'First draft' }, { title: 'Edit for length' }],
+      links: [{ url: 'https://example.com/methods' }],
+    });
+
+    // New task, filled in the same way
+    await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?new=task&milestone=${milestoneId}`);
+    const create = page.getByRole('region', { name: 'New task' });
+    await create.getByRole('textbox', { name: 'Title' }).fill('Write the methods section');
+    const add = create.getByRole('textbox', { name: 'Add a to-do' });
+    for (const t of ['Outline', 'First draft', 'Edit for length']) {
+      await add.fill(t);
+      await add.press('Enter');
+    }
+    await create.getByRole('textbox', { name: 'Context' }).fill('Two pages, plain words.');
+    await create.getByRole('button', { name: 'Link' }).click();
+    await create.getByRole('textbox', { name: 'Link address' }).fill('https://example.com/methods');
+    await create.getByRole('textbox', { name: 'Link address' }).press('Enter');
+    await create.getByRole('textbox', { name: 'Title' }).focus();
+    await shot(page, 'edit-form-new');
+    await create.getByRole('button', { name: 'Cancel' }).click();
+
+    // Edit: the same form, filled in with the task
+    await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?task=${made.id}`);
+    await page.getByLabel('Task', { exact: true }).getByRole('button', { name: 'Edit task' }).click();
+    const form = page.getByRole('region', { name: 'Edit task' });
+    await expect(form.getByRole('textbox', { name: 'Title' })).toHaveValue('Write the methods section');
+    await expect(form.getByRole('button', { name: 'Save task' })).toBeDisabled();
+    await expect(form.getByRole('tablist')).toHaveCount(0);
+    await shot(page, 'edit-form-edit');
+
+    await form.getByRole('textbox', { name: 'Title' }).fill('Write the methods section, v2');
+    await form.getByRole('radio', { name: 'P1' }).click();
+    await form.getByRole('textbox', { name: 'To-do 1' }).fill('Outline the steps');
+    await form.getByRole('button', { name: 'Save task' }).click();
+    const pane = page.getByLabel('Task', { exact: true });
+    await expect(pane.getByRole('heading', { name: 'Write the methods section, v2' })).toBeVisible();
+    const after = await call<{ title: string; priority: string; todos: { title: string }[] }>('GET', `/api/tasks/${made.id}`);
+    expect(after.priority).toBe('p1');
+    expect(after.todos.map((t) => t.title)).toEqual(['Outline the steps', 'First draft', 'Edit for length']);
   });
 });
