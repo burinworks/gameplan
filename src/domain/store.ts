@@ -85,6 +85,8 @@ export interface ConfigureProjectInput {
 
 export interface MilestoneInput {
   name: string;
+  /** First day; must be on or before `due` when both are set. */
+  start?: string | null;
   due?: string | null;
   status?: MilestoneStatus;
   description?: string | null;
@@ -124,7 +126,7 @@ export type TaskFields = Partial<{
   milestoneId: string;
 }>;
 
-export type MilestoneFields = Partial<{ name: string; due: string | null; status: MilestoneStatus; description: string | null; color: string }>;
+export type MilestoneFields = Partial<{ name: string; start: string | null; due: string | null; status: MilestoneStatus; description: string | null; color: string }>;
 
 export type ProjectFields = Partial<{
   name: string;
@@ -156,7 +158,7 @@ const TASK_COLS: Record<keyof TaskFields, string> = {
   labels: 'labels_json',
   milestoneId: 'milestone_id',
 };
-const MILESTONE_COLS: Record<keyof MilestoneFields, string> = { name: 'name', due: 'due', status: 'status', description: 'description', color: 'color' };
+const MILESTONE_COLS: Record<keyof MilestoneFields, string> = { name: 'name', start: '"start"', due: 'due', status: 'status', description: 'description', color: 'color' };
 const PROJECT_COLS: Record<keyof ProjectFields, string> = {
   name: 'name',
   color: 'color',
@@ -216,6 +218,10 @@ export function checkLogText(raw: unknown): string {
 export function checkResumeNote(note: string): void {
   if (/[\r\n]/.test(note)) throw new GameplanError('invalid', 'a resume note is one line — no line breaks');
   if (note.length > 200) throw new GameplanError('invalid', `a resume note is at most 200 characters (got ${note.length})`);
+}
+
+export function checkMilestoneStart(start: string | null, due: string | null): void {
+  if (start !== null && due !== null && start > due) throw new GameplanError('invalid', 'Start must be on or before the due date');
 }
 
 export function checkSpan(start: string | null, end: string | null): void {
@@ -655,14 +661,17 @@ export class Store {
     return this.write(ctx, (c) => {
       const p = this.project(slug);
       const name = text('name', input.name);
+      const start = optDate('start', input.start);
       const due = optDate('due', input.due);
+      checkMilestoneStart(start, due);
       const status = input.status === undefined ? 'planned' : oneOf('status', input.status, MILESTONE_STATUS);
       const color = input.color === undefined ? this.nextMilestoneColor(p.id) : hexColor(input.color);
       const id = newId('ms');
-      this.q('INSERT INTO milestones(id, project_id, name, due, status, description, color, ord, created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(
+      this.q('INSERT INTO milestones(id, project_id, name, "start", due, status, description, color, ord, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(
         id,
         p.id,
         name,
+        start,
         due,
         status,
         input.description ?? null,
@@ -670,7 +679,7 @@ export class Store {
         this.nextOrd('milestones', 'project_id', p.id),
         this.clock.now(),
       );
-      this.record(c, { entity: 'milestone', entityId: id, projectId: p.id, label: name, kind: 'created', after: { name, due, status, color } });
+      this.record(c, { entity: 'milestone', entityId: id, projectId: p.id, label: name, kind: 'created', after: { name, start, due, status, color } });
       return this.milestone(id);
     });
   }
@@ -684,10 +693,12 @@ export class Store {
 
   updateMilestone(ctx: Ctx, id: string, patch: Partial<MilestoneInput>): Milestone {
     return this.write(ctx, (c) => {
-      this.milestone(id);
+      const cur = this.milestone(id);
       const f: MilestoneFields = {};
       if (patch.name !== undefined) f.name = text('name', patch.name);
+      if (patch.start !== undefined) f.start = optDate('start', patch.start);
       if (patch.due !== undefined) f.due = optDate('due', patch.due);
+      if (f.start !== undefined || f.due !== undefined) checkMilestoneStart(f.start !== undefined ? f.start : cur.start, f.due !== undefined ? f.due : cur.due);
       if (patch.status !== undefined) f.status = oneOf('status', patch.status, MILESTONE_STATUS);
       if (patch.description !== undefined) f.description = patch.description;
       if (patch.color !== undefined) f.color = hexColor(patch.color);
@@ -723,8 +734,12 @@ export class Store {
       const m = this.milestone(milestoneId);
       const p = this.projectById(m.projectId);
       const title = text('title', input.title);
-      const start = optDate('start', input.start);
-      const end = optDate('end', input.end);
+      let start = optDate('start', input.start);
+      let end = optDate('end', input.end);
+      if (input.start === undefined && input.end === undefined && m.start) {
+        const today = this.today();
+        start = end = m.start > today ? m.start : today;
+      }
       checkSpan(start, end);
       const areaId = this.resolveArea(p.id, input.area);
       const priority = input.priority === undefined ? p.defaultPriority : oneOf('priority', input.priority, PRIORITY);

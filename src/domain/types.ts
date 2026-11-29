@@ -93,6 +93,8 @@ export interface Milestone {
   id: string;
   projectId: string;
   name: string;
+  /** Optional first day; tasks created without dates start here (never before today). */
+  start: string | null;
   due: string | null;
   status: MilestoneStatus;
   description: string | null;
@@ -266,6 +268,7 @@ export const toMilestone = (r: Row): Milestone => ({
   id: String(r.id),
   projectId: String(r.project_id),
   name: String(r.name),
+  start: s(r.start),
   due: s(r.due),
   status: r.status as MilestoneStatus,
   description: s(r.description),

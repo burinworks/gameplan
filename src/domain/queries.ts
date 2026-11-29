@@ -123,6 +123,10 @@ export interface TreeMilestone extends Milestone {
   health: 'done' | 'late' | 'conflict' | 'on_track';
   missed: boolean;
   atRisk: boolean;
+  /** Finished tasks / all tasks (cancelled excluded) and the rounded percentage. */
+  tasksDone: number;
+  tasksTotal: number;
+  taskPct: number;
   blocks: LinkRef[];
   tasks: TreeTask[];
 }
@@ -216,10 +220,17 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
       m.status,
       today,
     );
+    const counted = mt.filter((t) => t.status !== 'cancelled');
+    const tasksDone = counted.filter((t) => t.status === 'done').length;
+    const span = milestoneSpan(mt, m.due);
+    if (m.start) span.start = m.start;
     return {
       ...m,
       progress: rollup(mt.map((t) => ({ status: t.status, todos: t.todos }))),
-      span: milestoneSpan(mt, m.due),
+      span,
+      tasksDone,
+      tasksTotal: counted.length,
+      taskPct: counted.length ? Math.round((tasksDone / counted.length) * 100) : 0,
       ...mh,
       blocks: milestoneBlocks(db, m.id, m.status === 'done' ? null : (m.due ?? milestoneSpan(mt, null).end)),
       tasks: mt,
@@ -515,6 +526,9 @@ export function timeline(db: DatabaseSync, today: string, from: string, to: stri
         color: m.color,
         start: m.span.start! < from ? from : m.span.start!,
         end: m.span.end! > to ? to : m.span.end!,
+        /** The milestone's own start date, unclamped (null when not set). `start` above is the bar's clamped start. */
+        milestoneStart: m.start,
+        taskPct: m.taskPct,
         due: m.due,
         status: m.status,
         progress: m.progress,

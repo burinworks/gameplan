@@ -80,8 +80,10 @@ const compactTask = (t: TreeTask, full: boolean) => ({
 const compactMilestone = (m: TreeMilestone, depth: 'milestones' | 'tasks' | 'full') => ({
   id: m.id,
   name: m.name,
+  start: m.start,
   due: m.due,
   status: m.status,
+  tasks_done: `${m.tasksDone}/${m.tasksTotal}`,
   progress: `${m.progress.done}/${m.progress.total} (${m.progress.pct}%)`,
   health: m.health,
   ...(m.missed ? { missed: true } : {}),
@@ -281,20 +283,20 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   tool(
     'create_milestone',
     'Add a milestone to a project (no due = Backlog).',
-    { project: z.string().describe('project slug'), name: z.string().min(1), due: date.optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional().describe('the goal') },
+    { project: z.string().describe('project slug'), name: z.string().min(1), start: date.optional().describe('first day; tasks created without dates start here (never before today)'), due: date.optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional().describe('the goal') },
     (a) => {
-      const m = store.createMilestone(ctx(), a.project, { name: a.name, due: a.due, status: a.status, description: a.description });
-      return { id: m.id, name: m.name, due: m.due, status: m.status };
+      const m = store.createMilestone(ctx(), a.project, { name: a.name, start: a.start, due: a.due, status: a.status, description: a.description });
+      return { id: m.id, name: m.name, start: m.start, due: m.due, status: m.status };
     },
   );
 
   tool(
     'update_milestone',
-    'Rename a milestone or change its due date, status or goal.',
-    { id: z.string(), name: z.string().optional(), due: date.nullable().optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional() },
+    'Rename a milestone or change its start, due date, status or goal.',
+    { id: z.string(), name: z.string().optional(), start: date.nullable().optional(), due: date.nullable().optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional() },
     (a) => {
-      const m = store.updateMilestone(ctx(), a.id, { name: a.name, due: a.due, status: a.status, description: a.description });
-      return { id: m.id, name: m.name, due: m.due, status: m.status };
+      const m = store.updateMilestone(ctx(), a.id, { name: a.name, start: a.start, due: a.due, status: a.status, description: a.description });
+      return { id: m.id, name: m.name, start: m.start, due: m.due, status: m.status };
     },
   );
 
@@ -303,6 +305,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     'Plan a whole milestone in one call before work starts: tasks with to-dos, context links and dependencies (depends_on = keys in this plan or existing task ids). All or nothing.',
     {
       milestone_id: z.string(),
+      start: date.nullable().optional().describe("the milestone's start; tasks without dates start there (never before today)"),
       tasks: z.array(z.object({ key: z.string().min(1).describe('your handle for depends_on'), ...taskFields, depends_on: z.array(z.string()).optional() })).min(1),
       milestone_depends_on: z.array(z.string()).optional().describe('milestone or task ids this whole milestone waits for'),
     },
@@ -310,6 +313,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       planMilestone(store, ctx(), a.milestone_id, {
         tasks: a.tasks.map(({ depends_on, ...t }) => ({ ...t, dependsOn: depends_on })),
         milestoneDependsOn: a.milestone_depends_on,
+        milestoneStart: a.start,
       }),
   );
 
