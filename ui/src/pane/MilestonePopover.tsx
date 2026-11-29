@@ -105,7 +105,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
           void qc.invalidateQueries({ queryKey: ['project', slug] });
           onCreated(m.id);
         },
-        onError: (e) => setError(e instanceof Error && e.message ? e.message : 'Could not create the milestone.'),
+        onError: (e) => setError(e instanceof Error && e.message ? e.message : 'Could not create the milestone'),
       },
     );
   };

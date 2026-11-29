@@ -658,7 +658,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                   <button
                     type="button"
                     className={it.group.id === selectedGroupId ? 'tl-gbtn is-selected' : 'tl-gbtn'}
-                    aria-haspopup={onOpenGroup ? 'dialog' : undefined}
                     onClick={() => (onOpenGroup ? onOpenGroup(it.group.id) : onToggleGroup?.(it.group.id))}
                   >
                     {it.group.swatch && (

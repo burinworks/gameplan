@@ -64,7 +64,7 @@ export function NewMilestone({ slug }: { slug: string }) {
       {
         onSettled: () => void (busy.current = false),
         onSuccess: close,
-        onError: (e) => setError(e instanceof Error && e.message ? e.message : 'Could not create the milestone.'),
+        onError: (e) => setError(e instanceof Error && e.message ? e.message : 'Could not create the milestone'),
       },
     );
   };
