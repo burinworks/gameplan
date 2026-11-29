@@ -1,4 +1,4 @@
-import { ROW_PITCH, arrowPath } from '../lib/timeline';
+import { BAR_H, ROW_PITCH, roundedPath, routeLink } from '../lib/timeline';
 
 export interface ArrowPos {
   x: number;
@@ -21,6 +21,7 @@ export function Arrows({
   width,
   height,
   pitch = ROW_PITCH,
+  barH = BAR_H,
   pending,
   risks = [],
 }: {
@@ -30,6 +31,8 @@ export function Arrows({
   height: number;
   /** Row pitch, for routing a link between bars on the same line. */
   pitch?: number;
+  /** Bar height, for links that enter a bar's top or bottom edge. */
+  barH?: number;
   pending?: { fromId: string; x: number; y: number; target: string | null } | null;
   /** Dashed risk lines (precomputed paths) from a bar that runs past its milestone to the diamond. */
   risks?: { id: string; d: string }[];
@@ -55,11 +58,20 @@ export function Arrows({
         const b = pos.get(l.toId);
         if (!a || !b) return null;
         const stroke = l.bad ? 'var(--gp-risk)' : 'var(--gp-arrow)';
-        const tipX = b.x - 2;
+        const { pts, head } = routeLink({ x2: a.x + a.w, y: a.y }, { x1: b.x, y: b.y }, pitch, barH);
+        const [tx, ty] = pts[pts.length - 1]!;
+        const back = CHEVRON * 0.7;
+        const half = CHEVRON / 2;
+        const headD =
+          head === 'right'
+            ? `M${tx - back} ${ty - half} L${tx} ${ty} L${tx - back} ${ty + half}`
+            : head === 'down'
+              ? `M${tx - half} ${ty - back} L${tx} ${ty} L${tx + half} ${ty - back}`
+              : `M${tx - half} ${ty + back} L${tx} ${ty} L${tx + half} ${ty + back}`;
         return (
           <g key={`${l.fromId}>${l.toId}`} data-link={`${l.fromId}>${l.toId}`} data-bad={l.bad || undefined}>
             <path
-              d={arrowPath({ x2: a.x + a.w, y: a.y }, { x1: b.x, y: b.y }, pitch)}
+              d={roundedPath(pts, 4)}
               stroke={stroke}
               strokeWidth={1.3}
               strokeLinejoin="round"
@@ -67,7 +79,7 @@ export function Arrows({
               fill="none"
             />
             <path
-              d={`M${tipX - CHEVRON * 0.7} ${b.y - CHEVRON / 2} L${tipX} ${b.y} L${tipX - CHEVRON * 0.7} ${b.y + CHEVRON / 2}`}
+              d={headD}
               stroke={stroke}
               strokeWidth={1.3}
               strokeLinejoin="round"
