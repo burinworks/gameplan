@@ -5,13 +5,14 @@ import type { Executor, Priority, ProjectTree } from '../api/types';
 import { isTab, paths } from '../app/routes';
 import { today } from '../app/today';
 import { Button, DateField, Segmented, Select } from '../ui';
-import { addDays, lengthDays } from './dates';
+import { addDays, defaultTaskStart, lengthDays } from './dates';
 import { MilestonePopover } from './MilestonePopover';
-import { areaOptions, depItems, depTargets, DepChips, EXECUTORS, milestoneOptions, PRIORITIES, Row, TitleField, useAddNew, type DepTarget } from './Details';
+import { areaOptions, depItems, depTargets, DepChips, EXECUTORS, LengthPicker, milestoneOptions, PRIORITIES, Row, TitleField, useAddNew, type DepTarget } from './Details';
 import { setDraftBar } from './draftBar';
 import { AddLink, DraftLinks } from './Links';
 import { useCloseTask } from './Pane';
 import { RichText } from './RichText';
+import { markJustCreated } from './justCreated';
 import { DraftTodos } from './Todos';
 import './task-pane.css';
 
@@ -60,8 +61,10 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const [title, setTitle] = useState(initialTitle ?? '');
   const [milestone, setMilestone] = useState<string | null>(milestoneId ?? null);
   const [area, setArea] = useState('');
-  const [start, setStart] = useState(() => addDays(today(), 1)); // never empty: tomorrow, one day long
-  const [end, setEnd] = useState(() => addDays(today(), 1));
+  // Dates: until the user picks one, Start follows the milestone (its start, never before today; else tomorrow) and End
+  // keeps the chosen length. Never empty.
+  const [picked, setPicked] = useState<{ start: string; end: string } | null>(null);
+  const [len, setLen] = useState(1);
   const [priority, setPriority] = useState<Priority | null>(null);
   const [executor, setExecutor] = useState<Executor | null>(null);
   const [deps, setDeps] = useState<DepTarget[]>([]);
@@ -71,12 +74,14 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const settings = useSettings();
 
   const ms = milestone ?? tree?.milestones[0]?.id ?? '';
+  const auto = defaultTaskStart(tree?.milestones.find((m) => m.id === ms)?.start, today());
+  const start = picked?.start ?? auto;
+  const end = picked?.end ?? addDays(auto, len - 1);
   const valid = title.trim() !== '' && ms !== '' && end >= start;
   // Moving the start moves the whole task: the length is kept.
-  const moveStart = (v: string) => {
-    setEnd(addDays(v, lengthDays(start, end) - 1));
-    setStart(v);
-  };
+  const moveStart = (v: string) => setPicked({ start: v, end: addDays(v, lengthDays(start, end) - 1) });
+  const setEnd = (v: string) => setPicked({ start, end: v });
+  const pickLength = (n: number) => (picked ? setPicked({ start, end: addDays(start, n - 1) }) : setLen(n));
 
   // The timeline shows a draft bar for the dates being chosen.
   const noMilestone = !!tree && tree.milestones.length === 0 && !milestone;
@@ -109,6 +114,7 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
     const tab = loc.split('/')[3];
     const open = (id: string) => {
       for (const m of msDeps) addDep.mutate({ fromTaskId: id, milestoneId: m });
+      markJustCreated(id);
       navigate(paths.task(slug, id, isTab(tab) ? tab : 'timeline'), { replace: true });
     };
     if (inboxId) triage.mutate({ id: inboxId, to: { as: 'task', milestoneId: ms, task: body } }, { ...release, onSuccess: (r) => r.created && open(r.created.id) });
@@ -159,6 +165,9 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
             </Row>
             <Row label="End">
               <DateField label="End" value={end} onChange={setEnd} required min={start} weekStart={weekStart} />
+            </Row>
+            <Row label="Length">
+              <LengthPicker value={lengthDays(start, end)} onChange={pickLength} />
             </Row>
             <Row label="Priority">
               <Segmented label="Priority" options={PRIORITIES} value={priority ?? tree?.project.defaultPriority ?? 'p2'} onChange={setPriority} />

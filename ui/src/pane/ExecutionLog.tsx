@@ -73,7 +73,7 @@ function LogInput({ initial = '', label, placeholder, onSubmit, onCancel, autoFo
  * The execution log tab: an input on top (Enter adds an entry), then the entries newest first. Each entry has a
  * "…" menu: Edit (inline, Enter saves) and Delete (an Undo line for a few seconds; the entry is deleted when it expires).
  */
-export function ExecutionLog({ taskId, log }: { taskId: string; log: TreeLogEntry[] }) {
+export function ExecutionLog({ taskId, log, readOnly = false }: { taskId: string; log: TreeLogEntry[]; readOnly?: boolean }) {
   const add = useAddLog();
   const edit = useEditLog();
   const del = useDeleteLog();
@@ -89,7 +89,7 @@ export function ExecutionLog({ taskId, log }: { taskId: string; log: TreeLogEntr
   const now = new Date();
   return (
     <div className="gp-log">
-      <LogInput label="Add to the execution log" placeholder={LOG_PLACEHOLDER} onSubmit={(text) => add.mutate({ taskId, text })} />
+      {!readOnly && <LogInput label="Add to the execution log" placeholder={LOG_PLACEHOLDER} onSubmit={(text) => add.mutate({ taskId, text })} />}
       {log.length === 0 ? (
         <p className="gp-tp__empty gp-log__empty">Nothing logged yet. Note what you did and where you stopped, so you (or an agent) can pick it up later.</p>
       ) : (
@@ -131,6 +131,7 @@ export function ExecutionLog({ taskId, log }: { taskId: string; log: TreeLogEntr
                     {e.editedAt ? ' · edited' : ''}
                   </span>
                 </div>
+                {!readOnly && (
                 <span className="gp-log__more">
                   <Menu
                     label="Entry actions"
@@ -142,6 +143,7 @@ export function ExecutionLog({ taskId, log }: { taskId: string; log: TreeLogEntr
                     ]}
                   />
                 </span>
+                )}
               </li>
             ),
           )}

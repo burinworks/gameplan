@@ -4,9 +4,10 @@ import { createPortal } from 'react-dom';
 import { useCreateMilestone, useSettings } from '../api/hooks';
 import type { ProjectTree } from '../api/types';
 import { today } from '../app/today';
-import { AUTO_ORDER } from '../lib/palette';
 import { nextColour } from '../sheets/NewProject';
 import { Button, DateField, Segmented } from '../ui';
+import { ColourPicker } from '../ui/ColourPicker';
+import { START_AFTER_DUE } from './NewMilestone';
 import { addDays } from './dates';
 import './milestone-popover.css';
 
@@ -46,6 +47,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
+  const [start, setStart] = useState('');
   const [colour, setColour] = useState<string | null>(null);
   const [status, setStatus] = useState<'planned' | 'active'>('planned');
   const [error, setError] = useState('');
@@ -83,19 +85,20 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
     const down = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       // The date calendar is its own fixed layer; clicking in it is still inside this popover.
-      if (!pop.current?.contains(t) && !anchor.contains(t) && !t.closest?.('.gp-date__pop')) onClose();
+      if (!pop.current?.contains(t) && !anchor.contains(t) && !t.closest?.('.gp-date__pop, .gp-cp')) onClose();
     };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
   }, [anchor, onClose]);
 
-  const valid = name.trim() !== '';
+  const badStart = !!start && start > due;
+  const valid = name.trim() !== '' && !badStart;
   const submit = () => {
     if (!valid || busy.current) return;
     busy.current = true;
     setError('');
     create.mutate(
-      { slug, body: { name: name.trim(), due, color: chosen, status } },
+      { slug, body: { name: name.trim(), ...(start ? { start } : {}), due, color: chosen, status } },
       {
         onSettled: () => void (busy.current = false),
         onSuccess: (m) => {
@@ -135,26 +138,21 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
         <input ref={nameRef} className="gp-pane__input" dir="auto" aria-label="Milestone name" placeholder="e.g. Beta release" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="gp-mp__row">
+        <span className="gp-mp__key">Start</span>
+        <DateField label="Milestone start" value={start} onChange={setStart} weekStart={weekStart} />
+      </div>
+      {badStart && (
+        <p className="gp-mp__error" role="alert">
+          {START_AFTER_DUE}
+        </p>
+      )}
+      <div className="gp-mp__row">
         <span className="gp-mp__key">Due</span>
         <DateField label="Milestone due" value={due} onChange={setPicked} required min={addDays(today(), 1)} weekStart={weekStart} />
       </div>
       <div className="gp-mp__row">
         <span className="gp-mp__key">Colour</span>
-        <div className="gp-mp__colours" role="radiogroup" aria-label="Colour">
-          {AUTO_ORDER.map((c) => (
-            <button
-              key={c.hex}
-              type="button"
-              role="radio"
-              aria-checked={c.hex.toLowerCase() === chosen.toLowerCase()}
-              aria-label={c.name}
-              title={c.name}
-              className="gp-mp__colour"
-              style={{ background: c.hex }}
-              onClick={() => setColour(c.hex)}
-            />
-          ))}
-        </div>
+        <ColourPicker value={chosen} onChange={setColour} label="Milestone colour" caption="Milestone colour" />
       </div>
       <div className="gp-mp__row">
         <span className="gp-mp__key">Status</span>

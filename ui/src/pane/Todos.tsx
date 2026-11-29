@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAddTodos, usePatchTodo, useReorder } from '../api/hooks';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { useAddTodos, usePatchTodo, useRemoveTodo, useReorder } from '../api/hooks';
 import type { TreeTodo } from '../api/types';
-import { Checkbox } from '../ui';
+import { Button, Checkbox, Icon, Menu, Undo } from '../ui';
+import { PaneIcon } from './icons';
 
 /** The last row of both lists: a dashed box and a borderless input. Enter adds and keeps the focus here. */
 function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?: React.Ref<HTMLInputElement> }) {
@@ -31,13 +32,93 @@ function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?
   );
 }
 
-export function Todos({ taskId, todos, tone = 'ok' }: { taskId: string; todos: TreeTodo[]; tone?: 'ok' | 'review' }) {
+/** Inline rename: Enter saves, Esc or an empty value cancels, leaving saves. */
+function RenameInput({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
+  const [text, setText] = useState(initial);
+  const done = useRef(false);
+  const finish = (v: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(v);
+  };
+  return (
+    <input
+      className="gp-todo__input gp-todo__rename"
+      dir="auto"
+      aria-label="Rename to-do"
+      autoFocus
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => finish(text.trim() || null)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(text.trim() || null);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(null);
+        }
+      }}
+    />
+  );
+}
+
+/** "Depends on…": the other to-dos as toggles; each toggle saves `after`. Done or Esc closes. */
+function DependsOn({ todo, others, onClose }: { todo: TreeTodo; others: TreeTodo[]; onClose: () => void }) {
+  const patch = usePatchTodo();
+  const [after, setAfter] = useState<string[]>(todo.after ?? []);
+  const toggle = (id: string) => {
+    const next = after.includes(id) ? after.filter((x) => x !== id) : [...after, id];
+    setAfter(next);
+    patch.mutate({ id: todo.id, patch: { after: next } });
+  };
+  return (
+    <li
+      className="gp-todo__deps"
+      role="group"
+      aria-label={`${todo.title} depends on`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <span className="gp-todo__deps-label">Depends on</span>
+      <div className="gp-todo__deps-list">
+        {others.map((o) => (
+          <button key={o.id} type="button" className="gp-todo__dep" aria-pressed={after.includes(o.id)} onClick={() => toggle(o.id)}>
+            {after.includes(o.id) && <Icon name="check" size={11} />}
+            <span dir="auto">{o.title}</span>
+          </button>
+        ))}
+        {others.length === 0 && <span className="gp-tp__empty">No other to-dos</span>}
+      </div>
+      <Button variant="quiet" label="Done" onClick={onClose} />
+    </li>
+  );
+}
+
+export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId: string; todos: TreeTodo[]; tone?: 'ok' | 'review'; readOnly?: boolean }) {
   const patch = usePatchTodo();
   const add = useAddTodos();
+  const remove = useRemoveTodo();
   const reorder = useReorder();
   const key = todos.map((t) => t.id).join(',');
   const [order, setOrder] = useState<string[]>(() => todos.map((t) => t.id));
   const [drag, setDrag] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
+  const [pending, setPending] = useState<string[]>([]);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const removeRef = useRef(remove.mutate);
+  removeRef.current = remove.mutate;
+  // Closing the pane while an Undo is showing still removes.
+  useEffect(() => () => pendingRef.current.forEach((id) => removeRef.current(id)), []);
   useEffect(() => setOrder(todos.map((t) => t.id)), [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = new Map(todos.map((t) => [t.id, t]));
@@ -56,26 +137,68 @@ export function Todos({ taskId, todos, tone = 'ok' }: { taskId: string; todos: T
 
   return (
     <ul className="gp-todos__list">
-      {rows.map((t) => (
-        <li
-          key={t.id}
-          className={`gp-todo is-${t.state}${drag === t.id ? ' is-dragging' : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            over(t.id);
-          }}
-          onDrop={drop}
-        >
-          <span className="gp-todo__grip" role="img" aria-label={`Reorder ${t.title}`} draggable onDragStart={() => setDrag(t.id)} onDragEnd={drop}>
-            ⋮⋮
-          </span>
-          <Checkbox label={t.title} checked={t.done} state={t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
-          <span className="gp-todo__title" dir="auto">
-            {t.title}
-          </span>
-        </li>
-      ))}
-      <AddRow onAdd={(title) => add.mutate({ taskId, todos: [{ title }] })} />
+      {rows.map((t) =>
+        pending.includes(t.id) ? (
+          <li key={t.id} className="gp-todo gp-todo--undo">
+            <Undo
+              message="To-do removed"
+              onUndo={() => setPending((p) => p.filter((x) => x !== t.id))}
+              onExpire={() => {
+                setPending((p) => p.filter((x) => x !== t.id));
+                remove.mutate(t.id);
+              }}
+            />
+          </li>
+        ) : (
+          <Fragment key={t.id}>
+            <li
+              className={`gp-todo is-${t.state}${drag === t.id ? ' is-dragging' : ''}`}
+              onDragOver={(e) => {
+                if (readOnly) return;
+                e.preventDefault();
+                over(t.id);
+              }}
+              onDrop={drop}
+            >
+              {!readOnly && (
+                <span className="gp-todo__grip" role="img" aria-label={`Reorder ${t.title}`} draggable onDragStart={() => setDrag(t.id)} onDragEnd={drop}>
+                  ⋮⋮
+                </span>
+              )}
+              <Checkbox label={t.title} checked={t.done} state={readOnly ? 'locked' : t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
+              {renaming === t.id ? (
+                <RenameInput
+                  initial={t.title}
+                  onDone={(title) => {
+                    setRenaming(null);
+                    if (title && title !== t.title) patch.mutate({ id: t.id, patch: { title } });
+                  }}
+                />
+              ) : (
+                <span className="gp-todo__title" dir="auto">
+                  {t.title}
+                </span>
+              )}
+              {!readOnly && (
+                <span className="gp-todo__more">
+                  <Menu
+                    label="To-do actions"
+                    triggerClassName="gp-todo__menu"
+                    trigger={<Icon name="more" size={14} />}
+                    items={[
+                      { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setRenaming(t.id) },
+                      { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setLinking(t.id) },
+                      { label: 'Remove', danger: true, leading: <PaneIcon name="trash" />, onSelect: () => setPending((p) => [...p, t.id]) },
+                    ]}
+                  />
+                </span>
+              )}
+            </li>
+            {linking === t.id && <DependsOn todo={t} others={rows.filter((o) => o.id !== t.id)} onClose={() => setLinking(null)} />}
+          </Fragment>
+        ),
+      )}
+      {!readOnly && <AddRow onAdd={(title) => add.mutate({ taskId, todos: [{ title }] })} />}
     </ul>
   );
 }
