@@ -98,6 +98,8 @@ function undo(store: Store, c: WCtx, ev: EventRow): void {
     case 'day_planned': {
       const cur = store.dayPlan(ev.entityId).map((x) => ({ taskId: x.taskId, when: x.when }));
       if (!same(cur, after.items)) stale(ev, '(plan)');
+      const gone = (before.items as { taskId: string }[]).some((x) => !store.q('SELECT 1 FROM tasks WHERE id = ?').get(x.taskId));
+      if (gone) stale(ev, '(plan)');
       store.applyDayPlan(ev.entityId, before.items as { taskId: string; when: string | null }[]);
       return;
     }

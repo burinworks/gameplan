@@ -76,6 +76,17 @@ describe('delete project', () => {
     expectCode(() => revert(w.store, YOU, evs[0]!.id as string), 'invalid');
   });
 
+  it('reverting a day plan that mentioned a deleted project is a clean conflict', async () => {
+    const w = world();
+    w.store.planDay(YOU, '2026-11-29', [{ taskId: w.b.id }]);
+    const ev = w.db.prepare("SELECT id FROM events WHERE kind = 'day_planned' ORDER BY rowid DESC LIMIT 1").get() as { id: string };
+    await w.http('DELETE', '/api/projects/alpha', { confirm: 'Alpha' });
+    expectCode(() => revert(w.store, YOU, ev.id), 'conflict');
+    const res = await w.http('POST', `/api/revert/${ev.id}`);
+    expect(res.status).toBe(409);
+    expect(w.store.dayPlan('2026-11-29').map((x) => x.taskId)).toEqual([w.b.id]);
+  });
+
   it('works for an archived project', async () => {
     const w = world();
     w.store.archive(YOU, 'project', w.store.project('alpha').id);
