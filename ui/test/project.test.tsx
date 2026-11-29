@@ -454,6 +454,21 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
     await waitFor(() => expect(posts(fetchMock, '/api/milestones/m1/tasks')).toEqual([{ title: 'Solo', start: day(0), end: day(0) }]));
   });
 
+  it('quick task from an area posts the area name, not its id', async () => {
+    const { fetchMock } = mountWithPane('area=a-be');
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    const name = await within(pane).findByRole('textbox', { name: 'Task name' });
+    fireEvent.change(name, { target: { value: 'Area task' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    await waitFor(() => {
+      const body = fetchMock.mock.calls
+        .filter(([u, init]) => /\/api\/milestones\/[^/]+\/tasks$/.test(new URL(String(u), 'http://x').pathname) && init?.method === 'POST')
+        .map(([, init]) => JSON.parse(String(init!.body)));
+      expect(body).toHaveLength(1);
+      expect(body[0].area).toBe('Backend');
+    });
+  });
+
   it('clicking a task row in the pane opens the task', async () => {
     const { history } = mountWithPane('milestone=m1');
     const pane = await screen.findByRole('complementary', { name: 'Details' });

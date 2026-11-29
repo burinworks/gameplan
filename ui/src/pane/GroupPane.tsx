@@ -117,7 +117,7 @@ export function GroupPane({
     setBusy(true);
     try {
       const body: QuickTaskInput = { title: title.trim(), milestoneId: msId, start, end, after: dep ? [dep.id] : [] };
-      if (group.kind === 'area' && group.id !== NO_AREA) body.area = group.id;
+      if (group.kind === 'area' && group.id !== NO_AREA) body.area = group.name;
       await onQuickTask(body);
       setTitle('');
     } catch {
