@@ -162,3 +162,136 @@ describe('to-do drag and drop (keyboard)', () => {
     expect(reorders(f)).toEqual([]);
   });
 });
+
+describe('to-do stages: dependencies drawn as order and blocks', () => {
+  // Charlie waits for Alpha: two stages, [Alpha, Bravo] then [Charlie].
+  const STAGED = (): TreeTodo[] => [td('a', 'Alpha', 0), td('b', 'Bravo', 1), { ...td('c', 'Charlie', 2), after: ['a'], state: 'locked' } as TreeTodo];
+  const mountStaged = (routes: Record<string, unknown> = {}) => {
+    const fetchMock = mockFetch({ 'POST /api/reorder': { ok: true }, 'PATCH /api/todos/a': {}, 'PATCH /api/todos/b': {}, '/api/projects/acme': {}, ...routes });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Todos taskId="t1" todos={STAGED()} />
+      </QueryClientProvider>,
+    );
+    return fetchMock;
+  };
+  const patches = (f: ReturnType<typeof mockFetch>, id: string) =>
+    f.mock.calls.filter(([url, init]) => String(url).endsWith(`/api/todos/${id}`) && init?.method === 'PATCH').map(([, init]) => JSON.parse(String(init!.body)));
+  const stageOf = (title: string) => row(title).dataset.block;
+  // Rows are ROW tall, GAP apart (the fake layout ignores the stage divider): Alpha 0–34, Bravo 36–70, Charlie 72–106.
+  const drag = (title: string, from: number, to: number) => {
+    fireEvent.pointerDown(screen.getByText(title), { pointerId: 1, button: 0, clientY: from });
+    fireEvent.pointerMove(row(title), { pointerId: 1, clientY: to });
+  };
+
+  it('draws one block per level with a divider between them, top to bottom; no "Waits for" text', () => {
+    mountStaged();
+    expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+    expect(['Alpha', 'Bravo', 'Charlie'].map(stageOf)).toEqual(['0', '0', '1']);
+    expect(document.querySelectorAll('.gp-todos__gap')).toHaveLength(1);
+    expect(screen.queryByText(/Waits for/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Charlie' })).toHaveAttribute('aria-disabled', 'true');
+    expect(row('Charlie')).toHaveClass('is-locked');
+  });
+
+  it('a single stage has no divider', () => {
+    mount();
+    expect(document.querySelectorAll('.gp-todos__gap')).toHaveLength(0);
+  });
+
+  it('dropping a to-do into the next block makes it wait for the whole block above', async () => {
+    const f = mountStaged();
+    drag('Bravo', 53, 93);
+    fireEvent.pointerUp(row('Bravo'), { pointerId: 1 });
+    expect(stageOf('Bravo')).toBe('1');
+    expect(titles()).toEqual(['Alpha', 'Charlie', 'Bravo']);
+    await waitFor(() => expect(patches(f, 'b')).toEqual([{ after: ['a'] }]));
+    await waitFor(() => expect(reorders(f)).toEqual([{ entity: 'todo', ids: ['a', 'c', 'b'] }]));
+  });
+
+  it('dropping below the last block starts a new block that waits for the last one', async () => {
+    const f = mountStaged();
+    drag('Bravo', 53, 120);
+    expect(document.querySelector('.gp-todos__gap.is-new')).not.toBeNull();
+    fireEvent.pointerUp(row('Bravo'), { pointerId: 1 });
+    expect(stageOf('Bravo')).toBe('2');
+    await waitFor(() => expect(patches(f, 'b')).toEqual([{ after: ['c'] }]));
+  });
+
+  it('dropping into the first block clears the dependencies', async () => {
+    const f = mountStaged({ 'PATCH /api/todos/c': {} });
+    drag('Charlie', 89, 20);
+    fireEvent.pointerUp(row('Charlie'), { pointerId: 1 });
+    expect(stageOf('Charlie')).toBe('0');
+    await waitFor(() => expect(patches(f, 'c')).toEqual([{ after: [] }]));
+    await waitFor(() => expect(reorders(f)).toEqual([{ entity: 'todo', ids: ['a', 'c', 'b'] }]));
+  });
+
+  it('a to-do cannot go to or below the block of a to-do that waits for it: not-allowed, and nothing is written', () => {
+    const f = mountStaged();
+    drag('Alpha', 17, 80);
+    expect(row('Alpha')).toHaveClass('is-blocked');
+    fireEvent.pointerUp(row('Alpha'), { pointerId: 1 });
+    expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+    expect(stageOf('Alpha')).toBe('0');
+    expect(patches(f, 'a')).toEqual([]);
+    expect(reorders(f)).toEqual([]);
+    expect(document.querySelector('[aria-live="assertive"]')!.textContent).toMatch(/can't go below a to-do that waits for it/);
+  });
+
+  it('a refused dependency change puts both the block and the order back, and skips the reorder', async () => {
+    const f = mountStaged({ 'PATCH /api/todos/b': () => Response.json({ error: { code: 'invalid', message: 'to-do cycle: a → b' } }, { status: 400 }) });
+    drag('Bravo', 53, 93);
+    fireEvent.pointerUp(row('Bravo'), { pointerId: 1 });
+    expect(stageOf('Bravo')).toBe('1');
+    await waitFor(() => expect(stageOf('Bravo')).toBe('0'));
+    expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+    expect(reorders(f)).toEqual([]);
+  });
+
+  it('a refused reorder after the dependency change undoes the dependency too', async () => {
+    const f = mountStaged({ 'POST /api/reorder': () => Response.json({ error: { code: 'invalid', message: 'nope' } }, { status: 400 }) });
+    drag('Bravo', 53, 93);
+    fireEvent.pointerUp(row('Bravo'), { pointerId: 1 });
+    await waitFor(() => expect(patches(f, 'b')).toEqual([{ after: ['a'] }, { after: [] }]));
+    await waitFor(() => expect(stageOf('Bravo')).toBe('0'));
+    expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+  });
+
+  it('a to-do added from the add row joins the last block', async () => {
+    const f = mountStaged({ 'POST /api/tasks/t1/todos': [{ id: 'n1' }], 'PATCH /api/todos/n1': {} });
+    const add = screen.getByRole('textbox', { name: 'Add a to-do' });
+    fireEvent.change(add, { target: { value: 'Delta' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    await waitFor(() => expect(patches(f, 'n1')).toEqual([{ after: ['a', 'b'] }]));
+  });
+
+  it('keyboard: ↓ crosses into the next block, Space drops and sets the dependency', async () => {
+    const f = mountStaged();
+    const grip = screen.getByRole('button', { name: 'Reorder Bravo' });
+    grip.focus();
+    fireEvent.keyDown(grip, { key: ' ' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Bravo' }), { key: 'ArrowDown' });
+    const live = document.querySelector('[aria-live="assertive"]')!;
+    expect(live.textContent).toMatch(/Bravo, step 2 of 2, position 1/);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Bravo' }), { key: ' ' });
+    expect(stageOf('Bravo')).toBe('1');
+    await waitFor(() => expect(patches(f, 'b')).toEqual([{ after: ['a'] }]));
+    expect(reorders(f)).toEqual([]); // the saved order already reads a, b, c
+  });
+
+  it('keyboard: the step past the last block is a new block; a blocked step is announced and Space there cancels', () => {
+    const f = mountStaged();
+    const grip = () => screen.getByRole('button', { name: 'Reorder Alpha' });
+    grip().focus();
+    fireEvent.keyDown(grip(), { key: ' ' });
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' }); // after Bravo: still block 1
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' }); // into Charlie's block: Charlie waits for Alpha
+    expect(row('Alpha')).toHaveClass('is-blocked');
+    expect(document.querySelector('[aria-live="assertive"]')!.textContent).toMatch(/can't go/);
+    fireEvent.keyDown(grip(), { key: ' ' });
+    expect(titles()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+    expect(patches(f, 'a')).toEqual([]);
+  });
+});

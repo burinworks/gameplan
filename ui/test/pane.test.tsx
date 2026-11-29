@@ -189,7 +189,7 @@ describe('TaskPane', () => {
     expect(screen.getByText('0 / 2')).toBeInTheDocument();
   });
 
-  it('free-order to-dos: any open to-do can be ticked, whatever its position; only a to-do with an open dependency is locked and says what it waits for', async () => {
+  it('free-order to-dos: any open to-do can be ticked, whatever its position; only a to-do with an open dependency is locked and sits in a later block', async () => {
     const todos = [
       todo({ id: 'd1', title: 'First', state: 'open' }),
       todo({ id: 'd2', title: 'Second', state: 'open', ord: 1 }),
@@ -204,8 +204,9 @@ describe('TaskPane', () => {
     fireEvent.click(second);
     await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d2')).toEqual([{ done: true }]));
     expect(screen.getByRole('checkbox', { name: 'Third' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Waits for First')).toBeInTheDocument();
-    expect(screen.queryByText(/Waits for Second/)).toBeNull();
+    expect(screen.queryByText(/Waits for/)).toBeNull();
+    expect(screen.getByText('Third').closest('[data-todo]')).toHaveAttribute('data-block', '1');
+    expect(screen.getByText('Second').closest('[data-todo]')).toHaveAttribute('data-block', '0');
   });
 
   it.each([
@@ -590,6 +591,26 @@ describe('Task edit form: the same form as New task', () => {
     expect(bodies(fetchMock, 'PATCH', '/api/todos/d1')).toEqual([{ title: 'First, renamed' }]);
     expect(bodies(fetchMock, 'DELETE', '/api/todos/d2')).toHaveLength(1);
     expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([]);
+  });
+
+  it('to-dos show in the same blocks as the To-dos tab; a new one joins the last block', async () => {
+    const todos = [todo({ id: 'd1', title: 'First' }), todo({ id: 'd2', title: 'Second', ord: 1, after: ['d1'], state: 'locked' })];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes({ todos }),
+      'POST /api/tasks/t1/todos': [{ id: 'd3' }],
+      'PATCH /api/todos/d3': {},
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    const form = screen.getByRole('region', { name: 'To-do' });
+    expect(form.querySelectorAll('.gp-todos__gap')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'To-do 2' }).closest('li')).toHaveAttribute('data-block', '1');
+    const add = screen.getByRole('textbox', { name: 'Add a to-do' });
+    fireEvent.change(add, { target: { value: 'Third' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    expect(screen.getByRole('textbox', { name: 'To-do 3' }).closest('li')).toHaveAttribute('data-block', '1');
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d3')).toEqual([{ after: ['d1'] }]));
+    expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toEqual([{ todos: [{ title: 'Third' }] }]);
   });
 
   it('context links: remove an existing one and add one, sent on Save', async () => {

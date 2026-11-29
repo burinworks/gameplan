@@ -1,39 +1,53 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { arrange, type Slot } from '../lib/todoStages';
 
 /** A pointer press turns into a drag after this many pixels of vertical travel (so clicks stay clicks). */
 const SLOP = 4;
+/** Space between blocks when there is no second block to measure: two row gaps, the divider's margins and its line (2 + 6 + 1 + 6 + 2). */
+const NEW_BLOCK_GAP = 17;
 
-interface Rect {
+interface RowBox {
+  id: string;
   top: number;
   height: number;
+  block: number;
 }
 
 interface Lift {
   id: string;
-  from: number;
-  to: number;
-  /** Pointer mode: how far the row follows the pointer. Keyboard mode: computed from `to`. */
+  from: Slot;
+  to: Slot;
+  /** Pointer mode: how far the row follows the pointer. Keyboard mode: unused (the row sits in its target slot). */
   dy: number;
   mode: 'pointer' | 'keyboard';
-  rects: Rect[];
-  ids: string[];
+  rows: RowBox[];
+  /** Ids per block, in DOM order (a block may be empty when its only rows are not draggable). */
+  blocks: string[][];
+  rowGap: number;
+  blockGap: number;
+  /** Keyboard stops, top to bottom: every place in every block, then a new block at the end. */
+  slots: Slot[];
 }
 
-/** Moves the item at `from` to `to`. */
-export function moved<T>(list: readonly T[], from: number, to: number): T[] {
-  const next = [...list];
-  const [x] = next.splice(from, 1);
-  next.splice(to, 0, x!);
-  return next;
-}
+const same = (a: Slot, b: Slot) => a.block === b.block && a.index === b.index;
 
 /**
- * Pointer and keyboard drag-to-reorder for a vertical list whose rows carry `data-<attr>="<id>"`.
- * The lifted row follows the pointer (or steps with ↑/↓); the others slide out of its way with CSS
- * transforms, so nothing re-renders in a new order until the drop. `onDrop(ids)` gets the new order of
- * the draggable rows only. Esc cancels. Announcements go to `said` for an aria-live region.
+ * Pointer and keyboard drag-to-reorder for a vertical list whose rows carry `data-<attr>="<id>"` and, when the list
+ * is drawn in blocks, `data-block="<n>"`. The lifted row follows the pointer (or steps with ↑/↓, crossing block
+ * boundaries; one step past the last block is a new block); the others slide out of its way with CSS transforms, so
+ * nothing re-renders in a new order until the drop. `canDrop` refuses a slot: the row shows `blocked` and a drop
+ * there cancels. `onDrop` gets the target slot and the blocks as they were. Esc cancels. Announcements go to `said`.
  */
-export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>; attr: string; label: (id: string) => string; onDrop: (ids: string[]) => void; disabled?: boolean }) {
+export function useRowDrag(opts: {
+  listRef: React.RefObject<HTMLElement | null>;
+  attr: string;
+  label: (id: string) => string;
+  onDrop: (drop: { id: string; to: Slot; blocks: string[][] }) => void;
+  canDrop?: (id: string, to: Slot) => boolean;
+  /** Said when a drop is refused by `canDrop`. */
+  refusal?: (id: string) => string;
+  disabled?: boolean;
+}) {
   const [lift, setLift] = useState<Lift | null>(null);
   const [settling, setSettling] = useState(false);
   const [said, setSaid] = useState('');
@@ -52,39 +66,95 @@ export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>;
   const press = useRef<{ id: string; pointerId: number; y0: number } | null>(null);
   const detach = useRef<(() => void) | null>(null);
 
-  const measure = (): { ids: string[]; rects: Rect[] } => {
-    const rows = [...(optsRef.current.listRef.current?.querySelectorAll<HTMLElement>(`[data-${optsRef.current.attr}]`) ?? [])];
-    return {
-      ids: rows.map((r) => r.dataset[optsRef.current.attr]!),
-      rects: rows.map((r) => {
-        const b = r.getBoundingClientRect();
-        return { top: b.top, height: b.height };
-      }),
-    };
+  const allowed = (l: Lift, to: Slot) => same(to, l.from) || (optsRef.current.canDrop?.(l.id, to) ?? true);
+
+  const measure = (id: string, mode: Lift['mode'], dy: number): Lift | null => {
+    const els = [...(optsRef.current.listRef.current?.querySelectorAll<HTMLElement>(`[data-${optsRef.current.attr}]`) ?? [])];
+    const rows: RowBox[] = els.map((r) => {
+      const b = r.getBoundingClientRect();
+      return { id: r.dataset[optsRef.current.attr]!, top: b.top, height: b.height, block: Number(r.dataset.block ?? 0) };
+    });
+    const self = rows.find((r) => r.id === id);
+    if (!self) return null;
+    const blocks: string[][] = [];
+    for (const r of rows) {
+      while (blocks.length <= r.block) blocks.push([]);
+      blocks[r.block]!.push(r.id);
+    }
+    let rowGap = 0;
+    let blockGap = -1;
+    for (let i = 1; i < rows.length; i++) {
+      const gap = rows[i]!.top - (rows[i - 1]!.top + rows[i - 1]!.height);
+      if (rows[i]!.block === rows[i - 1]!.block) rowGap = rowGap || gap;
+      else if (blockGap < 0) blockGap = gap;
+    }
+    if (blockGap < 0) blockGap = NEW_BLOCK_GAP;
+    const slots: Slot[] = [];
+    blocks.forEach((ids, b) => {
+      const n = ids.filter((x) => x !== id).length;
+      for (let i = 0; i <= n; i++) slots.push({ block: b, index: i });
+    });
+    const last = blocks[blocks.length - 1]!;
+    if (!(last.length === 1 && last[0] === id)) slots.push({ block: blocks.length, index: 0 });
+    const from = { block: self.block, index: blocks[self.block]!.indexOf(id) };
+    return { id, from, to: from, dy, mode, rows, blocks, rowGap, blockGap, slots };
   };
 
-  /** Space between the lifted row's slot and its neighbour's: how far the others slide. */
-  const step = (l: Lift): number => {
-    const r = l.rects;
-    const gap = r.length > 1 ? r[1]!.top - (r[0]!.top + r[0]!.height) : 0;
-    return r[l.from]!.height + gap;
+  /** Pointer mode: the slot under the lifted row's centre. */
+  const targetOf = (l: Lift, dy: number): Slot => {
+    const self = l.rows.find((r) => r.id === l.id)!;
+    const centre = self.top + self.height / 2 + dy;
+    const spans = l.blocks.map((ids) => {
+      const rs = l.rows.filter((r) => ids.includes(r.id));
+      return rs.length ? { top: rs[0]!.top, bottom: rs[rs.length - 1]!.top + rs[rs.length - 1]!.height } : null;
+    });
+    const filled = spans.map((s, b) => ({ s, b })).filter((x): x is { s: { top: number; bottom: number }; b: number } => !!x.s);
+    const lastBottom = filled[filled.length - 1]!.s.bottom;
+    let block = filled[filled.length - 1]!.b;
+    if (centre > lastBottom + SLOP && l.slots.some((s) => s.block === l.blocks.length)) block = l.blocks.length;
+    else
+      for (let i = 0; i < filled.length - 1; i++)
+        if (centre <= (filled[i]!.s.bottom + filled[i + 1]!.s.top) / 2) {
+          block = filled[i]!.b;
+          break;
+        }
+    const others = l.rows.filter((r) => r.block === block && r.id !== l.id);
+    return { block, index: others.filter((r) => r.top + r.height / 2 < centre).length };
   };
 
-  const targetOf = (l: Lift, dy: number): number => {
-    const r = l.rects;
-    const centre = r[l.from]!.top + r[l.from]!.height / 2 + dy;
-    let to = l.from;
-    for (let i = l.from + 1; i < r.length; i++) if (centre > r[i]!.top + r[i]!.height / 2) to = i;
-    for (let i = l.from - 1; i >= 0; i--) if (centre < r[i]!.top + r[i]!.height / 2) to = i;
-    return to;
+  /**
+   * Where every row sits with the lifted one in slot `to`, and where each block starts (empty blocks keep their
+   * space until the drop).
+   */
+  const layoutOf = (l: Lift, to: Slot): { tops: Map<string, number>; starts: number[] } => {
+    const height = new Map(l.rows.map((r) => [r.id, r.height]));
+    const tops = new Map<string, number>();
+    const starts: number[] = [];
+    let y = l.rows[0]!.top;
+    arrange(l.blocks, l.id, to, { keepEmpty: true }).forEach((ids, b) => {
+      if (b > 0) y += l.blockGap - l.rowGap;
+      starts.push(y);
+      for (const id of ids) {
+        tops.set(id, y);
+        y += height.get(id)! + l.rowGap;
+      }
+    });
+    return { tops, starts };
   };
 
-  /** Where the lifted row sits when it is in slot `to` (keyboard mode). */
-  const offsetOf = (l: Lift, to: number): number => {
-    const r = l.rects;
-    if (to > l.from) return r[to]!.top + r[to]!.height - (r[l.from]!.top + r[l.from]!.height);
-    if (to < l.from) return r[to]!.top - r[l.from]!.top;
-    return 0;
+  /** Where each block starts now; one past the last block is where a new block would start. */
+  const startsOf = (l: Lift): number[] => {
+    const out: number[] = [];
+    let y = l.rows[0]!.top;
+    l.blocks.forEach((ids, b) => {
+      const first = l.rows.find((r) => r.block === b);
+      if (first) y = first.top;
+      out.push(y);
+      const rs = l.rows.filter((r) => r.block === b);
+      if (rs.length) y = rs[rs.length - 1]!.top + rs[rs.length - 1]!.height + l.blockGap;
+    });
+    out.push(y);
+    return out;
   };
 
   const end = () => {
@@ -94,15 +164,25 @@ export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>;
     setLift(null);
   };
 
-  const position = (l: Lift, to: number) => `position ${to + 1} of ${l.ids.length}`;
+  const position = (l: Lift, to: Slot) => {
+    if (to.block === l.blocks.length) return 'a new block at the end';
+    if (l.blocks.length === 1) return `position ${to.index + 1} of ${l.rows.length}`;
+    return `step ${to.block + 1} of ${l.blocks.length}, position ${to.index + 1}`;
+  };
+  const refusal = (l: Lift) => optsRef.current.refusal?.(l.id) ?? `${optsRef.current.label(l.id)} can't go there.`;
 
-  const drop = (l: Lift) => {
+  const drop = (l: Lift): boolean => {
     end();
+    if (!allowed(l, l.to)) {
+      setSaid(`${refusal(l)} ${optsRef.current.label(l.id)} stays where it was.`);
+      return false;
+    }
     // Rows land in their new DOM order with no transform at the same frame; no slide back.
     setSettling(true);
     requestAnimationFrame(() => setSettling(false));
-    if (l.to !== l.from) optsRef.current.onDrop(moved(l.ids, l.from, l.to));
-    return l;
+    if (!same(l.to, l.from)) optsRef.current.onDrop({ id: l.id, to: l.to, blocks: l.blocks });
+    setSaid(`Dropped ${optsRef.current.label(l.id)} at ${position(l, l.to)}.`);
+    return true;
   };
 
   const cancel = (l: Lift) => {
@@ -126,10 +206,8 @@ export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>;
       const l = liftRef.current;
       if (!l) {
         if (Math.abs(dy) <= SLOP) return;
-        const { ids, rects } = measure();
-        const from = ids.indexOf(p.id);
-        if (from < 0) return;
-        const next: Lift = { id: p.id, from, to: from, dy, mode: 'pointer', rects, ids };
+        const next = measure(p.id, 'pointer', dy);
+        if (!next) return;
         next.to = targetOf(next, dy);
         liftRef.current = next;
         setLift(next);
@@ -144,10 +222,8 @@ export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>;
       const p = press.current;
       if (!p || ev.pointerId !== p.pointerId) return;
       const l = liftRef.current;
-      if (l) {
-        drop(l);
-        setSaid(`Dropped ${optsRef.current.label(l.id)} at ${position(l, l.to)}.`);
-      } else end();
+      if (l) drop(l);
+      else end();
     };
     const lost = (ev: globalThis.PointerEvent) => {
       if (press.current && ev.pointerId === press.current.pointerId) {
@@ -181,28 +257,27 @@ export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>;
     if (!l) {
       if (e.key !== ' ' && e.key !== 'Enter') return;
       e.preventDefault();
-      const { ids, rects } = measure();
-      const from = ids.indexOf(id);
-      if (from < 0) return;
-      const next: Lift = { id, from, to: from, dy: 0, mode: 'keyboard', rects, ids };
+      const next = measure(id, 'keyboard', 0);
+      if (!next) return;
       liftRef.current = next;
       setLift(next);
-      setSaid(`Picked up ${name}. Position ${from + 1} of ${ids.length}. Use the up and down arrow keys to move, Space to drop, Escape to cancel.`);
+      const where = position(next, next.from);
+      setSaid(`Picked up ${name}. ${where.charAt(0).toUpperCase()}${where.slice(1)}. Use the up and down arrow keys to move, Space to drop, Escape to cancel.`);
       return;
     }
     if (l.mode !== 'keyboard' || l.id !== id) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const to = Math.min(l.ids.length - 1, Math.max(0, l.to + (e.key === 'ArrowDown' ? 1 : -1)));
-      const next = { ...l, to, dy: offsetOf(l, to) };
+      const i = l.slots.findIndex((s) => same(s, l.to));
+      const to = l.slots[Math.min(l.slots.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))]!;
+      const next = { ...l, to };
       liftRef.current = next;
       setLift(next);
-      setSaid(`${name}, ${position(l, to)}.`);
+      setSaid(allowed(next, to) ? `${name}, ${position(l, to)}.` : `${name}, ${position(l, to)}. ${refusal(l)}`);
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       drop(l);
       setRefocus(id);
-      setSaid(`Dropped ${name} at ${position(l, l.to)}.`);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -210,24 +285,41 @@ export function useRowDrag(opts: { listRef: React.RefObject<HTMLElement | null>;
     }
   };
 
-  /** Inline style for a row: the lifted one follows; the ones between its slot and its target slide. */
+  const layout = lift ? layoutOf(lift, lift.to) : null;
+  /** Inline style for a row: the lifted one follows; the others move to where the drop would put them. */
   const styleOf = (id: string): CSSProperties | undefined => {
     const l = lift;
-    if (!l) return undefined;
-    const i = l.ids.indexOf(id);
-    if (i < 0) return undefined;
-    if (i === l.from) return { transform: `translateY(${l.dy}px)` };
-    if (l.to > l.from && i > l.from && i <= l.to) return { transform: `translateY(${-step(l)}px)` };
-    if (l.to < l.from && i < l.from && i >= l.to) return { transform: `translateY(${step(l)}px)` };
-    return undefined;
+    if (!l || !layout) return undefined;
+    const r = l.rows.find((x) => x.id === id);
+    if (!r) return undefined;
+    if (id === l.id && l.mode === 'pointer') return { transform: `translateY(${l.dy}px)` };
+    const d = layout.tops.get(id)! - r.top;
+    return d ? { transform: `translateY(${d}px)` } : undefined;
+  };
+  /** Inline style for the divider above block `b` (b = the number of blocks: the new-block marker): it moves with its block. */
+  const gapStyleOf = (b: number): CSSProperties | undefined => {
+    const l = lift;
+    if (!l || !layout || b < 1) return undefined;
+    const now = startsOf(l)[b];
+    const then = layout.starts[b];
+    if (now === undefined || then === undefined) return undefined;
+    const d = then - now;
+    return d ? { transform: `translateY(${d}px)` } : undefined;
   };
 
   return {
     lifted: lift?.id ?? null,
     mode: lift?.mode ?? null,
+    /** The slot the lifted row would drop into. */
+    target: lift?.to ?? null,
+    /** True when that slot is refused (`canDrop`). */
+    blocked: lift ? !allowed(lift, lift.to) : false,
+    /** True when the lifted row would start a new block at the end. */
+    newBlock: lift ? lift.to.block === lift.blocks.length : false,
     settling,
     said,
     styleOf,
+    gapStyleOf,
     onPointerDown,
     onHandleKeyDown,
     onHandleBlur: () => {

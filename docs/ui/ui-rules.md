@@ -53,7 +53,9 @@ One primary (accent-filled) button per view, at most.
 
 **Two-line row** — title (13px 500, ellipsis) + meta line (12px `text2`, ellipsis, often prefixed `↳ `). Never three lines.
 
-**Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. To-dos are free-order: any open to-do can be ticked. Locked (only when it explicitly depends on a to-do that is still open) = `text3` outline at 50% + not focusable, title in `text2`, and `Waits for <title>` in `text2` meta at the row's end. A to-do whose dependencies are all done is `next`: accent tint 8% and a medium title. In review, checkboxes use `review`.
+**Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. Inside a block to-dos are free-order: any open to-do can be ticked. Locked (it waits for a to-do that is still open; it sits in a later block) = `text3` outline at 50% + not focusable, title in `text2`; no "Waits for" text — the blocks say it. A to-do whose dependencies are all done is `next`: accent tint 8% and a medium title. In review, checkboxes use `review`.
+
+**To-do stages** — one block per dependency level, top to bottom; between blocks a 1px `grid` divider with `s6` margin above and below (no label). While dragging, the divider moves with its block; a new block at the end is marked by a 1px dashed `accent` line; a forbidden drop gives the lifted row `riskRing` on top of the `lift` shadow and a not-allowed cursor.
 
 **Task form footer** — pinned to the bottom of the pane, 1px `grid` top rule, 14px above; Cancel (secondary) then the primary, right-aligned, 8 apart. A refused save puts the engine's message at the left of the footer in `risk` meta text (`role=alert`).
 

@@ -478,6 +478,31 @@ textarea.gp-pane__input {
 .gp-todos__list.is-settling .gp-todo {
   transition: none;
 }
+/* Stages: one block per dependency level, a faint divider between blocks (no label). */
+.gp-todos__gap {
+  flex: none;
+  height: 1px;
+  margin: var(--gp-s6) var(--gp-s4);
+  background: var(--gp-grid);
+  transition: transform var(--gp-fast);
+}
+.gp-todos__list.is-settling .gp-todos__gap {
+  transition: none;
+}
+/* While dragging below the last block: where the new block starts. */
+.gp-todos__gap.is-new {
+  height: 0;
+  background: none;
+  border-top: 1px dashed var(--gp-accent);
+}
+/* A drop the order forbids (a to-do can't go below one that waits for it). */
+.gp-todo.is-lifted.is-blocked {
+  box-shadow: var(--gp-shadow-lift), var(--gp-riskRing);
+}
+.gp-todos__list.is-dragging.is-blocked,
+.gp-todos__list.is-blocked .gp-todo__grip {
+  cursor: not-allowed;
+}
 .gp-todo__grip {
   position: absolute;
   inset-inline-start: calc(var(--gp-s14) * -1);
@@ -513,17 +538,6 @@ textarea.gp-pane__input {
   min-width: 0;
   font-size: var(--gp-fs-body);
   line-height: var(--gp-lh-body);
-}
-.gp-todo__wait {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
-  overflow: hidden;
-  font-size: var(--gp-fs-meta);
-  line-height: var(--gp-lh-meta);
-  color: var(--gp-text2);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .gp-todo.is-next .gp-todo__title {
   font-weight: var(--gp-fw-medium);

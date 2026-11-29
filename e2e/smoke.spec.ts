@@ -355,4 +355,44 @@ test.describe('smoke', () => {
     expect(after.priority).toBe('p1');
     expect(after.todos.map((t) => t.title)).toEqual(['Outline the steps', 'First draft', 'Edit for length']);
   });
+
+  test('14 to-dos in stages: drag across blocks sets the dependency', async ({ page, engine }) => {
+    const { projectSlug, milestoneId } = engine.ids;
+    const call = async <T,>(method: string, path: string, body?: unknown): Promise<T> =>
+      (await (await fetch(`${engine.baseURL}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })).json()) as T;
+    const made = await call<{ id: string }>('POST', `/api/milestones/${milestoneId}/tasks`, { title: 'Prepare the appendix', start: dayOffset(5), end: dayOffset(11) });
+    const todos = await call<{ id: string; title: string }[]>('POST', `/api/tasks/${made.id}/todos`, [
+      { title: 'Collect the sources' },
+      { title: 'Read the papers' },
+      { title: 'Outline the appendix', after: [0, 1] },
+      { title: 'Plan the figures', after: [0, 1] },
+      { title: 'Write the draft', after: [2] },
+    ]);
+    await call('PATCH', `/api/todos/${todos[0]!.id}`, { done: true });
+
+    await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?task=${made.id}`);
+    const pane = page.getByLabel('Task', { exact: true });
+    await pane.getByRole('tab', { name: /To-dos/ }).click();
+    await expect(pane.locator('.gp-todos__gap')).toHaveCount(2);
+    await expect(pane.locator('[data-todo]')).toHaveCount(5);
+    await expect(pane.getByText(/Waits for/)).toHaveCount(0);
+    await shot(page, 'todos-stages');
+
+    // Drag "Plan the figures" (block 2) into the last block, next to "Write the draft".
+    const plan = pane.locator('[data-todo]', { hasText: 'Plan the figures' });
+    const draft = pane.locator('[data-todo]', { hasText: 'Write the draft' });
+    const a = (await plan.locator('.gp-todo__title').boundingBox())!;
+    const b = (await draft.boundingBox())!;
+    await page.mouse.move(a.x + a.width + 8, a.y + a.height / 2);
+    await page.mouse.down();
+    const y = b.y + b.height - 4;
+    for (let i = 1; i <= 6; i++) await page.mouse.move(a.x + a.width + 8, a.y + a.height / 2 + ((y - a.y - a.height / 2) * i) / 6);
+    await expect(plan).toHaveClass(/is-lifted/);
+    await shot(page, 'todos-stages-drag');
+    await page.mouse.up();
+    await expect(plan).toHaveAttribute('data-block', '2');
+    await expect
+      .poll(async () => (await call<{ todos: { id: string; after: string[] }[] }>('GET', `/api/tasks/${made.id}`)).todos.find((t) => t.id === todos[3]!.id)!.after)
+      .toEqual([todos[2]!.id]);
+  });
 });
