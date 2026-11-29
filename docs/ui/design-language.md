@@ -33,7 +33,7 @@ Colour always means something. If a colour can be removed without losing informa
 
 - **Neutrals** do 95% of the work: three text tones (`text`, `text2`, `text3`), tints, hairlines.
 - **Accent** (`#2F6BF0` default, user-selectable) marks *now and primary*: the Today line, the one primary button per view, progress fill in the task pane, focus rings, links.
-- **Project colours** identify a project everywhere it appears: the 8px rounded-square swatch, bar tint (16%/22% dark), bar progress fill (26%/34%), milestone diamonds. A project's colour is its name in colour form — never reused for state.
+- **Milestone colours** identify a milestone everywhere it appears: its diamond, its group header, and (as built 2026-11-29) the fill of its task bars. Projects have no colour. **Area colours** mark a task's area (as built: an end strip on the bar). Neither is ever reused for state. QA round 1 swaps the roles on bars: area = fill, milestone = left strip.
 - **State colours** are reserved: `risk` (late, conflict, broken dependency), `ok` (done), `review` (needs your review — purple, so it never reads as accent or risk). They appear on text, rings, counts and checkmarks — never as large fills.
 
 ## Shape

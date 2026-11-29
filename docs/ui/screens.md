@@ -1,24 +1,36 @@
 # Screens
 
-What each screen contains. Layout, components and copy follow [ui-rules](ui-rules.md), [content-rules](content-rules.md) and [ui-tokens](ui-tokens.md).
+What each screen contains, as built (2026-11-29). Layout, components and copy follow [ui-rules](ui-rules.md), [content-rules](content-rules.md) and [ui-tokens](ui-tokens.md). Changes planned on top of this are in `docs/superpowers/plans/2026-11-29-qa-round-1.md`.
 
-- **Sidebar**: Home · Search · Projects (`+` new project; each with colour + progress; the open one shows a `…` menu and expands its milestones with due dates, done ones muted) · "Paused & archived" with count · Settings at the bottom.
-- **Home**: date heading + capture field (→ Inbox). **Today**: My plan (≤3, each with "when" and its resume note; "Plan my day" picker when empty) · Pick up where you left off · Also today. Side column: **Needs review**, **At risk**, **Rescheduled**. **Done this week** strip. Global timeline: one row per active project, milestone spans with progress, diamond at due, red outline when at risk.
-- **Menu bar menu** (tray icon, Plan 3): Capture field at the top (Enter → Inbox, menu stays open for the next item), My plan (3 rows → open the task), Needs review (count), Open Gameplan, Settings…, Quit. No global shortcut.
-- **Inbox**: captured items (text, by whom, age); Make task (opens New task pane prefilled) · Add as to-do to… · Dismiss.
-- **Project header**: project title is a menu (Settings, Open repository, Open vault note, Archive) · tabs Timeline / List / Updates.
-- **Timeline**: grouped by milestone (or area), groups collapse; row = title + end date + conflict dot; bars coloured by area with progress; arrows, red when bad; milestone diamond; weekends shaded; Today line; Day/Week/Month zoom. Drag to move, drag edges to resize (no cascade), drag a bar's end onto another bar/diamond to link. Undo (⌘Z) reverts the last change.
-- **List**: grouped by milestone (due · done/total to-dos); columns task (+AI chip, star), area, dates (sortable), to-do bar + x/y, status pill (Done · Review · Doing · To do · Conflict), priority, deliverables count.
-- **Updates**: grouped by day; filter All / Agents / You; moves show old → new, reason, and new conflicts in red; commits show sha, PRs number; a plan shows "6 tasks · 28 to-dos · 5 dependencies".
-- **Task pane** (right): milestone name, title, chips (status/health, priority, Me/AI/Together, important); in review a bar with Accept / Send back; **Where I left off** (note, by whom, when, edit); Start / End with −/+ one day, Length, Area, After, Blocks; Context (description + linked notes/URLs); To-do (x/y, bar, checklist with next/locked, drag to reorder); Deliverables (commit sha, PR #n + state, files, links).
-- **New task / New milestone**: open in the right pane; the draft shows dashed on the timeline. Task: title, milestone, area, start, end, priority, done by, after, to-dos, context. Milestone: name, due (stepper + calendar), status, goal.
-- **New project**: sheet — start from Blank / Report / Launch / Research (+ start date), name, colour, areas as toggle chips (AI, Frontend, Backend, Design, QA, + add), first milestone + due, GitHub, vault note.
-- **Project settings** (via `…` or title menu): General (name, colour, status), Links (vault, repo, GitHub), New tasks (priority, done by), Areas (reorder, colour, task count, add), Labels, Archive.
-- **Paused & archived**: paused — next milestone, progress, paused since, Resume; archived — tasks/milestones summary, Done or Dropped, archived date, Restore.
-- **App settings**: General (appearance, accent, week start, time zone, open at login, menu bar icon) · Home (rescheduled window 7/14/30, show paused projects, weekends on timelines) · Agents & MCP (endpoint + copy, connect instructions per agent: Claude Code / Codex / Cursor / Gemini CLI / Claude Desktop / ChatGPT (needs an HTTPS tunnel — local endpoints aren't reachable from ChatGPT) / Other, switch "AI work needs my review" [on], MCP token (required on `/mcp` when set; needed before any tunnel), connected clients + last seen, switches: agents must give a reason to move dates [on], agents can archive [off], agents can create projects [on]) · Data (DB folder, backups + last run + back up now, export JSON / Markdown).
-- **Search** (my call, not mocked): ⌘K palette over projects, milestones, tasks, to-dos, attachments; enter opens the item.
+## Product calls made during the build
+These replace earlier spec decisions:
+- **Projects have no colour.** Milestones carry colour instead (8-colour palette, handed out in order per project; editable in project settings). Sidebar rows have no colour dot; Home and timelines use milestone colours.
+- **Execution log replaces the single resume note.** Each task keeps a list of dated entries (add, edit, delete with Undo; agents edit only their own). The newest entry is what Home's "Pick up where you left off" shows. MCP `set_resume_note` appends an entry.
+- **No vault note, labels or first-milestone fields** on projects. One Repository field.
+- **MCP token is always on.** Created at first start; every connect snippet includes it; "Rotate token" issues a new one. The port is a setting.
+- **Day / Week / Month zoom** (not Week · Month only).
+- **Task pane has tabs** (Details · To-dos · Execution log) and the title is an always-editable field.
+- **Dependencies** can point to tasks or milestones; Blocks can be added and removed from the blocker's side.
+
+## Screens
+- **Sidebar**: Home · Search · Inbox (count) · Projects (`+` new project; each row name + progress, no colour; the open one has a `…` menu and expands its milestones with their colour diamond and due date, done ones muted) · Paused & archived (count) · Settings at the bottom.
+- **Home**: date heading + capture field (→ Inbox). My plan (≤3, "when" chip, latest execution-log line) · Pick up where you left off · Also today. Side column: Needs review, At risk, Rescheduled. Done this week strip. Global timeline: one row per active project, milestone spans in milestone colours, diamond at due, risk ring when at risk. One primary button when Home is empty.
+- **Menu bar menu** (Plan 3): capture field at the top (Enter → Inbox, menu stays open), My plan, Needs review (count), Open Gameplan, Settings…, Quit. No global shortcut.
+- **Inbox**: captured items (text, by whom, age); Make task (New task pane prefilled) · Add as to-do to… · Dismiss.
+- **Project header**: title is a menu button with chevron (Settings, Open repository, Archive) · tabs Timeline / List / Updates · on Timeline: Group by select (Milestone / Area) and Day / Week / Month zoom · `+` menu (New task, New milestone).
+- **Timeline**: grouped by milestone or area; group header (chevron, name, due) collapses the group and hides its rows. Task bars take the **milestone colour**, show completion as text, and the **area colour as an end strip**. A task ending after its milestone's due gets a risk ring and a dashed line to the diamond. Milestone names sit beside their diamonds. Overlapping bars stack on extra lines in the same row. Today line on the left edge of its day column with an accent label under the date strip; the date strip names the month only where it starts; month zoom ticks per month with week sub-lines; the corner shows the month and year in view. The window grows as you scroll near either edge. Drag to move, drag edges to resize, drag a bar end onto a bar or diamond to link. Empty timeline: a card with square choices (New task, New milestone).
+- **List**: shared grid with one Dates column; collapsible milestone groups (milestone colour); status dots; area falls back to its palette slot.
+- **Updates**: grouped by day; All / Agents / You; avatars, detail lines, plurals; Revert per row; empty state.
+- **Task pane** (right): header with filled title field, status chip and star toggle; review bar (Approve / Send back) when in review; tabs **Details** (Milestone and Area selects with "Add new", Start / End date fields, Priority and Done by rows, Depends on — tasks and milestones grouped by milestone, Blocks, Context description + links, Deliverables list) · **To-dos** (checklist with next/locked, add, drag to reorder) · **Execution log** (add, inline edit, delete with Undo; per-entry `…` menu shown on hover).
+- **New task**: pane; asks for a milestone first when the project has none (milestone popover). Title, Milestone, Area, Start (default tomorrow), End, Priority, Done by, Depends on, Context. Draft shows dashed on the timeline.
+- **New milestone**: pane with a popover date picker for due; also creatable from a popover inside the task pane's Milestone select.
+- **New project**: sheet with equal template cards (Blank / Report / Launch / Research; glyph + two meta lines), a large title input with a bottom hairline, then Areas / Starts (coloured milestone preview) / Repository rows. Create stays disabled until named.
+- **Project settings**: General (name, Pause/Resume and Archive status row, new-task defaults), Repository, Milestones (colour swatch → palette popover, name, due), Areas (swatch → palette popover, rename, task count, delete when unused, add).
+- **Paused & archived**: two sections (Paused, Archived) with glyph tiles; Resume / Restore buttons. Archived projects cannot be opened.
+- **App settings**: General · Home · Agents & MCP (endpoint with editable port + restart note, connect snippets from the engine with the token, Rotate token with a confirm sheet, "AI work needs my review", agent policy switches, connected agents) · Data (real database folder, backups, export).
+- **Search**: ⌘K palette over projects, milestones, tasks, to-dos, attachments.
 
 ## Scheduling rules (UI-relevant)
-- Today = local date in the configured time zone (default Asia/Jerusalem). Calendar days, inclusive.
-- UI drags never cascade; agents' `reschedule_task` may cascade (dependents shift by the same delta, never earlier, done/cancelled ones stay).
-
+- Today = local date in the configured time zone. Calendar days, inclusive.
+- UI drags never cascade; agents' `reschedule_task` may cascade.
+- Milestones have a due date only (no start).

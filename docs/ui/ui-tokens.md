@@ -69,12 +69,12 @@ No other sizes.
 
 Accent choices offered in Settings: `#2F6BF0` (blue, default) · `#111113` (graphite) · `#D9892B` (amber) · `#3FA796` (teal).
 
-## Project palette
-Assigned in order on project creation, user-changeable. Bar tint = colour at 16% (dark 22%); bar progress = 26% (dark 34%).
+## Milestone and area palette (as built)
+Milestones get the next unused colour in their project; areas fall back to their palette slot. Bar tint = colour at 16% (dark 22%); bar progress = 26% (dark 34%). Projects have no colour.
 
-`#6E7CF5` indigo · `#D9892B` amber · `#3FA796` teal · `#B66AD0` orchid · `#7A8B99` slate · `#E0695A` coral · `#5A9BD5` sky · `#9AA04A` olive
+`#6E7CF5` indigo · `#D9892B` amber · `#3FA796` teal · `#B66AD0` orchid · `#7A8B99` slate · `#E07A5F` coral · `#4E9BD6` sky · `#9AA24A` olive
 
-(First five are from the design; last three extend it, to be checked against `risk`/`review` for confusion in Plan 2.)
+QA round 1 replaces this with a 39-colour picker (12 hues × light / normal / dark, plus white / grey / black); the 8 above stay as the auto-assign order.
 
 ## Spacing
 2px base. Allowed: `2 4 6 8 10 12 14 16 18 20 22 24 28 32`. Common: row gap 10 · panel gap 12–14 · card padding 32 · pane padding 20.
