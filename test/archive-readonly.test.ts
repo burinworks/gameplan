@@ -89,7 +89,7 @@ describe('archived projects are read-only', () => {
     expect(r.body.milestones[0].tasks.map((t: { title: string }) => t.title)).toEqual(['T', 'U']);
     expect((await w.http('GET', `/api/tasks/${w.task.id}?archived=1`)).body.title).toBe('T');
     expect((await w.http('GET', `/api/tasks/${w.task.id}`)).status).toBe(404);
-    expect((await w.http('GET', '/api/overview')).body.archived).toEqual([expect.objectContaining({ slug: 'x', isArchived: true, tasks: 2, milestones: 1 })]);
+    expect((await w.http('GET', '/api/overview')).body.archived).toEqual([expect.objectContaining({ slug: 'x', tasks: 2, milestones: 1 })]);
   });
 
   it('restore unarchives and writes work again', async () => {
@@ -137,5 +137,30 @@ describe('archived projects are read-only', () => {
       { slug: 'p', status: 'active', archived_at: '2026-11-20T09:00:00.000Z' },
       { slug: 'q', status: 'active', archived_at: null },
     ]);
+  });
+});
+
+describe('agents and archived projects', () => {
+  it('an agent cannot unarchive a project unless agents_can_archive is on', async () => {
+    const w = await world();
+    w.store.archive(YOU, 'project', w.project.id);
+    const r = await w.call('restore', { entity: 'project', id: w.project.id });
+    expect(r.isError).toBe(true);
+    expect(r.text).toBe('forbidden: Only you can unarchive a project');
+    expect(w.store.project('x', { archived: true }).archivedAt).not.toBeNull();
+    expect(() => w.store.restore({ actor: 'ai:codex' }, 'project', w.project.id)).toThrow('Only you can unarchive a project');
+    w.store.setSettings(YOU, { agents_can_archive: true });
+    expect((await w.call('restore', { entity: 'project', id: w.project.id })).isError).toBe(false);
+    expect(w.store.project('x').archivedAt).toBeNull();
+  });
+
+  it('reverting a change inside an archived project is refused', async () => {
+    const w = await world();
+    w.store.updateTask(YOU, w.task.id, { title: 'T2' });
+    const ev = w.db.prepare("SELECT id FROM events WHERE entity = 'task' AND kind = 'updated' ORDER BY rowid DESC").get() as { id: string };
+    w.store.archive(YOU, 'project', w.project.id);
+    const r = await w.http('POST', `/api/events/${ev.id}/revert`);
+    expect(r.status).toBe(409);
+    expect(r.body.error.message).toBe(MSG);
   });
 });

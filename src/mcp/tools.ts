@@ -394,6 +394,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     "Set the order of a task's to-dos: ids must list every live to-do of the task in the new order.",
     { task_id: z.string(), ids: z.array(z.string()).min(1) },
     (a) => {
+      store.guardTask(a.task_id);
+      store.task(a.task_id);
       const live = store.todosOf(a.task_id).map((t) => t.id);
       const missing = live.filter((x) => !a.ids.includes(x));
       const extra = a.ids.filter((x) => !live.includes(x));

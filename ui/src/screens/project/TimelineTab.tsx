@@ -43,7 +43,8 @@ function saveCollapsed(slug: string, ids: string[]): void {
 const atRisk = (t: TreeTask): boolean => t.health === 'late' || t.health === 'conflict';
 const FALLBACK = 'var(--gp-accent)';
 
-export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { slug: string; zoom?: Zoom; groupBy?: GroupBy }) {
+/** `readOnly` (archived project): accepted; drag and add controls are hidden by the tab's owner. */
+export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { slug: string; zoom?: Zoom; groupBy?: GroupBy; readOnly?: boolean }) {
   const project = useProject(slug);
   const settings = useSettings();
   const reschedule = useReschedule();

@@ -1520,6 +1520,7 @@ export class Store {
         // An automatic title follows the url; one the user wrote stays.
         if (patch.title === undefined && (a.title === null || a.title === old.title)) next.title = inferred.title;
       }
+      if (patch.title !== undefined && patch.title !== null && typeof patch.title !== 'string') throw new GameplanError('invalid', 'title must be a string or null');
       if (patch.title !== undefined) next.title = patch.title === null || !patch.title.trim() ? null : patch.title.trim();
       const before = { title: a.title, url: a.url, kind: a.kind, ref: a.ref };
       if (same(before, next)) return a;
@@ -1587,6 +1588,7 @@ export class Store {
 
   /** Restores the entity and the children archived in the same batch. */
   restore(ctx: Ctx, entity: ArchivableEntity, id: string): void {
+    if (entity === 'project' && isAgent(ctx.actor) && !this.settings().agents_can_archive) throw new GameplanError('forbidden', 'Only you can unarchive a project');
     this.write(ctx, (c) => {
       const info = this.entityInfo(entity, id);
       if (entity !== 'project') this.assertProjectWritable(info.projectId);
