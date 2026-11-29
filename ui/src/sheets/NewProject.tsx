@@ -4,25 +4,14 @@ import { useCreateProject, useSettings, useTemplates, type CreateProjectBody } f
 import { paths } from '../app/routes';
 import { today } from '../app/today';
 import { fmtDate } from '../lib/format';
+import { AUTO_ORDER } from '../lib/palette';
 import { Button, DateField, Field, Sheet, TokenField, addDays } from '../ui';
 import './new-project.css';
-
-/** Milestone and area palette in assignment order. Same hex values the engine assigns to new milestones. */
-export const PALETTE = [
-  { name: 'Indigo', hex: '#6E7CF5' },
-  { name: 'Amber', hex: '#D9892B' },
-  { name: 'Teal', hex: '#3FA796' },
-  { name: 'Orchid', hex: '#B66AD0' },
-  { name: 'Slate', hex: '#7A8B99' },
-  { name: 'Coral', hex: '#E07A5F' },
-  { name: 'Sky', hex: '#4E9BD6' },
-  { name: 'Olive', hex: '#9AA24A' },
-] as const;
 
 /** First palette colour not in `used` (case-insensitive), else the next one round-robin. */
 export function nextColour(used: (string | null | undefined)[]): string {
   const taken = new Set(used.filter(Boolean).map((c) => c!.toLowerCase()));
-  return (PALETTE.find((c) => !taken.has(c.hex.toLowerCase())) ?? PALETTE[used.length % PALETTE.length]!).hex;
+  return (AUTO_ORDER.find((c) => !taken.has(c.hex.toLowerCase())) ?? AUTO_ORDER[used.length % AUTO_ORDER.length]!).hex;
 }
 
 /**
@@ -86,7 +75,7 @@ export function NewProject({ onClose }: { onClose(): void }) {
     { id: BLANK, name: 'Blank', meta: ['Empty project', 'Add your own'] },
     ...list.map((t) => ({ id: t.id as string, name: t.name, meta: [plural(t.milestones, 'milestone'), plural(t.tasks, 'task')] })),
   ];
-  const preview = (tpl?.milestoneOffsets ?? []).map((m, i) => ({ name: m.name, date: fmtDate(addDays(startDate, m.offsetDays), now), color: PALETTE[i % PALETTE.length]!.hex }));
+  const preview = (tpl?.milestoneOffsets ?? []).map((m, i) => ({ name: m.name, date: fmtDate(addDays(startDate, m.offsetDays), now), color: AUTO_ORDER[i % AUTO_ORDER.length]!.hex }));
   const valid = name.trim().length > 0;
 
   /** Picking a template prefills its areas and keeps any the user added; going back to Blank drops the template's. */

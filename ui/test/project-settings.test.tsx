@@ -5,7 +5,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { describe, expect, it } from 'vitest';
 import { ProjectSettings } from '../src/screens/project/ProjectSettings';
-import { PALETTE } from '../src/sheets/NewProject';
+import { AUTO_ORDER, PALETTE_GRID } from '../src/lib/palette';
 import { tree } from './fixtures/projects';
 import { mockFetch } from './setup';
 
@@ -133,9 +133,10 @@ describe('ProjectSettings design', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Colour of Beta' }));
     const pop = screen.getByRole('dialog', { name: 'Colour of Beta' });
-    expect(within(pop).getByRole('radio', { name: 'Indigo' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(pop).getByText('Milestone colour')).toBeInTheDocument();
+    expect(within(pop).getAllByRole('radio')).toHaveLength(40);
     await user.click(within(pop).getByRole('radio', { name: 'Teal' }));
-    await waitFor(() => expect(patchBody(fn, '/api/milestones/m1')).toEqual({ color: PALETTE[2].hex }));
+    await waitFor(() => expect(patchBody(fn, '/api/milestones/m1')).toEqual({ color: PALETTE_GRID[1]![6]!.hex }));
     expect(screen.queryByRole('dialog', { name: 'Colour of Beta' })).toBeNull();
   });
 
@@ -162,12 +163,12 @@ describe('ProjectSettings design', () => {
     const fn = mount();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Colour of Backend' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Colour of Backend' })).getByRole('radio', { name: 'Coral' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Colour of Backend' })).getByRole('radio', { name: 'Orange' }));
     await waitFor(() => expect(patchBody(fn)).toBeDefined());
     expect(patchBody(fn)).toEqual({
       areas: [
         { id: 'a1', name: 'Frontend', color: null },
-        { id: 'a2', name: 'Backend', color: PALETTE[5].hex },
+        { id: 'a2', name: 'Backend', color: PALETTE_GRID[1]![1]!.hex },
       ],
     });
   });
@@ -212,7 +213,7 @@ describe('ProjectSettings design', () => {
     await waitFor(() => expect(patchBody(fn)).toBeDefined());
     expect(patchBody(fn).areas.map((a: { name: string }) => a.name)).toEqual(['Frontend', 'Backend', 'Docs']);
     // A new area gets the first palette colour no other area uses.
-    expect(patchBody(fn).areas[2].color).toBe(PALETTE[0].hex);
+    expect(patchBody(fn).areas[2].color).toBe(AUTO_ORDER[0]!.hex);
   });
 
   it('Archive sits next to the status and asks before archiving', async () => {

@@ -95,8 +95,8 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
                 label: t.title,
                 start: s,
                 end: e,
-                color: t.milestoneColor ?? m?.color ?? FALLBACK,
-                area: t.area?.color ?? undefined,
+                fill: t.area?.color ?? t.milestoneColor ?? m?.color ?? FALLBACK,
+                strip: t.milestoneColor ?? m?.color ?? FALLBACK,
                 progress: t.progress.pct,
                 risk: risky,
                 pastMark: pastDue && groupBy === 'milestone' && m ? m.id : undefined,
@@ -141,6 +141,7 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
 
     if (draft) {
       const g = draftGroup ?? groups[0]?.id;
+      const draftColour = (draft.milestoneId ? milestoneOf.get(draft.milestoneId)?.color : undefined) ?? tree.milestones[0]?.color ?? FALLBACK;
       const row: TLRow = {
         id: 'draft',
         label: 'Untitled task',
@@ -151,7 +152,8 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
             label: 'Untitled task',
             start: draft.start,
             end: draft.end,
-            color: (draft.milestoneId ? milestoneOf.get(draft.milestoneId)?.color : undefined) ?? tree.milestones[0]?.color ?? FALLBACK,
+            fill: draftColour,
+            strip: draftColour,
             progress: 0,
             risk: false,
             draggable: false,

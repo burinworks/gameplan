@@ -135,7 +135,7 @@ describe('Timeline tab layout', () => {
     expect([...document.querySelectorAll('[data-row-label]')].map((e) => e.textContent)).not.toContain('Milestone');
   });
 
-  it('colours task bars by milestone, shows the area strip, and flags a task ending after its milestone', async () => {
+  it('fills task bars with the area colour, strips them with the milestone colour, and flags a task ending after its milestone', async () => {
     const m1 = projectTree.milestones[0]!;
     const due = new Date(Date.parse(tasks.spec.end!) - 86_400_000).toISOString().slice(0, 10);
     const tree = { ...projectTree, milestones: [{ ...m1, color: '#D9892B', due }, ...projectTree.milestones.slice(1)] };
@@ -148,12 +148,29 @@ describe('Timeline tab layout', () => {
     );
     await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
     const bar = document.querySelector(`[data-bar="${tasks.spec.id}"]`) as HTMLElement;
-    expect(bar.style.getPropertyValue('--bar-color')).toBe('#D9892B');
-    expect((bar.querySelector('[data-area]') as HTMLElement).style.background).toBe('rgb(63, 167, 150)');
+    expect(bar.style.getPropertyValue('--bar-fill')).toBe('#3FA796');
+    expect(bar.style.getPropertyValue('--bar-strip')).toBe('#D9892B');
     expect(bar).toHaveClass('is-risk');
     expect(document.querySelector(`[data-risk-line="${tasks.spec.id}"]`)).not.toBeNull();
     expect(document.querySelector('[data-milestone-name="m1"]')?.textContent).toBe('Alpha');
     expect(document.querySelector('[data-milestone="m1"]')).toHaveClass('is-risk');
+  });
+
+  it('a task without an area fills its bar with the milestone colour', async () => {
+    const m1 = projectTree.milestones[0]!;
+    const noArea = { ...tasks.spec, area: null, areaId: null };
+    const tree = { ...projectTree, milestones: [{ ...m1, color: '#D9892B', tasks: m1.tasks.map((t) => (t.id === tasks.spec.id ? noArea : t)) }, ...projectTree.milestones.slice(1)] };
+    mockFetch({ '/api/projects/ship': tree, '/api/settings': settings });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TimelineTab slug="ship" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
+    const bar = document.querySelector(`[data-bar="${tasks.spec.id}"]`) as HTMLElement;
+    expect(bar.style.getPropertyValue('--bar-fill')).toBe('#D9892B');
+    expect(bar.style.getPropertyValue('--bar-strip')).toBe('#D9892B');
   });
 
   it('marks the open task row and bar as selected', async () => {

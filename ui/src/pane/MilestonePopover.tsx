@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { useCreateMilestone, useSettings } from '../api/hooks';
 import type { ProjectTree } from '../api/types';
 import { today } from '../app/today';
-import { PALETTE, nextColour } from '../sheets/NewProject';
+import { AUTO_ORDER } from '../lib/palette';
+import { nextColour } from '../sheets/NewProject';
 import { Button, DateField, Segmented } from '../ui';
 import { addDays } from './dates';
 import './milestone-popover.css';
@@ -140,7 +141,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
       <div className="gp-mp__row">
         <span className="gp-mp__key">Colour</span>
         <div className="gp-mp__colours" role="radiogroup" aria-label="Colour">
-          {PALETTE.map((c) => (
+          {AUTO_ORDER.map((c) => (
             <button
               key={c.hex}
               type="button"

@@ -1,4 +1,5 @@
 export { Button, type ButtonProps } from './Button';
+export { ColourPicker, type ColourPickerProps } from './ColourPicker';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Chip, type ChipProps } from './Chip';
 export { DateField, addDays, type DateFieldProps } from './DateField';
