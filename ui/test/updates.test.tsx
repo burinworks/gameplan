@@ -105,6 +105,18 @@ describe('Updates tab', () => {
     expect(await within(row).findByText('Changed since — reload to see the latest')).toBeInTheDocument();
   });
 
+  it('an archived (read-only) project shows no Revert', async () => {
+    mockFetch({ '/api/updates': rows });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <UpdatesTab slug="p" actor="all" readOnly />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Signed npm 1.0 release');
+    expect(screen.queryByRole('button', { name: 'Revert' })).toBeNull();
+  });
+
   it('captured rows have no Revert', async () => {
     setup();
     const row = (await screen.findByText('"Call the bank"')).closest('li')!;
