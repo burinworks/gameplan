@@ -8,7 +8,6 @@ export const DEFAULTS = {
   appearance: 'system',
   accent: '#2F6BF0',
   rescheduled_days: 14,
-  show_paused: false,
   show_weekends: true,
   open_at_login: true,
   menu_bar_icon: true,

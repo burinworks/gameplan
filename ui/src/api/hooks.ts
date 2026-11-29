@@ -88,15 +88,24 @@ export const useTimeline = (from?: string, to?: string) =>
     },
   });
 
-export type ProjectStatusFilter = 'active' | 'paused' | 'done' | 'dropped' | 'all';
+export type ProjectStatusFilter = 'active' | 'done' | 'dropped' | 'all';
 export const useProjects = (status: ProjectStatusFilter = 'active') =>
   useQuery({ queryKey: ['projects', status], queryFn: () => api<ProjectListItem[]>('GET', `/api/projects?status=${status}`) });
 
-export const useProject = (slug: string | undefined) =>
-  useQuery({ queryKey: ['project', slug], queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug!)}`), enabled: !!slug });
+/** `{ archived: true }` reads an archived project (read-only) instead of failing with 404. */
+export const useProject = (slug: string | undefined, opts: { archived?: boolean } = {}) =>
+  useQuery({
+    queryKey: opts.archived ? ['project', slug, 'archived'] : ['project', slug],
+    queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug!)}${opts.archived ? '?archived=1' : ''}`),
+    enabled: !!slug,
+  });
 
-export const useTask = (id: string | undefined) =>
-  useQuery({ queryKey: ['task', id], queryFn: () => api<TaskDetail>('GET', `/api/tasks/${encodeURIComponent(id!)}`), enabled: !!id });
+export const useTask = (id: string | undefined, opts: { archived?: boolean } = {}) =>
+  useQuery({
+    queryKey: opts.archived ? ['task', id, 'archived'] : ['task', id],
+    queryFn: () => api<TaskDetail>('GET', `/api/tasks/${encodeURIComponent(id!)}${opts.archived ? '?archived=1' : ''}`),
+    enabled: !!id,
+  });
 
 /** Live entries of a task's execution log, newest first. (`useTask(id).data.log` carries the same list.) */
 export const useTaskLog = (id: string | undefined) =>
@@ -195,6 +204,7 @@ export const useCreateProject = () => useMutation({ mutationFn: (b: CreateProjec
 export interface ConfigureProjectBody {
   name?: string;
   color?: string | null;
+  /** `paused` no longer exists in the engine (400); still typed until the project settings screen drops Pause. */
   status?: 'active' | 'paused' | 'done' | 'dropped';
   vaultNote?: string | null;
   repo?: string | null;
@@ -209,6 +219,8 @@ export const useConfigureProject = () =>
 
 export interface MilestoneBody {
   name: string;
+  /** First day; must be on or before `due` (engine: "Start must be on or before the due date"). */
+  start?: string | null;
   due?: string | null;
   status?: 'planned' | 'active' | 'done';
   description?: string | null;
@@ -297,6 +309,8 @@ export const usePatchTodo = () =>
     ...mut,
   });
 
+export const useRemoveTodo = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/todos/${encodeURIComponent(id)}`), ...mut });
+
 export type ReorderEntity = 'milestone' | 'task' | 'todo' | 'area' | 'project';
 export const useReorder = () =>
   useMutation({ mutationFn: (v: { entity: ReorderEntity; ids: string[] }) => api<{ ok: true }>('POST', '/api/reorder', v), ...mut });
@@ -309,6 +323,11 @@ export const useAttach = () =>
     },
     ...mut,
   });
+export const useUpdateAttachment = (o?: InlineErrorOpt) =>
+  useMutation({
+    mutationFn: (v: { id: string; patch: { title?: string | null; url?: string } }) => api<Attachment>('PATCH', `/api/attachments/${encodeURIComponent(v.id)}`, v.patch),
+    ...mutFor(o),
+  });
 export const useDetach = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/attachments/${encodeURIComponent(id)}`), ...mut });
 
 export const useAddDependency = () =>
@@ -317,6 +336,10 @@ export const useAddDependency = () =>
     ...mut,
   });
 export const useRemoveDependency = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/dependencies/${encodeURIComponent(id)}`), ...mut });
+
+/** Hard delete, you only: `confirm` must equal the project's name exactly. */
+export const useDeleteProject = (o?: InlineErrorOpt) =>
+  useMutation({ mutationFn: (v: { slug: string; confirm: string }) => api<{ ok: true }>('DELETE', `/api/projects/${encodeURIComponent(v.slug)}`, { confirm: v.confirm }), ...mutFor(o) });
 
 export type ArchivableEntity = 'project' | 'milestone' | 'task' | 'todo';
 export const useArchive = () =>

@@ -461,6 +461,26 @@ export class Store {
     return r.project_id;
   }
 
+  // ---------- archived projects are read-only ----------
+
+  /** Every write inside a project calls this first; only restoring the project itself is allowed. */
+  assertProjectWritable(projectId: string): void {
+    const r = this.q('SELECT archived_at FROM projects WHERE id = ?').get(projectId) as { archived_at: string | null } | undefined;
+    if (r?.archived_at) throw new GameplanError('conflict', 'Project is archived — unarchive it first');
+  }
+
+  guardMilestone(id: string): void {
+    this.assertProjectWritable(this.projectIdOfMilestone(id));
+  }
+
+  guardTask(id: string): void {
+    this.assertProjectWritable(this.projectIdOfTask(id));
+  }
+
+  private guardTodo(id: string): void {
+    this.guardTask(this.todo(id, { archived: true }).taskId);
+  }
+
   private nextOrd(table: string, parentCol: string | null, parentId: string | null): number {
     const r = (
       parentCol
@@ -575,7 +595,8 @@ export class Store {
 
   configureProject(ctx: Ctx, slug: string, input: ConfigureProjectInput): Project {
     return this.write(ctx, (c) => {
-      const p = this.project(slug);
+      const p = this.project(slug, { archived: true });
+      this.assertProjectWritable(p.id);
       const fields: ProjectFields = {};
       if (input.name !== undefined) fields.name = text('name', input.name);
       if (input.color !== undefined) fields.color = input.color;
@@ -659,7 +680,9 @@ export class Store {
 
   createMilestone(ctx: Ctx, slug: string, input: MilestoneInput): Milestone {
     return this.write(ctx, (c) => {
-      const p = this.project(slug);
+      const p0 = this.project(slug, { archived: true });
+      this.assertProjectWritable(p0.id);
+      const p = p0;
       const name = text('name', input.name);
       const start = optDate('start', input.start);
       const due = optDate('due', input.due);
@@ -693,6 +716,7 @@ export class Store {
 
   updateMilestone(ctx: Ctx, id: string, patch: Partial<MilestoneInput>): Milestone {
     return this.write(ctx, (c) => {
+      this.guardMilestone(id);
       const cur = this.milestone(id);
       const f: MilestoneFields = {};
       if (patch.name !== undefined) f.name = text('name', patch.name);
@@ -731,6 +755,7 @@ export class Store {
 
   createTask(ctx: Ctx, milestoneId: string, input: CreateTaskInput): Task {
     return this.write(ctx, (c) => {
+      this.guardMilestone(milestoneId);
       const m = this.milestone(milestoneId);
       const p = this.projectById(m.projectId);
       const title = text('title', input.title);
@@ -779,6 +804,7 @@ export class Store {
     if (isAgent(ctx.actor) && (patch.start !== undefined || patch.end !== undefined))
       throw new GameplanError('invalid', 'Agents change dates with reschedule_task (it records a reason and can cascade), not update_task.');
     return this.write(ctx, (c) => {
+      this.guardTask(id);
       const t = this.task(id);
       const projectId = this.projectIdOfTask(id);
       const f: TaskFields = {};
@@ -868,6 +894,7 @@ export class Store {
     const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim() : null;
     if (note !== null) checkResumeNote(note);
     return this.write(ctx, (c) => {
+      this.guardTask(id);
       const t = this.task(id);
       if (t.status !== 'review') throw new GameplanError('invalid', `task "${t.title}" is ${t.status}, not waiting for review`);
       const next: TaskStatus = decision === 'accept' ? 'done' : 'doing';
@@ -892,7 +919,10 @@ export class Store {
   /** Appends an entry to the task's execution log (newest entry = what Home shows). */
   addLogEntry(ctx: Ctx, taskId: string, textIn: string): LogEntry {
     const text = checkLogText(textIn);
-    return this.write(ctx, (c) => this.insertLog(c, taskId, text));
+    return this.write(ctx, (c) => {
+      this.guardTask(taskId);
+      return this.insertLog(c, taskId, text);
+    });
   }
 
   /** Low-level: insert + `log_added`. */
@@ -920,6 +950,7 @@ export class Store {
     const text = checkLogText(textIn);
     return this.write(ctx, (c) => {
       const e = this.logEntry(id);
+      this.guardTask(e.taskId);
       this.assertOwnLog(c, e);
       if (e.text === text) return e;
       const at = this.clock.now();
@@ -941,6 +972,7 @@ export class Store {
   deleteLogEntry(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
       const e = this.logEntry(id);
+      this.guardTask(e.taskId);
       this.assertOwnLog(c, e);
       const at = this.clock.now();
       this.q('UPDATE task_log SET deleted_at = ? WHERE id = ?').run(at, id);
@@ -976,6 +1008,7 @@ export class Store {
     const n = note === null ? null : note.trim() || null;
     if (n !== null) checkResumeNote(n);
     return this.write(ctx, (c) => {
+      this.guardTask(taskId);
       this.task(taskId);
       if (n !== null) this.insertLog(c, taskId, n);
       return this.task(taskId);
@@ -1003,6 +1036,7 @@ export class Store {
     });
     return this.write(ctx, (c) => {
       for (const it of list) {
+        this.guardTask(it.taskId);
         const t = this.task(it.taskId);
         if (t.status !== 'todo' && t.status !== 'doing') throw new GameplanError('invalid', `task "${t.title}" is ${t.status} — only open tasks (todo, doing) can be planned`);
       }
@@ -1082,6 +1116,7 @@ export class Store {
   /** A new open to-do reopens a task that was done or in review (`reopen: false` for creation, where the status is the caller's). */
   addTodos(ctx: Ctx, taskId: string, items: TodoInput[], opts: { reopen?: boolean } = {}): Todo[] {
     return this.write(ctx, (c) => {
+      this.guardTask(taskId);
       const t = this.task(taskId);
       const projectId = this.projectIdOfTask(taskId);
       if (!Array.isArray(items) || !items.length) throw new GameplanError('invalid', 'to-dos must be a non-empty array');
@@ -1114,6 +1149,7 @@ export class Store {
 
   updateTodo(ctx: Ctx, id: string, patch: { title?: string; after?: string[] }): Todo {
     return this.write(ctx, (c) => {
+      this.guardTodo(id);
       const td = this.todo(id);
       const projectId = this.projectIdOfTask(td.taskId);
       const before: Record<string, unknown> = {};
@@ -1148,6 +1184,7 @@ export class Store {
 
   setTodoDone(ctx: Ctx, id: string, done: boolean): Todo {
     return this.write(ctx, (c) => {
+      this.guardTodo(id);
       const td = this.todo(id);
       if (td.done === done) return td;
       this.applyTodoDone(c, id, done);
@@ -1168,6 +1205,7 @@ export class Store {
    */
   removeTodo(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
+      this.guardTodo(id);
       const td = this.todo(id);
       const t = this.task(td.taskId);
       this.applyArchive(c, 'todo', id);
@@ -1233,6 +1271,7 @@ export class Store {
     if (!sp) throw new GameplanError('invalid', `cannot reorder "${entity}"`);
     if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) throw new GameplanError('invalid', 'ids must be a non-empty list without duplicates');
     this.write(ctx, (c) => {
+      if (entity !== 'project') this.assertProjectWritable(this.projectIdOfEntity(entity, ids[0]!));
       const archivedCol = entity === 'area' ? '' : ' AND archived_at IS NULL';
       const parents = new Set<string | null>();
       for (const id of ids) {
@@ -1254,6 +1293,15 @@ export class Store {
       const { projectId, label } = this.parentInfo(entity, parent);
       this.record(c, { entity, entityId: parent ?? 'root', projectId, label, kind: 'reordered', before: { ids: siblings }, after: { ids: order } });
     });
+  }
+
+  private projectIdOfEntity(entity: Exclude<ReorderEntity, 'project'>, id: string): string {
+    if (entity === 'milestone') return this.projectIdOfMilestone(id);
+    if (entity === 'task') return this.projectIdOfTask(id);
+    if (entity === 'todo') return this.projectIdOfTask(this.todo(id, { archived: true }).taskId);
+    const r = this.q('SELECT project_id FROM areas WHERE id = ?').get(id) as { project_id: string } | undefined;
+    if (!r) throw new GameplanError('not_found', `area ${id} not found`);
+    return r.project_id;
   }
 
   /** Low-level: set ord by list (for revert). */
@@ -1280,6 +1328,7 @@ export class Store {
 
   addDependency(ctx: Ctx, fromTaskId: string, target: DependencyTarget): Dependency {
     return this.write(ctx, (c) => {
+      this.guardTask(fromTaskId);
       const from = this.task(fromTaskId);
       const toTaskId = 'taskId' in target ? target.taskId : null;
       const toMilestoneId = 'milestoneId' in target ? target.milestoneId : null;
@@ -1314,6 +1363,7 @@ export class Store {
   removeDependency(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
       const d = this.dependency(id);
+      this.guardTask(d.fromTaskId);
       const from = this.task(d.fromTaskId, { archived: true });
       const toLabel = d.toTaskId ? this.task(d.toTaskId, { archived: true }).title : this.milestone(d.toMilestoneId!, { archived: true }).name;
       this.q('DELETE FROM dependencies WHERE id = ?').run(id);
@@ -1374,6 +1424,7 @@ export class Store {
 
   attach(ctx: Ctx, taskId: string, input: AttachInput): Attachment {
     return this.write(ctx, (c) => {
+      this.guardTask(taskId);
       const t = this.task(taskId);
       const role = oneOf('role', input.role, ATTACHMENT_ROLE);
       const url = text('url', input.url);
@@ -1433,6 +1484,7 @@ export class Store {
 
   detach(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
+      this.guardTask(this.attachment(id, { archived: true }).taskId);
       const a = this.attachment(id);
       const now = this.clock.now();
       this.q('UPDATE attachments SET archived_at = ? WHERE id = ?').run(now, id);
@@ -1445,6 +1497,64 @@ export class Store {
         before: { archivedAt: null },
         after: { archivedAt: now, taskId: a.taskId, url: a.url },
       });
+    });
+  }
+
+  /** Edit an attachment's title and/or url. A new url re-runs the kind/ref inference. */
+  updateAttachment(ctx: Ctx, id: string, patch: { title?: string | null; url?: string }): Attachment {
+    return this.write(ctx, (c) => {
+      const a0 = this.attachment(id, { archived: true });
+      this.guardTask(a0.taskId);
+      const a = this.attachment(id);
+      const t = this.task(a.taskId);
+      const next = { title: a.title, url: a.url, kind: a.kind as AttachmentKind, ref: a.ref };
+      if (patch.url !== undefined && patch.url !== a.url) {
+        const url = text('url', patch.url);
+        if (this.q('SELECT 1 FROM attachments WHERE task_id = ? AND url = ? AND id <> ?').get(a.taskId, url, id))
+          throw new GameplanError('conflict', 'This task already has that link');
+        const old = inferAttachment(a.url);
+        const inferred = inferAttachment(url);
+        next.url = url;
+        next.kind = inferred.kind;
+        next.ref = inferred.ref;
+        // An automatic title follows the url; one the user wrote stays.
+        if (patch.title === undefined && (a.title === null || a.title === old.title)) next.title = inferred.title;
+      }
+      if (patch.title !== undefined) next.title = patch.title === null || !patch.title.trim() ? null : patch.title.trim();
+      const before = { title: a.title, url: a.url, kind: a.kind, ref: a.ref };
+      if (same(before, next)) return a;
+      this.q('UPDATE attachments SET title = ?, url = ?, kind = ?, ref = ? WHERE id = ?').run(next.title, next.url, next.kind, next.ref, id);
+      this.record(c, { entity: 'attachment', entityId: id, projectId: this.projectIdOfTask(a.taskId), label: next.title ?? next.url, kind: 'updated', before, after: { ...next, taskId: a.taskId, task: t.title } });
+      return this.attachment(id);
+    });
+  }
+
+  // ---------- delete project ----------
+
+  /**
+   * Hard delete, `you` only. Needs the project's exact name as confirmation. Removes everything under it
+   * (and dependencies other projects had on it); leaves one `project_deleted` event that cannot be reverted.
+   */
+  deleteProject(ctx: Ctx, slug: string, confirm: string): void {
+    if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'Only you can delete a project.');
+    this.write(ctx, (c) => {
+      const p = this.project(slug, { archived: true });
+      if (typeof confirm !== 'string' || confirm !== p.name) throw new GameplanError('invalid', 'Type the project name to confirm');
+      const tasks = 'SELECT t.id FROM tasks t JOIN milestones m ON m.id = t.milestone_id WHERE m.project_id = ?';
+      const ms = 'SELECT id FROM milestones WHERE project_id = ?';
+      const run = (sql: string, ...args: string[]): void => void this.q(sql).run(...args);
+      run(`DELETE FROM task_log WHERE task_id IN (${tasks})`, p.id);
+      run(`DELETE FROM todos WHERE task_id IN (${tasks})`, p.id);
+      run(`DELETE FROM attachments WHERE task_id IN (${tasks})`, p.id);
+      this.q(`DELETE FROM dependencies WHERE from_task_id IN (${tasks}) OR to_task_id IN (${tasks}) OR to_milestone_id IN (${ms})`).run(p.id, p.id, p.id);
+      run(`DELETE FROM day_plan_items WHERE task_id IN (${tasks})`, p.id);
+      run(`DELETE FROM tasks WHERE milestone_id IN (${ms})`, p.id);
+      run('DELETE FROM milestones WHERE project_id = ?', p.id);
+      run('DELETE FROM areas WHERE project_id = ?', p.id);
+      run('DELETE FROM events WHERE project_id = ?', p.id);
+      run('DELETE FROM projects WHERE id = ?', p.id);
+      this.pending = this.pending.filter((e) => e.projectId !== p.id);
+      this.record(c, { entity: 'project', entityId: p.id, projectId: null, label: p.name, kind: 'project_deleted' });
     });
   }
 
@@ -1461,6 +1571,7 @@ export class Store {
         this.record(c, { entity: e, entityId: eid, projectId: info.projectId, label: info.label, kind: 'archived', before: { archivedAt: null }, after: { archivedAt: now } });
       };
       const info = this.entityInfo(entity, id);
+      if (entity !== 'project') this.assertProjectWritable(info.projectId);
       if (info.archivedAt) throw new GameplanError('conflict', `${entity} "${info.label}" is already archived`);
       one(entity, id);
       if (entity === 'project') {
@@ -1478,6 +1589,7 @@ export class Store {
   restore(ctx: Ctx, entity: ArchivableEntity, id: string): void {
     this.write(ctx, (c) => {
       const info = this.entityInfo(entity, id);
+      if (entity !== 'project') this.assertProjectWritable(info.projectId);
       if (!info.archivedAt) throw new GameplanError('conflict', `${entity} "${info.label}" is not archived`);
       const ev = this.q("SELECT batch_id FROM events WHERE entity = ? AND entity_id = ? AND kind = 'archived' ORDER BY rowid DESC LIMIT 1").get(entity, id) as
         | { batch_id: string }

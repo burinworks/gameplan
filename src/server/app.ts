@@ -98,9 +98,11 @@ export function createApp(deps: AppDeps): Hono {
     if (status !== 'all' && !PROJECT_STATUS.includes(status as ProjectStatus)) throw new GameplanError('invalid', `status must be one of all, ${PROJECT_STATUS.join(', ')}`);
     return c.json(listProjects(db, today(), status as ProjectStatus | 'all'));
   });
-  app.get('/api/projects/:slug', (c) => c.json(projectTree(db, c.req.param('slug'), today())));
-  app.get('/api/milestones/:id', (c) => c.json(milestoneDetail(db, c.req.param('id'), today())));
-  app.get('/api/tasks/:id', (c) => c.json(taskDetail(db, c.req.param('id'), today())));
+  // `?archived=1` reads an archived project (read-only) instead of 404.
+  const archivedFlag = (c: Context): { archived: boolean } => ({ archived: ['1', 'true'].includes(c.req.query('archived') ?? '') });
+  app.get('/api/projects/:slug', (c) => c.json(projectTree(db, c.req.param('slug'), today(), archivedFlag(c))));
+  app.get('/api/milestones/:id', (c) => c.json(milestoneDetail(db, c.req.param('id'), today(), archivedFlag(c))));
+  app.get('/api/tasks/:id', (c) => c.json(taskDetail(db, c.req.param('id'), today(), archivedFlag(c))));
   app.get('/api/tasks/:id/log', (c) => {
     const id = c.req.param('id');
     store.task(id);
@@ -179,6 +181,10 @@ export function createApp(deps: AppDeps): Hono {
   // ---------- writes ----------
   app.post('/api/projects', async (c) => c.json(store.createProject(YOU, await body(c)), 201));
   app.patch('/api/projects/:slug', async (c) => c.json(store.configureProject(YOU, c.req.param('slug'), await body(c))));
+  app.delete('/api/projects/:slug', async (c) => {
+    store.deleteProject(YOU, c.req.param('slug'), (await body<{ confirm?: string }>(c)).confirm as string);
+    return c.json({ ok: true });
+  });
   app.post('/api/projects/:slug/milestones', async (c) => c.json(store.createMilestone(YOU, c.req.param('slug'), await body(c)), 201));
   app.patch('/api/milestones/:id', async (c) => c.json(store.updateMilestone(YOU, c.req.param('id'), await body(c))));
   app.post('/api/milestones/:id/tasks', async (c) => c.json(store.createTask(YOU, c.req.param('id'), await body(c)), 201));
@@ -230,6 +236,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ ok: true });
   });
   app.post('/api/tasks/:id/attachments', async (c) => c.json(store.attach(YOU, c.req.param('id'), await body(c)), 201));
+  app.patch('/api/attachments/:id', async (c) => c.json(store.updateAttachment(YOU, c.req.param('id'), await body(c))));
   app.delete('/api/attachments/:id', (c) => {
     store.detach(YOU, c.req.param('id'));
     return c.json({ ok: true });

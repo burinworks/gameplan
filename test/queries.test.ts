@@ -21,7 +21,7 @@ function world() {
   store.createProject(YOU, { name: 'Side', firstMilestone: { name: 'S1', due: '2026-12-01' } });
   const sideMs = (store.db.prepare("SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = 'side'").get() as { id: string }).id;
   const sideTask = store.createTask(YOU, sideMs, { title: 'Side today', start: '2026-11-25', end: '2026-11-27' });
-  store.configureProject(YOU, 'side', { status: 'paused' });
+  store.configureProject(YOU, 'side', { status: 'dropped' });
   store.createProject(YOU, { name: 'Old', firstMilestone: { name: 'O1' } });
   const oldMs = (store.db.prepare("SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = 'old'").get() as { id: string }).id;
   store.createTask(YOU, oldMs, { title: 'o' });
@@ -85,28 +85,31 @@ describe('home', () => {
     expect(h.rescheduled).toEqual([expect.objectContaining({ actor: 'ai:codex', reason: 'slipped', from: { start: '2026-11-20', end: '2026-11-30' }, to: { start: '2026-11-20', end: '2026-12-01' } })]);
   });
 
-  it('includes paused projects only when show_paused', () => {
+  it('shows only active projects', () => {
     const w = world();
-    expect(home(w.db, TODAY, { ...getSettings(w.db), show_paused: true }).todayTasks.map((t) => t.title)).toContain('Side today');
+    expect(home(w.db, TODAY, getSettings(w.db)).todayTasks.map((t) => t.title)).not.toContain('Side today');
   });
 });
 
 describe('overview / listProjects', () => {
-  it('lists paused and archived', () => {
+  it('lists archived (and done or dropped) projects', () => {
     const w = world();
     const o = overview(w.db, TODAY);
-    expect(o.paused).toEqual([expect.objectContaining({ slug: 'side', pausedSince: '2026-11-26T09:00:00.000Z' })]);
-    expect(o.archived).toEqual([expect.objectContaining({ slug: 'old', status: 'done', tasks: 1, milestones: 1 })]);
+    expect(o).not.toHaveProperty('paused');
+    expect(o.archived).toEqual(expect.arrayContaining([
+      expect.objectContaining({ slug: 'old', status: 'done', tasks: 1, milestones: 1, isArchived: true }),
+      expect.objectContaining({ slug: 'side', status: 'dropped', isArchived: false }),
+    ]));
     expect(o.count).toBe(2);
   });
 
-  it('listProjects excludes paused and archived', () => {
+  it('listProjects excludes dropped and archived', () => {
     const w = world();
     const l = listProjects(w.db, TODAY);
     expect(l.map((p) => p.slug)).toEqual(['mcp-pipe']);
     expect(l[0]!.atRisk).toBe(2);
     expect(l[0]!.nextMilestone).toEqual(expect.objectContaining({ name: 'M4 · Launch' }));
-    expect(listProjects(w.db, TODAY, 'paused').map((p) => p.slug)).toEqual(['side']);
+    expect(listProjects(w.db, TODAY, 'dropped').map((p) => p.slug)).toEqual(['side']);
   });
 });
 

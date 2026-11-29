@@ -1,4 +1,4 @@
-export const PROJECT_STATUS = ['active', 'paused', 'done', 'dropped'] as const;
+export const PROJECT_STATUS = ['active', 'done', 'dropped'] as const;
 export const MILESTONE_STATUS = ['planned', 'active', 'done'] as const;
 export const TASK_STATUS = ['todo', 'doing', 'review', 'done', 'cancelled'] as const;
 export const PRIORITY = ['p1', 'p2', 'p3'] as const;
@@ -43,6 +43,7 @@ export type EventKind =
   | 'day_planned'
   | 'captured'
   | 'triaged'
+  | 'project_deleted'
   | 'reverted';
 
 /** Who is writing and why. `actor` is `you` (HTTP/UI) or `ai:<client>` (MCP). */

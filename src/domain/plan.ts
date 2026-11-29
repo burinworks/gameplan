@@ -34,6 +34,7 @@ export function planMilestone(store: Store, ctx: Ctx, milestoneId: string, plan:
   }
 
   return store.write(ctx, (c) => {
+    store.guardMilestone(milestoneId);
     let m = store.milestone(milestoneId);
     if (plan.milestoneStart !== undefined) m = store.updateMilestone(c, m.id, { start: plan.milestoneStart });
     const ids: Record<string, string> = {};

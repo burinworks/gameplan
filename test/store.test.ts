@@ -44,8 +44,8 @@ describe('projects', () => {
 
   it('status change sets status_changed_at', () => {
     const { store } = base();
-    const out = store.configureProject(YOU, 'learn-studio', { status: 'paused' });
-    expect(out.status).toBe('paused');
+    const out = store.configureProject(YOU, 'learn-studio', { status: 'done' });
+    expect(out.status).toBe('done');
     expect(out.statusChangedAt).toBe('2026-11-26T09:00:00.000Z');
     expect(events(store).at(-1)!.kind).toBe('status_changed');
   });
