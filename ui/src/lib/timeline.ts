@@ -181,13 +181,85 @@ export function weekendCols(from: string, to: string, dayW: number): { x: number
   return out;
 }
 
-export function arrowPath(a: { x2: number; y: number }, b: { x1: number; y: number }, pitch: number = ROW_PITCH): string {
-  if (b.x1 - a.x2 >= 16) {
-    const mid = a.x2 + 8;
-    return `M${a.x2} ${a.y} H${mid} V${b.y} H${b.x1 - 2}`;
+export type Pt = [number, number];
+
+/**
+ * Orthogonal route for a dependency arrow from the right end of `a` to the left edge of `b`.
+ * Forward links put the vertical run next to the successor, so every arrow into one task shares a trunk.
+ * Tight or backward links go to the gap line beside the successor and enter its top (or bottom) edge.
+ */
+export function routeLink(
+  a: { x2: number; y: number },
+  b: { x1: number; y: number },
+  pitch: number,
+  barH: number,
+): { pts: Pt[]; head: 'right' | 'down' | 'up' } {
+  if (b.x1 - a.x2 >= 12) {
+    if (a.y === b.y) return { pts: [[a.x2, a.y], [b.x1 - 2, b.y]], head: 'right' };
+    return { pts: [[a.x2, a.y], [b.x1 - 8, a.y], [b.x1 - 8, b.y], [b.x1 - 2, b.y]], head: 'right' };
   }
-  const midY = a.y === b.y ? a.y + pitch / 2 : (a.y + b.y) / 2;
-  return `M${a.x2} ${a.y} H${a.x2 + 8} V${midY} H${b.x1 - 10} V${b.y} H${b.x1 - 2}`;
+  const down = b.y > a.y;
+  const gapY = down ? b.y - pitch / 2 : b.y + pitch / 2;
+  const endY = down ? b.y - barH / 2 : b.y + barH / 2;
+  return {
+    pts: [[a.x2, a.y], [a.x2 + 6, a.y], [a.x2 + 6, gapY], [b.x1 + 10, gapY], [b.x1 + 10, endY]],
+    head: down ? 'down' : 'up',
+  };
+}
+
+const num = (n: number): string => String(Math.round(n * 100) / 100);
+
+/** SVG path through `pts` with quadratic corners of radius min(r, half the shorter adjacent segment). */
+export function roundedPath(pts: Pt[], r = 4): string {
+  const first = pts[0];
+  if (!first) return '';
+  let d = `M${num(first[0])} ${num(first[1])}`;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i]!;
+    const prev = pts[i - 1]!;
+    const next = pts[i + 1];
+    if (!next) {
+      d += ` L${num(p[0])} ${num(p[1])}`;
+      continue;
+    }
+    const lenIn = Math.abs(p[0] - prev[0]) + Math.abs(p[1] - prev[1]);
+    const lenOut = Math.abs(next[0] - p[0]) + Math.abs(next[1] - p[1]);
+    const rr = Math.min(r, lenIn / 2, lenOut / 2);
+    const ux = Math.sign(p[0] - prev[0]);
+    const uy = Math.sign(p[1] - prev[1]);
+    const vx = Math.sign(next[0] - p[0]);
+    const vy = Math.sign(next[1] - p[1]);
+    d += ` L${num(p[0] - ux * rr)} ${num(p[1] - uy * rr)} Q${num(p[0])} ${num(p[1])} ${num(p[0] + vx * rr)} ${num(p[1] + vy * rr)}`;
+  }
+  return d;
+}
+
+/**
+ * Re-route links around collapsed groups: an endpoint hidden in a collapsed group moves to the group's row
+ * (`anchorOf`). Links whose ends become one are dropped; duplicates merge and stay `bad` if any of them was.
+ */
+export function collapseLinks<L extends { fromId: string; toId: string; bad: boolean }>(
+  links: L[],
+  groupOf: Map<string, string>,
+  collapsed: Set<string>,
+  anchorOf: (groupId: string) => string,
+): L[] {
+  const map = (id: string): string => {
+    const g = groupOf.get(id);
+    return g !== undefined && collapsed.has(g) ? anchorOf(g) : id;
+  };
+  const out = new Map<string, L>();
+  for (const l of links) {
+    const fromId = map(l.fromId);
+    const toId = map(l.toId);
+    if (fromId === toId) continue;
+    const key = `${fromId}>${toId}`;
+    const prev = out.get(key);
+    if (prev) {
+      if (l.bad && !prev.bad) out.set(key, { ...prev, bad: true });
+    } else out.set(key, { ...l, fromId, toId });
+  }
+  return [...out.values()];
 }
 
 /**

@@ -596,7 +596,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
               <span className="tl-strip" aria-hidden="true" />
               {riskLines.length > 0 && (
                 <div className="tl-underlay" style={{ top: HEADER_H, height: bodyH }}>
-                  <Arrows links={[]} pos={pos} width={totalW} height={bodyH} pitch={pitch} risks={riskLines} />
+                  <Arrows links={[]} pos={pos} width={totalW} height={bodyH} pitch={pitch} barH={barH} risks={riskLines} />
                 </div>
               )}
               {ticks.map((t) => (
@@ -676,7 +676,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                 );
               })}
               <div className="tl-overlay" style={{ top: HEADER_H, height: bodyH }}>
-                <Arrows links={links} pos={pos} width={totalW} height={bodyH} pitch={pitch} pending={drag.link} />
+                <Arrows links={links} pos={pos} width={totalW} height={bodyH} pitch={pitch} barH={barH} pending={drag.link} />
               </div>
             </div>
           </div>
