@@ -55,6 +55,10 @@ const milestone = (over: Partial<TreeMilestone> & { id: string; name: string; ta
     missed: false,
     atRisk: false,
     blocks: [],
+    start: null,
+    tasksDone: over.tasks.filter((t) => t.status === 'done').length,
+    tasksTotal: over.tasks.length,
+    taskPct: over.tasks.length ? Math.round((over.tasks.filter((t) => t.status === 'done').length / over.tasks.length) * 100) : 0,
     ...over,
   }) as TreeMilestone;
 

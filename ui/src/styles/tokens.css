@@ -27,6 +27,7 @@
   --gp-weekend: rgba(0, 0, 0, 0.02);
   --gp-track: rgba(0, 0, 0, 0.09);
   --gp-arrow: rgba(0, 0, 0, 0.35);
+  --gp-arrowDim: rgba(0, 0, 0, 0.2);
   --gp-text: #1d1d1f;
   --gp-text2: #66666b;
   --gp-text3: #6f6f74;
@@ -51,6 +52,12 @@
   /* bar tint and progress as a share of the project colour */
   --gp-bar-tint: 16%;
   --gp-bar-progress: 26%;
+  /* group progress line (S2): track tint, height, radius; filters popover width (S4) */
+  --gp-line-track: 22%;
+  --gp-lineH: 6px;
+  --gp-lineR: 3px;
+  --gp-badgeH: 16px;
+  --gp-popW: 340px;
   --gp-bar-strip: 3px;
 
   /* type: family */
@@ -130,6 +137,7 @@
   /* radius */
   --gp-r2: 2px;
   --gp-r3: 3px;
+  --gp-r4: 4px;
   --gp-r5: 5px;
   --gp-r6: 6px;
   --gp-r7: 7px;
@@ -200,6 +208,7 @@
   --gp-weekend: rgba(255, 255, 255, 0.025);
   --gp-track: rgba(255, 255, 255, 0.12);
   --gp-arrow: rgba(255, 255, 255, 0.38);
+  --gp-arrowDim: rgba(255, 255, 255, 0.2);
   --gp-text: #f2f2f4;
   --gp-text2: #a8a8ae;
   --gp-text3: #9a9aa0;
@@ -210,4 +219,5 @@
 
   --gp-bar-tint: 22%;
   --gp-bar-progress: 34%;
+  --gp-line-track: 28%;
 }

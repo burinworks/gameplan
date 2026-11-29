@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Route, Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTab } from '../src/app/routes';
 import { ListTab } from '../src/screens/project/ListTab';
 import { TimelineTab } from '../src/screens/project/TimelineTab';
 import { ProjectScreen } from '../src/screens/project/ProjectScreen';
+import { Pane } from '../src/pane/Pane';
 import { mockFetch } from './setup';
-import { projectTree, settings, tasks } from './fixtures/project';
+import { day, projectTree, settings, tasks } from './fixtures/project';
 
 function setup(path = '/p/ship/timeline', searchPath = '') {
   const fetchMock = mockFetch({ '/api/projects/ship': projectTree, '/api/settings': settings });
@@ -63,13 +64,14 @@ describe('Project screen header', () => {
 });
 
 describe('Project toolbar', () => {
-  it('the timeline offers Day, Week and Month zoom plus a Group by select', async () => {
+  it('the timeline offers Day, Week and Month zoom; Group by lives in the Filters popover', async () => {
     setup();
     await screen.findByRole('button', { name: 'Ship it' });
     const zoom = screen.getByRole('radiogroup', { name: 'Zoom' });
     expect(within(zoom).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Day', 'Week', 'Month']);
     expect(within(zoom).getByRole('radio', { name: 'Week' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('button', { name: 'Group by: Milestone' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Group by/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
   });
 
   it('the Updates tab puts its All/Agents/You filter in the header and drops zoom', async () => {
@@ -105,7 +107,7 @@ describe('Timeline tab', () => {
   it('groups by milestone and collapses a group, remembering it', async () => {
     setup();
     await waitFor(() => expect(document.querySelector('.tl-group')).not.toBeNull());
-    const alpha = document.querySelector('.tl-group') as HTMLElement;
+    const alpha = screen.getByRole('button', { name: 'Collapse Alpha' });
     expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull();
     fireEvent.click(alpha);
     expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).toBeNull();
@@ -152,7 +154,6 @@ describe('Timeline tab layout', () => {
     expect(bar.style.getPropertyValue('--bar-strip')).toBe('#D9892B');
     expect(bar).toHaveClass('is-risk');
     expect(document.querySelector(`[data-risk-line="${tasks.spec.id}"]`)).not.toBeNull();
-    expect(document.querySelector('[data-milestone-name="m1"]')?.textContent).toBe('Alpha');
     expect(document.querySelector('[data-milestone="m1"]')).toHaveClass('is-risk');
   });
 
@@ -317,16 +318,16 @@ describe('Timeline collapse state per project', () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(document.querySelector('.tl-group')).not.toBeNull());
-    fireEvent.click(document.querySelector('.tl-group') as HTMLElement);
+    fireEvent.click(document.querySelector('.tl-gchev') as HTMLElement);
     expect(JSON.parse(localStorage.getItem('gameplan.timeline.collapsed.ship')!)).toEqual(['m1']);
     rerender(
       <QueryClientProvider client={qc}>
         <TimelineTab slug="other" />
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(document.querySelectorAll('.tl-group[aria-expanded="false"]')).toHaveLength(1));
-    expect(document.querySelector('.tl-group[aria-expanded="false"]')).toHaveAttribute('aria-label', 'Launch');
-    fireEvent.click(document.querySelector('.tl-group') as HTMLElement);
+    await waitFor(() => expect(document.querySelectorAll('.tl-gchev[aria-expanded="false"]')).toHaveLength(1));
+    expect(document.querySelector('.tl-gchev[aria-expanded="false"]')).toHaveAttribute('aria-label', 'Expand Launch');
+    fireEvent.click(document.querySelector('.tl-gchev') as HTMLElement);
     expect(JSON.parse(localStorage.getItem('gameplan.timeline.collapsed.other')!)).toEqual(['m2', 'm1']);
     expect(JSON.parse(localStorage.getItem('gameplan.timeline.collapsed.ship')!)).toEqual(['m1']);
   });
@@ -356,5 +357,192 @@ describe('Archive from the title menu', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(last(history)).toBe('/'));
+  });
+});
+
+describe('Group rows, group pane, focus and Today (QA round 1)', () => {
+  const m1 = projectTree.milestones[0]!;
+  const tree = {
+    ...projectTree,
+    milestones: [{ ...m1, color: '#6E7CF5', start: day(-6), tasksDone: 1, tasksTotal: 6, taskPct: 17 }, ...projectTree.milestones.slice(1)],
+  };
+
+  function mountWithPane(searchPath = '') {
+    const fetchMock = mockFetch({
+      '/api/projects/ship': tree,
+      '/api/settings': settings,
+      'POST /api/milestones/m1/tasks': (r: { body: { title: string } }) => ({ id: 't-new', title: r.body.title }),
+    });
+    const loc = memoryLocation({ path: '/p/ship/timeline', searchPath, record: true });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <Route path="/p/:slug/:tab?">
+            {(p) => (
+              <>
+                <ProjectScreen slug={p.slug!} tab={isTab(p.tab) ? p.tab : 'timeline'} />
+                <Pane slug={p.slug!} />
+              </>
+            )}
+          </Route>
+        </Router>
+      </QueryClientProvider>,
+    );
+    return { ...loc, fetchMock };
+  }
+  const posts = (f: ReturnType<typeof mockFetch>, path: string) =>
+    f.mock.calls.filter(([u, init]) => new URL(String(u), 'http://x').pathname === path && init?.method === 'POST').map(([, init]) => JSON.parse(String(init!.body)));
+
+  it('the milestone group draws its progress line from taskPct', async () => {
+    mountWithPane();
+    const line = await waitFor(() => {
+      const el = document.querySelector('[data-group-line="m1"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect((line.querySelector('[data-group-fill]') as HTMLElement).style.width).toBe('17%');
+  });
+
+  it('collapsing keeps the line and diamond and shows the task count with the due date', async () => {
+    mountWithPane();
+    fireEvent.click(await screen.findByRole('button', { name: 'Collapse Alpha' }));
+    expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).toBeNull();
+    expect(document.querySelector('[data-group-line="m1"]')).not.toBeNull();
+    expect(document.querySelector('[data-milestone="m1"]')).not.toBeNull();
+    expect(document.querySelector('.tl-group-due')?.textContent).toMatch(/^3 tasks · /);
+  });
+
+  it('clicking the group name opens the milestone in the pane with its tasks and a quick task form', async () => {
+    const { history } = mountWithPane();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alpha' }));
+    expect(last(history)).toBe('/p/ship/timeline?milestone=m1');
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    expect(await within(pane).findByText('1 of 6 tasks · 17%')).toBeInTheDocument();
+    expect(within(pane).getByText('Milestone')).toBeInTheDocument();
+    const list = within(pane).getByRole('region', { name: 'Tasks' });
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/^Draft the spec/),
+      expect.stringMatching(/^Signed npm release/),
+      expect.stringMatching(/^Review the API/),
+    ]);
+    expect(within(pane).getByRole('button', { name: 'Add task' })).toBeInTheDocument();
+    expect(within(pane).getByRole('textbox', { name: 'Task name' })).toHaveAttribute('placeholder', 'Task name');
+  });
+
+  it('quick task depends on the latest-ending task by default and dates follow the length', async () => {
+    const { fetchMock } = mountWithPane('milestone=m1');
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    const name = await within(pane).findByRole('textbox', { name: 'Task name' });
+    expect(within(pane).getByRole('button', { name: 'Depends on: Review the API' })).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: 'Post to HN' } });
+    fireEvent.click(within(pane).getByRole('radio', { name: '7d' }));
+    fireEvent.click(within(pane).getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(posts(fetchMock, '/api/milestones/m1/tasks')).toEqual([{ title: 'Post to HN', start: day(10), end: day(16), after: ['t-review'] }]));
+    await waitFor(() => expect(name).toHaveValue(''));
+    expect(document.activeElement).toBe(name);
+  });
+
+  it('quick task with no dependency starts at max(milestone start, today)', async () => {
+    const { fetchMock } = mountWithPane('milestone=m1');
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    const name = await within(pane).findByRole('textbox', { name: 'Task name' });
+    fireEvent.click(within(pane).getByRole('button', { name: 'Depends on: Review the API' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'None' }));
+    fireEvent.change(name, { target: { value: 'Solo' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    await waitFor(() => expect(posts(fetchMock, '/api/milestones/m1/tasks')).toEqual([{ title: 'Solo', start: day(0), end: day(0) }]));
+  });
+
+  it('clicking a task row in the pane opens the task', async () => {
+    const { history } = mountWithPane('milestone=m1');
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    fireEvent.click(await within(pane).findByRole('button', { name: /Signed npm release/ }));
+    expect(last(history)).toBe('/p/ship/timeline?task=t-release');
+  });
+
+  it('clicking a task label centres the bar and sets ?task=', async () => {
+    const scrollTo = vi.fn();
+    const orig = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = scrollTo as never;
+    try {
+      const { history } = mountWithPane();
+      await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'Draft the spec' }));
+      expect(last(history)).toBe('/p/ship/timeline?task=t-spec');
+      const b = document.querySelector(`[data-bar="${tasks.spec.id}"]`) as HTMLElement;
+      const centre = parseFloat(b.style.left) + parseFloat(b.style.width) / 2;
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: centre })));
+    } finally {
+      HTMLElement.prototype.scrollTo = orig;
+    }
+  });
+
+  it('the Today button and the t key scroll back to today', async () => {
+    mountWithPane();
+    await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
+    const sc = document.querySelector('[data-timeline-scroll]') as HTMLElement;
+    sc.scrollLeft = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    const there = sc.scrollLeft;
+    expect(there).toBeGreaterThan(0);
+    sc.scrollLeft = 0;
+    fireEvent.keyDown(window, { key: 't' });
+    expect(sc.scrollLeft).toBe(there);
+  });
+
+  it('readOnly hides + and Today and turns off dragging and linking', async () => {
+    mockFetch({ '/api/projects/ship': tree, '/api/settings': settings });
+    const loc = memoryLocation({ path: '/p/ship/timeline', record: true });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <ProjectScreen slug="ship" tab="timeline" readOnly />
+        </Router>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
+    expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+    expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toHaveClass('is-draggable');
+    expect(document.querySelector('[data-link-handle]')).toBeNull();
+  });
+
+  it('an archived project group pane has no quick task and no Edit milestone', async () => {
+    const archived = { ...tree, project: { ...tree.project, archivedAt: '2026-11-20T00:00:00Z' } };
+    mockFetch({ '/api/projects/ship': archived, '/api/settings': settings });
+    const loc = memoryLocation({ path: '/p/ship/timeline', searchPath: 'milestone=m1', record: true });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <Pane slug="ship" />
+        </Router>
+      </QueryClientProvider>,
+    );
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    expect(await within(pane).findByText('1 of 6 tasks · 17%')).toBeInTheDocument();
+    expect(within(pane).queryByRole('button', { name: 'Add task' })).toBeNull();
+    expect(within(pane).queryByRole('button', { name: 'Edit milestone' })).toBeNull();
+  });
+
+  it('area grouping collapses the same way', async () => {
+    mockFetch({ '/api/projects/ship': tree, '/api/settings': settings });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const loc = memoryLocation({ path: '/p/ship/timeline', record: true });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <TimelineTab slug="ship" groupBy="area" />
+        </Router>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Collapse Backend' }));
+    expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).toBeNull();
+    expect(document.querySelector('[data-group-line="a-be"]')).not.toBeNull();
+    expect(document.querySelector(`[data-link="group:a-be>${tasks.review.id}"]`)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Backend' }));
+    expect(last(loc.history)).toBe('/p/ship/timeline?area=a-be');
   });
 });

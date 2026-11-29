@@ -48,6 +48,9 @@ export function useEngineUp(): boolean {
 export const useHighlight = (entityId: string): boolean =>
   useSyncExternalStore(highlights.subscribe, () => highlights.get().has(entityId));
 
+/** Briefly highlights an entity (e.g. a bar the user just created); the stream does this for others' changes. */
+export const highlight = (id: string): void => flash(id);
+
 function flash(id: string) {
   clearTimeout(timers.get(id));
   highlights.set(new Set(highlights.get()).add(id));
