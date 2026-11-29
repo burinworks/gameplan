@@ -82,7 +82,7 @@ describe('delete project', () => {
     const ev = w.db.prepare("SELECT id FROM events WHERE kind = 'day_planned' ORDER BY rowid DESC LIMIT 1").get() as { id: string };
     await w.http('DELETE', '/api/projects/alpha', { confirm: 'Alpha' });
     expectCode(() => revert(w.store, YOU, ev.id), 'conflict');
-    const res = await w.http('POST', `/api/revert/${ev.id}`);
+    const res = await w.http('POST', `/api/events/${ev.id}/revert`);
     expect(res.status).toBe(409);
     expect(w.store.dayPlan('2026-11-29').map((x) => x.taskId)).toEqual([w.b.id]);
   });
