@@ -3,6 +3,7 @@ import { useAddTodos, usePatchTodo, useRemoveTodo, useReorder } from '../api/hoo
 import type { TreeTodo } from '../api/types';
 import { Button, Checkbox, Icon, Menu, Undo } from '../ui';
 import { PaneIcon } from './icons';
+import { useRowDrag } from './useRowDrag';
 
 /** The last row of both lists: a dashed box and a borderless input. Enter adds and keeps the focus here. */
 function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?: React.Ref<HTMLInputElement> }) {
@@ -118,7 +119,6 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const reorder = useReorder();
   const key = todos.map((t) => t.id).join(',');
   const [order, setOrder] = useState<string[]>(() => todos.map((t) => t.id));
-  const [drag, setDrag] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
@@ -133,87 +133,125 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const byId = new Map(todos.map((t) => [t.id, t]));
   const rows = order.map((id) => byId.get(id)).filter((t): t is TreeTodo => !!t);
 
-  const over = (id: string) => {
-    if (!drag || drag === id) return;
-    const next = order.filter((x) => x !== drag);
-    next.splice(next.indexOf(id), 0, drag);
-    setOrder(next);
-  };
-  const drop = () => {
-    if (drag && order.join(',') !== key) reorder.mutate({ entity: 'todo', ids: order });
-    setDrag(null);
-  };
+  const listRef = useRef<HTMLUListElement>(null);
+  const drag = useRowDrag({
+    listRef,
+    attr: 'todo',
+    label: (id) => byId.get(id)?.title ?? 'To-do',
+    disabled: readOnly || renaming !== null || linking !== null,
+    // `ids` = the draggable rows; a row showing its Undo keeps its slot.
+    onDrop: (ids) => {
+      const prev = order;
+      const queue = [...ids];
+      const movable = new Set(ids);
+      const next = prev.map((id) => (movable.has(id) ? queue.shift()! : id));
+      setOrder(next);
+      reorder.mutate({ entity: 'todo', ids: next }, { onError: () => setOrder(prev) });
+    },
+  });
 
   return (
-    <ul className="gp-todos__list">
-      {rows.map((t) =>
-        pending.includes(t.id) ? (
-          <li key={t.id} className="gp-todo gp-todo--undo">
-            <Undo
-              message="To-do removed"
-              onUndo={() => setPending((p) => p.filter((x) => x !== t.id))}
-              onExpire={() => {
-                setPending((p) => p.filter((x) => x !== t.id));
-                remove.mutate(t.id);
-              }}
-            />
-          </li>
-        ) : (
-          <Fragment key={t.id}>
-            <li
-              className={`gp-todo is-${t.state}${drag === t.id ? ' is-dragging' : ''}`}
-              onDragOver={(e) => {
-                if (readOnly) return;
-                e.preventDefault();
-                over(t.id);
-              }}
-              onDrop={drop}
-            >
-              {!readOnly && (
-                <span className="gp-todo__grip" role="img" aria-label={`Reorder ${t.title}`} draggable onDragStart={() => setDrag(t.id)} onDragEnd={drop}>
-                  ⋮⋮
-                </span>
-              )}
-              <Checkbox label={t.title} checked={t.done} state={readOnly ? 'locked' : t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
-              {renaming === t.id ? (
-                <RenameInput
-                  initial={t.title}
-                  onDone={(title) => {
-                    setRenaming(null);
-                    if (title && title !== t.title) patch.mutate({ id: t.id, patch: { title } });
-                  }}
-                />
-              ) : (
-                <span className="gp-todo__title" dir="auto">
-                  {t.title}
-                </span>
-              )}
-              {t.state === 'locked' && renaming !== t.id && (
+    <>
+      <ul ref={listRef} className={`gp-todos__list${drag.lifted ? ' is-dragging' : ''}${drag.settling ? ' is-settling' : ''}`}>
+        {rows.map((t) =>
+          pending.includes(t.id) ? (
+            <li key={t.id} className="gp-todo gp-todo--undo">
+              <Undo
+                message="To-do removed"
+                onUndo={() => setPending((p) => p.filter((x) => x !== t.id))}
+                onExpire={() => {
+                  setPending((p) => p.filter((x) => x !== t.id));
+                  remove.mutate(t.id);
+                }}
+              />
+            </li>
+          ) : (
+            <Fragment key={t.id}>
+              <li
+                data-todo={t.id}
+                className={`gp-todo is-${t.state}${drag.lifted === t.id ? ' is-lifted' : ''}${!readOnly ? ' is-movable' : ''}`}
+                style={drag.styleOf(t.id)}
+                onPointerDown={readOnly ? undefined : drag.onPointerDown(t.id)}
+              >
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="gp-todo__grip"
+                    data-drag-handle=""
+                    aria-label={`Reorder ${t.title}`}
+                    aria-describedby="gp-todo-drag-hint"
+                    aria-pressed={drag.lifted === t.id && drag.mode === 'keyboard' ? true : undefined}
+                    onKeyDown={drag.onHandleKeyDown(t.id)}
+                    onBlur={drag.onHandleBlur}
+                  >
+                    <GripIcon />
+                  </button>
+                )}
+                <Checkbox label={t.title} checked={t.done} state={readOnly ? 'locked' : t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
+                {renaming === t.id ? (
+                  <RenameInput
+                    initial={t.title}
+                    onDone={(title) => {
+                      setRenaming(null);
+                      if (title && title !== t.title) patch.mutate({ id: t.id, patch: { title } });
+                    }}
+                  />
+                ) : (
+                  <span className="gp-todo__title" dir="auto">
+                    {t.title}
+                  </span>
+                )}
+                {t.state === 'locked' && renaming !== t.id && (
                 <span className="gp-todo__wait" title={`Waits for ${waitsFor(t, byId)}`}>
                   Waits for {waitsFor(t, byId)}
                 </span>
               )}
-              {!readOnly && (
-                <span className="gp-todo__more">
-                  <Menu
-                    label="To-do actions"
-                    triggerClassName="gp-todo__menu"
-                    trigger={<Icon name="more" size={14} />}
-                    items={[
-                      { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setRenaming(t.id) },
-                      { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setLinking(t.id) },
-                      { label: 'Remove', danger: true, leading: <PaneIcon name="trash" />, onSelect: () => setPending((p) => [...p, t.id]) },
-                    ]}
-                  />
-                </span>
-              )}
-            </li>
-            {linking === t.id && <DependsOn todo={t} others={rows.filter((o) => o.id !== t.id)} onClose={() => setLinking(null)} />}
-          </Fragment>
-        ),
+                {!readOnly && (
+                  <span className="gp-todo__more">
+                    <Menu
+                      label="To-do actions"
+                      triggerClassName="gp-todo__menu"
+                      trigger={<Icon name="more" size={14} />}
+                      items={[
+                        { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setRenaming(t.id) },
+                        { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setLinking(t.id) },
+                        { label: 'Remove', danger: true, leading: <PaneIcon name="trash" />, onSelect: () => setPending((p) => [...p, t.id]) },
+                      ]}
+                    />
+                  </span>
+                )}
+              </li>
+              {linking === t.id && <DependsOn todo={t} others={rows.filter((o) => o.id !== t.id)} onClose={() => setLinking(null)} />}
+            </Fragment>
+          ),
+        )}
+        {!readOnly && <AddRow onAdd={(title) => add.mutate({ taskId, todos: [{ title }] })} />}
+      </ul>
+      {!readOnly && (
+        <>
+          <span id="gp-todo-drag-hint" className="gp-sr">
+            Drag to reorder, or press Space to pick up, the arrow keys to move and Space to drop.
+          </span>
+          <span className="gp-sr" aria-live="assertive">
+            {drag.said}
+          </span>
+        </>
       )}
-      {!readOnly && <AddRow onAdd={(title) => add.mutate({ taskId, todos: [{ title }] })} />}
-    </ul>
+    </>
+  );
+}
+
+/** Six dots, the shared drag-handle glyph. */
+function GripIcon() {
+  return (
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="9" cy="6" r="1.6" />
+      <circle cx="15" cy="6" r="1.6" />
+      <circle cx="9" cy="12" r="1.6" />
+      <circle cx="15" cy="12" r="1.6" />
+      <circle cx="9" cy="18" r="1.6" />
+      <circle cx="15" cy="18" r="1.6" />
+    </svg>
   );
 }
 

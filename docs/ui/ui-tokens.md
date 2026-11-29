@@ -127,6 +127,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 | `sheet` | `hairline, 0 24px 64px rgba(0,0,0,.24)` |
 | `pill` | `0 1px 2px rgba(0,0,0,.08)` |
 | `knob` | `0 1px 2px rgba(0,0,0,.25)` |
+| `lift` | `hairline, 0 6px 18px rgba(0,0,0,.16)` (dark `0 8px 22px rgba(0,0,0,.5)`): a row picked up to drag |
 | `fieldRing` | `inset 0 0 0 1px var(--gp-field)` |
 | `riskRing` | `0 0 0 1.5px var(--gp-risk)` |
 | `focus` | `inset 0 0 0 2px rgba(47,107,240,.55)` (inside the element, never clipped by scroll containers) |
@@ -144,7 +145,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 | `undo` | 6s | Undo window after soft delete |
 
 ## Layering (z-index)
-`base 0` · `timeline overlay 10` (today line, arrows) · `pane 20` · `menu 40` · `sheet 50` (+ scrim) · `tooltip 60`.
+`base 0` · `lift 2` (a dragged row over its siblings) · `timeline overlay 10` (today line, arrows) · `pane 20` · `menu 40` · `sheet 50` (+ scrim) · `tooltip 60`.
 
 ## QA round 1 sizes
 

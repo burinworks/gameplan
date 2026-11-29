@@ -451,23 +451,52 @@ textarea.gp-pane__input {
 .gp-todo.is-locked .gp-todo__title {
   color: var(--gp-text2);
 }
-.gp-todo.is-dragging {
-  opacity: 0.5;
+/* Drag to reorder: the lifted row follows the pointer, the others slide (transform only). */
+.gp-todo.is-movable {
+  transition: transform var(--gp-fast);
+}
+.gp-todo.is-lifted {
+  z-index: var(--gp-z-lift);
+  background: var(--gp-card);
+  box-shadow: var(--gp-shadow-lift);
+  transition: box-shadow var(--gp-fast);
+}
+.gp-todos__list.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.gp-todos__list.is-settling .gp-todo {
+  transition: none;
 }
 .gp-todo__grip {
   position: absolute;
-  inset-inline-start: calc(var(--gp-s12) * -1);
-  width: var(--gp-s12);
-  font-size: var(--gp-fs-micro);
-  line-height: 1;
+  inset-inline-start: calc(var(--gp-s14) * -1);
+  display: grid;
+  place-items: center;
+  width: var(--gp-s14);
+  height: var(--gp-iconBtn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--gp-r4);
+  background: transparent;
   color: var(--gp-text3);
   cursor: grab;
-  user-select: none;
+  touch-action: none;
   opacity: 0;
   transition: opacity var(--gp-fast);
 }
-.gp-todo:hover .gp-todo__grip {
+.gp-todo:hover .gp-todo__grip,
+.gp-todo.is-lifted .gp-todo__grip,
+.gp-todo__grip:focus-visible {
   opacity: 1;
+}
+.gp-todo__grip:focus-visible {
+  outline: none;
+  box-shadow: var(--gp-focus);
+}
+.gp-todo.is-lifted .gp-todo__grip,
+.gp-todos__list.is-dragging .gp-todo__grip {
+  cursor: grabbing;
 }
 .gp-todo__title {
   min-width: 0;

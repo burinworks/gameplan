@@ -155,6 +155,8 @@
   --gp-shadow-sheet: var(--gp-hairline), 0 24px 64px rgba(0, 0, 0, 0.24);
   --gp-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.08);
   --gp-shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.25);
+  /* a row picked up to drag */
+  --gp-shadow-lift: var(--gp-hairline), 0 6px 18px rgba(0, 0, 0, 0.16);
   --gp-fieldRing: inset 0 0 0 1px var(--gp-field);
   --gp-riskRing: 0 0 0 1.5px var(--gp-risk);
   /* Drawn inside the element so scroll containers and overflow:hidden never clip it. */
@@ -177,6 +179,7 @@
 
   /* z-index */
   --gp-z-base: 0;
+  --gp-z-lift: 2;
   --gp-z-timeline: 10;
   --gp-z-pane: 20;
   --gp-z-menu: 40;
@@ -218,6 +221,8 @@
   --gp-risk: #ff7a70;
   --gp-ok: #5fc48a;
   --gp-review: #b79cff;
+
+  --gp-shadow-lift: var(--gp-hairline), 0 8px 22px rgba(0, 0, 0, 0.5);
 
   --gp-bar-tint: 22%;
   --gp-bar-progress: 34%;
