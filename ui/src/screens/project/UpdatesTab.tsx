@@ -198,7 +198,7 @@ function UpdateItem({ e, now, at }: { e: UpdateRow; now: string; at: Date }) {
   );
 }
 
-export function UpdatesTab({ slug, actor }: { slug: string; actor: Actor }) {
+export function UpdatesTab({ slug, actor }: { slug: string; actor: Actor; readOnly?: boolean }) {
   const updates = useUpdates({ project: slug, actor });
   const now = todayStr();
   const at = new Date();

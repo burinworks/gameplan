@@ -35,13 +35,13 @@ export function openTask(slug: string, id: string): void {
 }
 
 /** The 344px right-hand pane. Renders only when a pane query param is present. */
-export function Pane({ slug }: { slug: string }) {
+export function Pane({ slug, readOnly }: { slug: string; readOnly?: boolean }) {
   const search = useSearch();
   const state = parsePane(search);
   if (!state) return null;
   return (
     <aside className="gp-pane" aria-label="Details">
-      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} />}
+      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} />}
       {state.kind === 'newTask' && (
         <NewTask key={`${state.milestoneId}|${state.title}|${state.inboxId}`} slug={slug} milestoneId={state.milestoneId} title={state.title} inboxId={state.inboxId} />
       )}

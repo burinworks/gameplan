@@ -40,7 +40,7 @@ function groupMeta(m: TreeMilestone, open: boolean, now: string): string {
   return parts.join(' · ');
 }
 
-export function ListTab({ slug }: { slug: string }) {
+export function ListTab({ slug }: { slug: string; readOnly?: boolean }) {
   const project = useProject(slug);
   const { openTask, openNewTask } = usePaneNav();
   const [dir, setDir] = useState<Dir>('asc');
