@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
-import { barGeom, DAY_W, dayIndex, ROW_PITCH } from '../src/lib/timeline';
+import { addDays, barGeom, DAY_W, dayIndex, monthYear, ROW_PITCH } from '../src/lib/timeline';
 import { Timeline, type TLBar, type TLGroup, type TLLink, type TLRow } from '../src/timeline/Timeline';
 
 const FROM = '2026-11-16';
@@ -250,6 +250,21 @@ describe('Timeline', () => {
     setup(rowOf(bar()), { initialScrollToToday: true });
     const sc = document.querySelector('[data-timeline-scroll]') as HTMLElement;
     expect(sc.scrollLeft).toBeGreaterThan(0);
+  });
+
+  it('the month label follows the scroll position after Today and after the window grows left', () => {
+    const { container } = setup(rowOf(bar()), { initialScrollToToday: true, from: '2026-10-26', to: '2027-03-01', today: '2026-12-15' });
+    const sc = container.querySelector('[data-timeline-scroll]') as HTMLElement;
+    const canvas = container.querySelector('.tl-canvas') as HTMLElement;
+    const label = () => container.querySelector('[data-timeline-month]')!.textContent;
+    const expected = () => monthYear(addDays(canvas.dataset.from!, Math.floor(sc.scrollLeft / DAY_W.week)));
+    expect(sc.scrollLeft).toBeGreaterThan(0);
+    expect(label()).toBe(expected());
+    expect(label()).not.toBe(monthYear(canvas.dataset.from!));
+    Object.defineProperty(sc, 'clientWidth', { configurable: true, value: 600 });
+    sc.scrollLeft = 0;
+    fireEvent.scroll(sc);
+    expect(label()).toBe(expected());
   });
 
   it('project variant: wider label column, group row with due text and a diamond at the due date', () => {

@@ -18,7 +18,7 @@ mkdirSync(SHOTS, { recursive: true });
 
 async function shot(page: Page, name: string): Promise<void> {
   const scheme = (await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)) ? 'dark' : 'light';
-  await page.screenshot({ path: `${SHOTS}/${name}-${scheme}.png` });
+  await page.screenshot({ path: `${SHOTS}/${name}-${scheme}.png`, animations: 'disabled' });
 }
 
 /** Console errors and uncaught exceptions seen by the page. */
@@ -292,6 +292,7 @@ test.describe('smoke', () => {
     await page.goto(`${engine.baseURL}/p/${engine.ids.projectSlug}/settings`);
     await page.getByRole('button', { name: /colou?r/i }).first().click();
     await expect(page.locator('.gp-cp')).toBeVisible();
+    await expect(page.locator('.gp-cp')).toHaveCSS('opacity', '1');
     await shot(page, 'colour-picker');
   });
 

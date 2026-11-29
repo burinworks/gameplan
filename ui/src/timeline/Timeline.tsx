@@ -574,6 +574,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
   useImperativeHandle(ref, () => ({ scrollToToday, centreOn }), [scrollToToday, centreOn]);
   useLayoutEffect(() => {
     if (initialScrollToToday) scrollToToday();
+    if (scroller.current) setLeftIdx(Math.max(0, Math.floor(scroller.current.scrollLeft / dayW)));
     // first render only
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -585,6 +586,8 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     prevFrom.current = from;
     const el = scroller.current;
     if (el && from < prev) el.scrollLeft += dayIndex(from, prev) * dayW;
+    // The label names the month at the left edge, so it follows every programmatic scroll too.
+    if (el) setLeftIdx(Math.max(0, Math.floor(el.scrollLeft / dayW)));
   }, [from, dayW]);
 
   // Grow the window whenever the view comes within one screen of either edge (or the canvas is narrower than the view).
