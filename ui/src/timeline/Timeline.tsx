@@ -54,7 +54,53 @@ export interface TLBar {
   draggable: boolean;
   /** Id of a group mark (milestone diamond) this bar ends after; draws a dashed risk line to it. */
   pastMark?: string;
+  /** Badges after the label (S4): a `P1` chip, the executor glyph, a star for important. */
+  badges?: { priority?: string; executor?: 'manual' | 'ai' | 'together'; important?: boolean };
 }
+
+/** Rough width of a bar's badges in label characters, so the label-inside check leaves room for them. */
+function badgeChars(b: TLBar['badges']): number {
+  if (!b) return 0;
+  return (b.priority ? 4 : 0) + (b.executor === 'together' ? 4 : b.executor ? 2 : 0) + (b.important ? 2 : 0);
+}
+
+const GLYPH = { width: 11, height: 11, viewBox: '0 0 24 24', 'aria-hidden': true, focusable: false } as const;
+const PERSON = (
+  <>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </>
+);
+const SPARKLE = <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />;
+
+function Badges({ id, b }: { id: string; b: NonNullable<TLBar['badges']> }) {
+  const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  return (
+    <span className="tl-badges" data-bar-badges={id}>
+      {b.priority && (
+        <span className="tl-badge-p" data-badge-priority>
+          {b.priority}
+        </span>
+      )}
+      {(b.executor === 'manual' || b.executor === 'together') && (
+        <svg {...GLYPH} {...line} data-badge-executor="me">
+          {PERSON}
+        </svg>
+      )}
+      {(b.executor === 'ai' || b.executor === 'together') && (
+        <svg {...GLYPH} {...line} data-badge-executor="ai">
+          {SPARKLE}
+        </svg>
+      )}
+      {b.important && (
+        <svg {...GLYPH} fill="currentColor" stroke="none" data-badge-important>
+          <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z" />
+        </svg>
+      )}
+    </span>
+  );
+}
+const hasBadges = (b: TLBar['badges']): b is NonNullable<TLBar['badges']> => !!b && (!!b.priority || !!b.executor || !!b.important);
 
 export interface TLRow {
   id: string;
@@ -190,7 +236,8 @@ function BarView({
 }) {
   const changed = useHighlight(bar.id);
   const pct = pctOf(bar);
-  const fits = labelFits(bar.label, w, pctChars(pct));
+  const fits = labelFits(bar.label, w, pctChars(pct) + badgeChars(bar.badges));
+  const badges = hasBadges(bar.badges) ? <Badges id={bar.id} b={bar.badges} /> : null;
   const showPct = pct !== undefined && pctFits(pct, w);
   const diamond = bar.diamond ?? bar.kind === 'milestone';
   const cls = [
@@ -236,6 +283,7 @@ function BarView({
             {bar.label}
           </span>
         )}
+        {fits && badges}
         {showPct && (
           <span className="tl-pct num" data-pct>
             {pctText(pct)}
@@ -251,7 +299,8 @@ function BarView({
           title={bar.label}
           style={{ ...laneVar, left: `${x + w + LINK_GAP}px`, maxWidth: `${outsideMax}px` }}
         >
-          {bar.label}
+          <span className="tl-label-text">{bar.label}</span>
+          {badges}
         </span>
       )}
       {canLink && (
@@ -634,8 +683,9 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                         title={it.row.label}
                         onClick={() => {
                           const barId = it.row.bars[0]?.id;
-                          if (barId) centreOn(barId);
                           onFocusTask?.(it.row.id);
+                          // Centre after the pane has opened (it narrows the plane).
+                          if (barId) requestAnimationFrame(() => centreOn(barId));
                         }}
                       >
                         {it.row.label}

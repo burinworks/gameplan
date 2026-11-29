@@ -5,6 +5,7 @@ import { today as todayStr } from '../../app/today';
 import { fmtDate, statusLabel } from '../../lib/format';
 import { usePaneNav } from '../../pane/Pane';
 import { Chip, EmptyState, Icon } from '../../ui';
+import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
 import { Glyph } from './glyphs';
 
 type Dir = 'asc' | 'desc';
@@ -40,7 +41,20 @@ function groupMeta(m: TreeMilestone, open: boolean, now: string): string {
   return parts.join(' · ');
 }
 
-export function ListTab({ slug }: { slug: string; readOnly?: boolean }) {
+interface ListGroup {
+  id: string;
+  name: string;
+  kind: 'milestone' | 'area';
+  colour: string | undefined;
+  done: boolean;
+  meta: (open: boolean) => string;
+  tasks: TreeTask[];
+}
+
+const NO_AREA = 'no-area';
+
+/** `view` filters the rows and picks milestone or area groups; `readOnly` (archived) drops the New task action. */
+export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false }: { slug: string; view?: ProjectView; readOnly?: boolean }) {
   const project = useProject(slug);
   const { openTask, openNewTask } = usePaneNav();
   const [dir, setDir] = useState<Dir>('asc');
@@ -49,10 +63,32 @@ export function ListTab({ slug }: { slug: string; readOnly?: boolean }) {
   const now = todayStr();
 
   const milestones = project.data?.milestones;
-  const groups = useMemo(() => (milestones ?? []).map((m) => ({ m, tasks: sorted(m.tasks, dir) })), [milestones, dir]);
+  const areas = project.data?.project.areas;
+  const groups = useMemo((): ListGroup[] => {
+    const shown = (ts: TreeTask[]) => sorted(ts.filter((t) => matchesView(t, view)), dir);
+    if (view.groupBy === 'milestone')
+      return (milestones ?? []).map((m) => ({
+        id: m.id,
+        name: m.name,
+        kind: 'milestone',
+        colour: m.color ?? undefined,
+        done: m.status === 'done',
+        meta: (open) => groupMeta(m, open, now),
+        tasks: shown(m.tasks),
+      }));
+    const all = (milestones ?? []).flatMap((m) => m.tasks);
+    const buckets = [...(areas ?? []).map((a, i) => ({ id: a.id, name: a.name, colour: a.color ?? `var(--gp-p${(i % 8) + 1})` })), { id: NO_AREA, name: 'No area', colour: undefined }];
+    return buckets.flatMap((b) => {
+      const ts = all.filter((t) => (t.area?.id ?? NO_AREA) === b.id);
+      if (!ts.length) return [];
+      const n = ts.length;
+      return [{ ...b, kind: 'area' as const, done: false, meta: () => `${n} ${n === 1 ? 'task' : 'tasks'}`, tasks: shown(ts) }];
+    });
+  }, [milestones, areas, view, dir, now]);
 
   if (!milestones) return <section aria-label="List" className="pj-body" />;
   if (!milestones.some((m) => m.tasks.length)) {
+    if (readOnly) return <section aria-label="List" className="pj-body" />;
     const firstOpen = milestones.find((m) => m.status !== 'done');
     return (
       <section aria-label="List" className="pj-body">
@@ -66,7 +102,7 @@ export function ListTab({ slug }: { slug: string; readOnly?: boolean }) {
     );
   }
 
-  const isOpen = (m: TreeMilestone) => toggled[m.id] ?? m.status !== 'done';
+  const isOpen = (g: ListGroup) => toggled[g.id] ?? !g.done;
   // An area without its own colour takes the palette slot of its position, as in settings and the task pane.
   const areaSlot = new Map((project.data?.project.areas ?? []).map((a, i) => [a.id, i]));
   const areaColour = (a: { id: string; color: string | null }) => a.color ?? `var(--gp-p${((areaSlot.get(a.id) ?? 0) % 8) + 1})`;
@@ -104,22 +140,23 @@ export function ListTab({ slug }: { slug: string; readOnly?: boolean }) {
             </th>
           </tr>
         </thead>
-        {groups.map(({ m, tasks }) => {
-          const open = isOpen(m);
-          const done = m.status === 'done';
+        {groups.map((g) => {
+          const { tasks } = g;
+          const open = isOpen(g);
+          const done = g.done;
           return (
-            <tbody key={m.id} role="rowgroup">
+            <tbody key={g.id} role="rowgroup">
               <tr role="row" className={`pl-group${done ? ' is-done' : ''}`}>
                 <th role="rowheader" scope="colgroup" colSpan={7}>
-                  <button type="button" className="pl-group__btn" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${m.name}`} onClick={() => setToggled({ ...toggled, [m.id]: !open })}>
+                  <button type="button" className="pl-group__btn" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name}`} onClick={() => setToggled({ ...toggled, [g.id]: !open })}>
                     <span className={`pl-group__chev${open ? '' : ' is-closed'}`}>
                       <Icon name="chevronDown" size={12} />
                     </span>
-                    <span className="pl-group__diamond" aria-hidden="true" style={done ? undefined : { background: m.color ?? undefined }} />
+                    <span className={g.kind === 'area' ? 'pl-group__diamond is-square' : 'pl-group__diamond'} aria-hidden="true" style={done ? undefined : { background: g.colour }} />
                     <span className="pl-group__name" dir="auto">
-                      {m.name}
+                      {g.name}
                     </span>
-                    <span className="pl-group__meta">{groupMeta(m, open, now)}</span>
+                    <span className="pl-group__meta">{g.meta(open)}</span>
                   </button>
                 </th>
               </tr>

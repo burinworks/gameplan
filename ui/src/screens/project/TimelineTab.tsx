@@ -9,6 +9,7 @@ import { usePaneNav } from '../../pane/Pane';
 import { weekStartOf, type Zoom } from '../../lib/timeline';
 import { useDraftBar } from '../../pane/draftBar';
 import { onCentreRequest } from '../../timeline/focus';
+import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
 import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 
@@ -49,12 +50,16 @@ const plural = (n: number): string => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 export function TimelineTab({
   slug,
   zoom = 'week',
-  groupBy = 'milestone',
+  view = DEFAULT_VIEW,
+  groupBy = view.groupBy,
   readOnly = false,
   timelineRef,
 }: {
   slug: string;
   zoom?: Zoom;
+  /** Filters and bar badges (S4); hidden tasks lose their rows and every link touching them. */
+  view?: ProjectView;
+  /** Overrides `view.groupBy`. */
   groupBy?: GroupBy;
   /** Archived project: no dragging, linking or quick task. */
   readOnly?: boolean;
@@ -92,6 +97,7 @@ export function TimelineTab({
     const tree = project.data;
     if (!tree) return null;
     const taskIds = new Set<string>();
+    const shown = (t: TreeTask): boolean => matchesView(t, view);
     const milestoneIds = new Set<string>();
 
     const milestoneOf = new Map(tree.milestones.map((m) => [m.id, m]));
@@ -121,6 +127,11 @@ export function TimelineTab({
                 risk: risky,
                 pastMark: pastDue && groupBy === 'milestone' && m ? m.id : undefined,
                 draggable: true,
+                badges: {
+                  priority: view.show.priority ? t.priority.toUpperCase() : undefined,
+                  executor: view.show.executor ? t.executor : undefined,
+                  important: view.show.important && t.important,
+                },
               },
             ]
           : [];
@@ -137,6 +148,7 @@ export function TimelineTab({
         const late = m.health === 'late' || m.health === 'conflict' || m.tasks.some((t) => !!(m.due && t.end && t.end > m.due));
         const color = m.color ?? FALLBACK;
         const isCollapsed = collapsed.includes(m.id);
+        const visible = m.tasks.filter(shown);
         const lineStart = m.start ?? m.span.start;
         const lineEnd = m.due ?? m.span.end;
         const dueText = due ? fmtDate(due, now) : undefined;
@@ -145,16 +157,16 @@ export function TimelineTab({
           kind: 'milestone',
           label: m.name,
           collapsed: isCollapsed,
-          due: isCollapsed ? [plural(m.tasks.length), dueText].filter(Boolean).join(' · ') : dueText,
+          due: isCollapsed ? [plural(visible.length), dueText].filter(Boolean).join(' · ') : dueText,
           swatch: color,
           mark: due ? { id: m.id, date: due, color, risk: late } : undefined,
           line: lineStart && lineEnd ? { start: lineStart, end: lineEnd, pct: m.taskPct ?? 0, color } : undefined,
         });
         milestoneIds.add(m.id);
-        for (const t of m.tasks) rows.push(taskRow(t, m.id, m.id));
+        for (const t of visible) rows.push(taskRow(t, m.id, m.id));
       }
     } else {
-      const all = tree.milestones.flatMap((m) => m.tasks.map((t) => ({ t, mid: m.id })));
+      const all = tree.milestones.flatMap((m) => m.tasks.filter(shown).map((t) => ({ t, mid: m.id })));
       const buckets = [...tree.project.areas.map((a) => ({ id: a.id, label: a.name })), { id: NO_AREA, label: 'No area' }];
       for (const b of buckets) {
         const ts = all.filter(({ t }) => (t.area?.id ?? NO_AREA) === b.id);
@@ -213,7 +225,11 @@ export function TimelineTab({
 
     const links: TLLink[] = [];
     for (const m of tree.milestones)
-      for (const t of m.tasks) for (const d of t.dependsOn) links.push({ fromId: d.id, toId: t.id, bad: d.bad });
+      for (const t of m.tasks) {
+        // Links touching a task the filters hide are dropped (before the timeline re-routes collapsed groups).
+        if (!taskIds.has(t.id)) continue;
+        for (const d of t.dependsOn) if (d.kind !== 'task' || taskIds.has(d.id)) links.push({ fromId: d.id, toId: t.id, bad: d.bad });
+      }
 
     const dated = rows.flatMap((r) => r.bars);
     const taskBars = dated.filter((b) => b.kind !== 'milestone');
@@ -223,7 +239,7 @@ export function TimelineTab({
     const to = maxDate(addDays(ends.length ? ends.reduce(maxDate) : now, 14), addDays(now, 45));
     // Start on a week boundary so the first column is a full, labelled week.
     return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: taskIds.size > 0 || !!draft };
-  }, [project.data, groupBy, collapsed, draft, now, weekStart]);
+  }, [project.data, groupBy, view, collapsed, draft, now, weekStart]);
 
   // The group pane asks to centre a task: expand its group if it is collapsed, then centre once it is drawn.
   const [pendingCentre, setPendingCentre] = useState<string | null>(null);

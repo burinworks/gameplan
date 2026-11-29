@@ -451,7 +451,7 @@ describe('Timeline groups (QA round 1)', () => {
     expect(document.querySelector('[data-milestone]')).toBeNull();
   });
 
-  it('clicking a task name centres its bar and reports the task', () => {
+  it('clicking a task name centres its bar and reports the task', async () => {
     const scrollTo = vi.fn();
     const orig = HTMLElement.prototype.scrollTo;
     HTMLElement.prototype.scrollTo = scrollTo as never;
@@ -462,7 +462,7 @@ describe('Timeline groups (QA round 1)', () => {
       Object.defineProperty(sc, 'clientWidth', { value: 100, configurable: true });
       fireEvent.click(screen.getByRole('button', { name: 'Draft the spec' }));
       const g = barGeom('2026-11-20', '2026-11-30', FROM, TO, 13)!;
-      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: g.x + g.w / 2 - 50 }));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: g.x + g.w / 2 - 50 })));
       expect(onFocusTask).toHaveBeenCalledWith('t1');
     } finally {
       HTMLElement.prototype.scrollTo = orig;

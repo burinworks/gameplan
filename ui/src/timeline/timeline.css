@@ -224,11 +224,11 @@
   flex: none;
   display: inline-flex;
   color: var(--gp-text3);
-  transform: rotate(-90deg);
   transition: transform var(--gp-fast);
 }
+/* the glyph points right (collapsed); open turns it down */
 .tl-chev.is-open {
-  transform: none;
+  transform: rotate(90deg);
 }
 
 /* scroller: the only thing that scrolls horizontally */
@@ -483,7 +483,40 @@
   margin-left: 0;
 }
 .tl-bar-label {
-  flex: 1;
+  flex: 0 1 auto;
+}
+/* bar badges (S4): P1 chip, executor glyph, star */
+.tl-badges {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gp-s4);
+  margin-right: var(--gp-s4);
+  color: var(--gp-text2);
+  pointer-events: none;
+}
+.tl-label-out .tl-badges {
+  margin: 0 0 0 var(--gp-s4);
+}
+.tl-badges [data-badge-important] {
+  color: var(--gp-text);
+}
+.tl-badge-p {
+  height: var(--gp-badgeH);
+  padding: 0 var(--gp-s4);
+  border-radius: var(--gp-r4);
+  font-size: var(--gp-fs-micro);
+  line-height: var(--gp-badgeH);
+  font-weight: var(--gp-fw-semibold);
+  color: var(--gp-text);
+  background: var(--gp-pill);
+  box-shadow: var(--gp-hairline);
+}
+.tl-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* "40%" inside a task bar, at its right end  */
 .tl-pct {
@@ -500,6 +533,8 @@
 
 .tl-label-out {
   position: absolute;
+  display: flex;
+  align-items: center;
   top: calc(var(--lane, 0) * var(--tl-pitch) + (var(--tl-pitch) - var(--gp-lh-meta)) / 2);
   overflow: hidden;
   text-overflow: ellipsis;

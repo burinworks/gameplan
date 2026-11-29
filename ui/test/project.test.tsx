@@ -64,13 +64,14 @@ describe('Project screen header', () => {
 });
 
 describe('Project toolbar', () => {
-  it('the timeline offers Day, Week and Month zoom plus a Group by select', async () => {
+  it('the timeline offers Day, Week and Month zoom; Group by lives in the Filters popover', async () => {
     setup();
     await screen.findByRole('button', { name: 'Ship it' });
     const zoom = screen.getByRole('radiogroup', { name: 'Zoom' });
     expect(within(zoom).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Day', 'Week', 'Month']);
     expect(within(zoom).getByRole('radio', { name: 'Week' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('button', { name: 'Group by: Milestone' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Group by/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
   });
 
   it('the Updates tab puts its All/Agents/You filter in the header and drops zoom', async () => {
@@ -471,7 +472,7 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
       expect(last(history)).toBe('/p/ship/timeline?task=t-spec');
       const b = document.querySelector(`[data-bar="${tasks.spec.id}"]`) as HTMLElement;
       const centre = parseFloat(b.style.left) + parseFloat(b.style.width) / 2;
-      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: centre }));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: centre })));
     } finally {
       HTMLElement.prototype.scrollTo = orig;
     }
@@ -506,6 +507,24 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
     expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toHaveClass('is-draggable');
     expect(document.querySelector('[data-link-handle]')).toBeNull();
+  });
+
+  it('an archived project group pane has no quick task and no Edit milestone', async () => {
+    const archived = { ...tree, project: { ...tree.project, archivedAt: '2026-11-20T00:00:00Z' } };
+    mockFetch({ '/api/projects/ship': archived, '/api/settings': settings });
+    const loc = memoryLocation({ path: '/p/ship/timeline', searchPath: 'milestone=m1', record: true });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <Pane slug="ship" />
+        </Router>
+      </QueryClientProvider>,
+    );
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    expect(await within(pane).findByText('1 of 6 tasks · 17%')).toBeInTheDocument();
+    expect(within(pane).queryByRole('button', { name: 'Add task' })).toBeNull();
+    expect(within(pane).queryByRole('button', { name: 'Edit milestone' })).toBeNull();
   });
 
   it('area grouping collapses the same way', async () => {

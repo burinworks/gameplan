@@ -193,6 +193,10 @@
   background: var(--gp-accent);
   transform: rotate(45deg);
 }
+.pl-group__diamond.is-square {
+  transform: none;
+  background: var(--gp-text3);
+}
 .pl-group__name {
   min-width: 0;
   overflow: hidden;

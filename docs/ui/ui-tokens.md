@@ -115,7 +115,7 @@ Bars: fill = area colour (no area: milestone colour) at 16% (dark 22%); progress
 Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `currentColor`.
 
 ## Radius
-`2` diamond · `3` swatch · `5` checkbox · `6` chip, icon button, Today label · `7` control, bar · `8` row, button · `9` field · `10` toggle track · `12` card, panel · `16` window, sheet · `50%` knob.
+`2` diamond · `3` swatch · `4` `P1` bar chip · `5` checkbox · `6` chip, icon button, Today label · `7` control, bar · `8` row, button · `9` field · `10` toggle track · `12` card, panel · `16` window, sheet · `50%` knob.
 
 ## Shadow and edges
 | Token | Value |
