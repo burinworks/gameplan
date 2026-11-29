@@ -12,7 +12,8 @@ Gameplan holds the user's plan of record: **Projects › Milestones › Tasks �
 6. **Capture loose ends.** Ideas, side issues and follow-ups you notice go to the inbox with `capture`, not into new tasks. The user triages them.
 7. **Move dates honestly.** When work slips, `reschedule_task` with a `reason` the user will read. Use `cascade: true` to push dependents by the same number of days. `update_task` cannot change dates.
 8. **Read cheaply.** Start with `get_today` (plan, pick-up, today, needs review), `get_at_risk`, or `get_project` with `depth: tasks`. Use `get_task` only when you need one task's description, to-dos, execution log and history.
-9. **Never archive unless the user asks.** It is off for agents by default (`agents_can_archive`).
+9. **Edit, don't duplicate.** When a plan changes, edit to-dos in place (`update_todo`, `remove_todo`, `reorder_todos`) instead of adding duplicates.
+10. **Never archive unless the user asks.** It is off for agents by default (`agents_can_archive`).
 
 ## Useful facts
 

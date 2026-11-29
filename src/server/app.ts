@@ -220,6 +220,10 @@ export function createApp(deps: AppDeps): Hono {
     if (b.title !== undefined || b.after !== undefined) store.updateTodo(YOU, id, { title: b.title, after: b.after });
     return c.json(store.todo(id));
   });
+  app.delete('/api/todos/:id', (c) => {
+    store.removeTodo(YOU, c.req.param('id'));
+    return c.json({ ok: true });
+  });
   app.post('/api/reorder', async (c) => {
     const b = await body<{ entity: never; ids: string[] }>(c);
     store.reorder(YOU, b.entity, b.ids);

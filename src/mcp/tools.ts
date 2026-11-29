@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { Clock } from '../clock.js';
 import { planMilestone } from '../domain/plan.js';
+import { todoStates } from '../domain/derive.js';
 import { home, inbox, listProjects, milestoneDetail, projectTree, taskDetail, updates, type TreeMilestone, type TreeTask } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { search } from '../domain/search.js';
@@ -26,6 +27,7 @@ Every change you make is logged with your name and shown to the user.
 - Finishing a task sends it to the user's review (status review). Never tell the user it is done; say it is waiting for their review.
 - attach every commit / PR / ticket you make or use for a task.
 - End every work session on a task with set_resume_note: it appends one line to the task's execution log (where you stopped, what comes next).
+- When a plan changes, edit to-dos in place (update_todo, remove_todo, reorder_todos) instead of adding duplicates.
 - Put loose ideas and side issues in the inbox with capture instead of creating tasks.
 - When dates slip, reschedule_task with a reason (cascade: true to push dependents).
 - Read cheaply: get_today, get_at_risk, get_project depth=tasks; get_task for one task's details.
@@ -364,6 +366,39 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     const task = store.task(t.taskId);
     return { id: t.id, done: t.done, task: { id: task.id, status: task.status }, ...(task.status === 'review' ? { note: REVIEW_NOTE } : {}) };
   });
+
+  tool(
+    'update_todo',
+    'Edit a to-do in place: rename it, change what it waits for (after = to-do ids in the same task) or tick/untick it (done). Prefer this to adding a duplicate when a plan changes.',
+    { id: z.string(), title: z.string().min(1).optional(), after: z.array(z.string()).optional().describe('ids of to-dos in the same task that must be done first'), done: z.boolean().optional() },
+    (a) =>
+      store.tx(() => {
+        let td = store.updateTodo(ctx(), a.id, { title: a.title, after: a.after });
+        if (a.done !== undefined) td = store.setTodoDone(ctx(), a.id, a.done);
+        const state = todoStates(store.todosOf(td.taskId))[td.id] ?? 'open';
+        return { id: td.id, title: td.title, state };
+      }),
+  );
+
+  tool('remove_todo', 'Remove a to-do (soft delete, undoable by the user). Other to-dos stop waiting for it.', { id: z.string(), reason: z.string().optional() }, (a) => {
+    store.removeTodo(ctx(a.reason), a.id);
+    return { ok: true };
+  });
+
+  tool(
+    'reorder_todos',
+    "Set the order of a task's to-dos: ids must list every live to-do of the task in the new order.",
+    { task_id: z.string(), ids: z.array(z.string()).min(1) },
+    (a) => {
+      const live = store.todosOf(a.task_id).map((t) => t.id);
+      const missing = live.filter((x) => !a.ids.includes(x));
+      const extra = a.ids.filter((x) => !live.includes(x));
+      if (missing.length || extra.length || new Set(a.ids).size !== a.ids.length)
+        throw new GameplanError('invalid', `ids must be exactly the task's ${live.length} live to-dos${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${extra.length ? ` (not in this task: ${extra.join(', ')})` : ''}`);
+      store.reorder(ctx(), 'todo', a.ids);
+      return { ok: true };
+    },
+  );
 
   // ----- work: resume notes, day plan, inbox, templates -----
   tool(

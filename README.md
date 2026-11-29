@@ -4,7 +4,7 @@ A local engine for the game plan of every project: Projects › Milestones › T
 
 - `http://127.0.0.1:4747/api/*` — JSON for the UI
 - `http://127.0.0.1:4747/events` — server-sent events, one `change` per write
-- `http://127.0.0.1:4747/mcp` — MCP (Streamable HTTP), 30 tools
+- `http://127.0.0.1:4747/mcp` — MCP (Streamable HTTP), 33 tools
 
 Data lives in one SQLite file; daily JSON snapshots (30 kept) go to `backups/` next to it.
 

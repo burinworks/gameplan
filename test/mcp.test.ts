@@ -44,10 +44,10 @@ const PLAN = {
 };
 
 describe('mcp tools', () => {
-  it('exposes 30 tools with descriptions', async () => {
+  it('exposes 33 tools with descriptions', async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
-    expect(tools.length).toBe(30);
+    expect(tools.length).toBe(33);
     expect(tools.map((t) => t.name)).not.toContain('review_task');
     expect(tools.every((t) => (t.description ?? '').length > 10)).toBe(true);
     expect(tools.find((t) => t.name === 'plan_milestone')!.description).toMatch(/one call/i);

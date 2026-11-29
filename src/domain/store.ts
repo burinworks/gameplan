@@ -1147,6 +1147,27 @@ export class Store {
     });
   }
 
+  /**
+   * Soft-deletes a to-do (archive) and drops it from its siblings' `after`. Removing the last open
+   * to-do of a `doing` task finishes the task the way ticking it would.
+   */
+  removeTodo(ctx: Ctx, id: string): void {
+    this.write(ctx, (c) => {
+      const td = this.todo(id);
+      const t = this.task(td.taskId);
+      this.applyArchive(c, 'todo', id);
+      const projectId = this.projectIdOfTask(t.id);
+      for (const sib of this.todosOf(t.id)) {
+        if (!sib.after.includes(id)) continue;
+        const next = sib.after.filter((a) => a !== id);
+        this.q('UPDATE todos SET after_json = ? WHERE id = ?').run(JSON.stringify(next), sib.id);
+        this.record(c, { entity: 'todo', entityId: sib.id, projectId, label: sib.title, kind: 'updated', before: { after: sib.after }, after: { after: next } });
+      }
+      const rest = this.todosOf(t.id);
+      if (!td.done && t.status === 'doing' && rest.length > 0 && rest.every((x) => x.done)) this.patchTask(c, t.id, { status: this.routeStatus(c, 'done') });
+    });
+  }
+
   /** Low-level tick/untick (no task status side effects). */
   applyTodoDone(c: WCtx, id: string, done: boolean): void {
     const td = this.todo(id, { archived: true });
