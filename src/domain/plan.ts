@@ -10,6 +10,8 @@ export type PlanTask = TaskInput & {
 };
 
 export interface PlanInput {
+  /** Sets the milestone's start first, so undated plan tasks start there. */
+  milestoneStart?: string | null;
   tasks: PlanTask[];
   /** Milestone or task ids the whole milestone waits for: linked from every plan task without in-plan prerequisites. */
   milestoneDependsOn?: string[];
@@ -32,7 +34,9 @@ export function planMilestone(store: Store, ctx: Ctx, milestoneId: string, plan:
   }
 
   return store.write(ctx, (c) => {
-    const m = store.milestone(milestoneId);
+    store.guardMilestone(milestoneId);
+    let m = store.milestone(milestoneId);
+    if (plan.milestoneStart !== undefined) m = store.updateMilestone(c, m.id, { start: plan.milestoneStart });
     const ids: Record<string, string> = {};
     let todos = 0;
     let dependencies = 0;

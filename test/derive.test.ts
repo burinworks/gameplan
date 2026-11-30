@@ -23,10 +23,11 @@ describe('progress', () => {
 });
 
 describe('todoStates', () => {
-  it('done, next, locked, open', () => {
-    expect(todoStates([td('a', true, 0), td('b', false, 1), td('c', false, 2, ['b'])])).toEqual({ a: 'done', b: 'next', c: 'locked' });
-    expect(todoStates([td('a', false, 0), td('b', false, 1, [])])).toEqual({ a: 'next', b: 'open' });
-    expect(todoStates([td('b', false, 1), td('a', false, 0, ['b'])])).toEqual({ a: 'locked', b: 'next' });
+  it('done, next, locked, open — position means nothing, only explicit `after` locks', () => {
+    expect(todoStates([td('a', true, 0), td('b', false, 1), td('c', false, 2, ['b'])])).toEqual({ a: 'done', b: 'open', c: 'locked' });
+    expect(todoStates([td('a', false, 0), td('b', false, 1, [])])).toEqual({ a: 'open', b: 'open' });
+    expect(todoStates([td('b', false, 1), td('a', false, 0, ['b'])])).toEqual({ a: 'locked', b: 'open' });
+    expect(todoStates([td('a', true, 0), td('b', false, 1, ['a'])])).toEqual({ a: 'done', b: 'next' });
   });
 });
 

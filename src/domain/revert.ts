@@ -1,7 +1,7 @@
 import type { Store, WCtx } from './store.js';
 import { GameplanError, toEvent, type ArchivableEntity, type Ctx, type EventRow, type ReorderEntity, type TaskStatus } from './types.js';
 
-const NOT_REVERTIBLE = new Set(['settings_changed', 'reverted']);
+const NOT_REVERTIBLE = new Set(['settings_changed', 'reverted', 'project_deleted']);
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -27,6 +27,8 @@ function snapshot(store: Store, ev: EventRow): Record<string, unknown> | null {
         return { ...store.attachment(ev.entityId, { archived: true }) };
       case 'inbox':
         return { ...store.inboxItem(ev.entityId) };
+      case 'log':
+        return { ...store.logEntry(ev.entityId, { deleted: true }) };
       default:
         return null;
     }
@@ -66,6 +68,11 @@ function undo(store: Store, c: WCtx, ev: EventRow): void {
       else if (ev.entity === 'todo') {
         if ('title' in before) store.q('UPDATE todos SET title = ? WHERE id = ?').run(before.title as string, ev.entityId);
         if ('after' in before) store.q('UPDATE todos SET after_json = ? WHERE id = ?').run(JSON.stringify(before.after), ev.entityId);
+      } else if (ev.entity === 'attachment') {
+        const snap = store.attachment(ev.entityId, { archived: true });
+        store
+          .q('UPDATE attachments SET title = ?, url = ?, kind = ?, ref = ? WHERE id = ?')
+          .run((before.title as string | null) ?? null, String(before.url ?? snap.url), String(before.kind ?? snap.kind), (before.ref as string | null) ?? null, ev.entityId);
       } else throw new GameplanError('invalid', `cannot revert ${ev.kind} on ${ev.entity}`);
       return;
     }
@@ -74,15 +81,25 @@ function undo(store: Store, c: WCtx, ev: EventRow): void {
       expectAfter(store, ev, ['status']);
       store.patchTask(c, ev.entityId, { status: 'review' });
       return;
-    case 'resume_noted': {
-      const snap = expectAfter(store, ev, []);
-      if (!same(snap.resumeNote, after.note)) stale(ev, '(resume note)');
-      store.applyResumeNote(c, ev.entityId, (before.note as string | null) ?? null, { at: (before.at as string | null) ?? null, by: (before.by as string | null) ?? null });
+    case 'resume_noted':
+      throw new GameplanError('invalid', 'resume notes are now execution-log entries; this older change cannot be reverted');
+    case 'log_added':
+      expectAfter(store, ev, ['text', 'actor', 'editedAt', 'deletedAt']);
+      store.applyLog(ev.entityId, { deletedAt: store.clock.now() });
       return;
-    }
+    case 'log_edited':
+      expectAfter(store, ev, ['text', 'editedAt', 'deletedAt']);
+      store.applyLog(ev.entityId, { text: before.text as string, editedAt: (before.editedAt as string | null) ?? null });
+      return;
+    case 'log_deleted':
+      expectAfter(store, ev, ['deletedAt']);
+      store.applyLog(ev.entityId, { deletedAt: null });
+      return;
     case 'day_planned': {
       const cur = store.dayPlan(ev.entityId).map((x) => ({ taskId: x.taskId, when: x.when }));
       if (!same(cur, after.items)) stale(ev, '(plan)');
+      const gone = (before.items as { taskId: string }[]).some((x) => !store.q('SELECT 1 FROM tasks WHERE id = ?').get(x.taskId));
+      if (gone) stale(ev, '(plan)');
       store.applyDayPlan(ev.entityId, before.items as { taskId: string; when: string | null }[]);
       return;
     }
@@ -178,6 +195,9 @@ export function revert(store: Store, ctx: Ctx, eventId: string): { reverted: num
       .filter((e) => !NOT_REVERTIBLE.has(e.kind));
     const done = store.q("SELECT 1 FROM events WHERE kind = 'reverted' AND json_extract(after_json, '$.revertOf') IN (SELECT id FROM events WHERE batch_id = ?) LIMIT 1").get(target.batchId);
     if (done) throw new GameplanError('conflict', 'this change was already reverted');
+    // An archived project is read-only; undoing its own archive/restore is the way out.
+    if (!batch.some((e) => e.entity === 'project' && (e.kind === 'archived' || e.kind === 'restored')))
+      for (const pid of new Set(batch.map((e) => e.projectId).filter((x): x is string => x !== null))) store.assertProjectWritable(pid);
     for (const ev of batch) {
       store.quietly(() => undo(store, c, ev));
       store.record(c, {

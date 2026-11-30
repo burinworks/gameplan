@@ -1,0 +1,359 @@
+/* Project settings: two columns of panels inside <Page>. Grid widths are token multiples. */
+.ps-cols {
+  --ps-label: calc(var(--gp-s22) * 5); /* 110 */
+  --ps-rowH: calc(var(--gp-s18) * 2); /* 36: list rows */
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--gp-s16);
+  align-content: start;
+}
+@media (max-width: 900px) {
+  .ps-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ps-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s16);
+  min-width: 0;
+}
+.ps-crumb {
+  color: var(--gp-text2);
+  text-decoration: none;
+  border-radius: var(--gp-r5);
+}
+.ps-crumb:hover {
+  color: var(--gp-text);
+}
+.ps-crumb:focus-visible,
+.ps-area__handle:focus-visible,
+.ps-addrow:focus-visible,
+.ps-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--gp-focus);
+}
+.ps-crumb__sep {
+  display: inline-flex;
+  align-self: center;
+  color: var(--gp-text3);
+}
+.ps-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s14);
+  padding: var(--gp-s18) var(--gp-s20);
+  border-radius: var(--gp-r12);
+  background: var(--gp-panel);
+}
+.ps-panel--list {
+  gap: var(--gp-s8);
+  padding-bottom: var(--gp-s12);
+}
+.ps-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gp-s12);
+}
+.ps-panel__title {
+  margin: 0;
+  font-size: var(--gp-fs-section);
+  line-height: var(--gp-lh-section);
+  font-weight: var(--gp-fw-semibold);
+}
+.ps-grid {
+  display: grid;
+  grid-template-columns: var(--ps-label) minmax(0, 1fr);
+  align-items: center;
+  row-gap: var(--gp-s12);
+}
+.ps-label {
+  font-size: var(--gp-fs-body);
+  line-height: var(--gp-lh-body);
+  color: var(--gp-text2);
+}
+.ps-control {
+  display: flex;
+  min-width: 0;
+}
+.ps-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ps-btn {
+  height: calc(var(--gp-s28) + var(--gp-s2));
+  padding: 0 var(--gp-s12);
+  border: 0;
+  border-radius: var(--gp-r7);
+  background: transparent;
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
+  font: inherit;
+  font-weight: var(--gp-fw-button);
+  cursor: pointer;
+  transition: background var(--gp-fast);
+}
+.ps-btn:hover {
+  background: var(--gp-sel);
+}
+.ps-btn--danger {
+  color: var(--gp-risk);
+  box-shadow: inset 0 0 0 1px var(--gp-risk);
+}
+.ps-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* An archived project's panels: the fieldset only carries `disabled`, it adds no box. */
+.ps-fieldset {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ps-panel:has(> .ps-fieldset:disabled) {
+  opacity: 0.6;
+}
+
+/* Milestones: header Name / Start / Due, then rows of colour diamond, name, start, due. */
+.ps-ms {
+  --ps-msCols: var(--gp-s28) minmax(0, 1fr) calc(var(--gp-s28) * 4) calc(var(--gp-s28) * 4);
+  display: flex;
+  flex-direction: column;
+}
+.ps-ms__head,
+.ps-ms__row {
+  display: grid;
+  grid-template-columns: var(--ps-msCols);
+  align-items: center;
+  gap: var(--gp-s10);
+}
+.ps-ms__head {
+  padding-bottom: var(--gp-s4);
+  font-size: var(--gp-fs-micro);
+  line-height: var(--gp-lh-micro);
+  font-weight: var(--gp-fw-medium);
+  color: var(--gp-text3);
+}
+.ps-ms__row {
+  height: calc(var(--gp-s20) * 2);
+}
+.ps-ms__item.is-done .ps-ms__name {
+  color: var(--gp-text3);
+}
+/* The colour button: 22px with the milestone diamond inside; accent ring while its picker is open. */
+.ps-ms__colour .gp-cp__btn {
+  width: var(--gp-s22);
+  height: var(--gp-s22);
+  border-radius: var(--gp-r6);
+  background: transparent;
+}
+.ps-ms__colour .gp-cp__btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: calc(var(--gp-s10) + 1px);
+  height: calc(var(--gp-s10) + 1px);
+  border-radius: var(--gp-r2);
+  background: var(--swatch);
+  rotate: 45deg;
+}
+.ps-ms__colour .gp-cp__btn:hover {
+  transform: none;
+  background: var(--gp-sel);
+}
+.ps-ms__colour .gp-cp__btn[aria-expanded='true'],
+.ps-ms__colour .gp-cp__btn:focus-visible {
+  box-shadow:
+    0 0 0 var(--gp-s2) var(--gp-panelSolid),
+    0 0 0 var(--gp-s4) var(--gp-accent);
+}
+.ps-ms__name {
+  min-width: 0;
+  height: calc(var(--gp-s28) + var(--gp-s2));
+  padding: 0 var(--gp-s10);
+  border: 0;
+  border-radius: var(--gp-r8);
+  background: var(--gp-input);
+  box-shadow: var(--gp-fieldRing);
+  color: var(--gp-text);
+  font: inherit;
+}
+.ps-ms__name:focus,
+.ps-ms__name:focus-visible {
+  outline: none;
+  box-shadow: var(--gp-focus);
+}
+.ps-ms__date {
+  min-width: 0;
+}
+/* The settings table has no room for the −/+ steppers; the calendar sets the day. */
+.ps-ms__date .gp-date__step {
+  display: none;
+}
+.ps-ms__date .gp-date__value {
+  height: calc(var(--gp-s28) + var(--gp-s2));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ps-ms__error {
+  margin: 0 0 var(--gp-s6);
+  padding-left: calc(var(--gp-s28) + var(--gp-s10));
+  font-size: var(--gp-fs-meta);
+  line-height: var(--gp-lh-meta);
+  color: var(--gp-risk);
+}
+
+/* Danger zone: hairline outline, risk title, two rows. */
+.ps-danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gp-s6);
+  padding: var(--gp-s18) var(--gp-s20);
+  border-radius: var(--gp-r12);
+  box-shadow: var(--gp-fieldRing);
+}
+.ps-danger__title {
+  margin: 0;
+  font-size: var(--gp-fs-section);
+  line-height: var(--gp-lh-section);
+  font-weight: var(--gp-fw-semibold);
+  color: var(--gp-risk);
+}
+.ps-danger__rows {
+  display: flex;
+  flex-direction: column;
+}
+.ps-danger__row {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s12);
+  min-height: calc(var(--gp-s24) * 2);
+}
+.ps-danger__row + .ps-danger__row {
+  border-top: 1px solid var(--gp-grid);
+}
+.ps-danger__label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Milestone and area rows share one shape: swatch, name, meta, count. */
+.ps-area {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s10);
+  height: var(--ps-rowH);
+  padding: 0 var(--gp-s10);
+  margin: 0 calc(var(--gp-s10) * -1);
+  border-radius: var(--gp-r8);
+}
+.ps-area:hover,
+.ps-area.is-over {
+  background: var(--gp-rowSel);
+}
+.ps-item__count {
+  flex: none;
+  min-width: calc(var(--gp-s28) * 2);
+  text-align: right;
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text3);
+}
+
+/* Areas */
+.ps-areas {
+  display: flex;
+  flex-direction: column;
+}
+.ps-area {
+  position: relative;
+}
+.ps-area.is-over {
+  box-shadow: inset 0 var(--gp-s2) 0 var(--gp-accent);
+}
+.ps-area__handle {
+  position: absolute;
+  left: calc(var(--gp-s10) * -1);
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: var(--gp-s16);
+  height: var(--gp-s24);
+  padding: 0;
+  border: 0;
+  border-radius: var(--gp-r5);
+  background: transparent;
+  color: var(--gp-btnIcon);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity var(--gp-fast);
+}
+/* The handle waits in the panel gutter and shows on hover or keyboard focus. */
+.ps-area:hover .ps-area__handle,
+.ps-area__handle:focus-visible,
+.ps-area.is-over .ps-area__handle {
+  opacity: 1;
+}
+.ps-area__input {
+  flex: 1;
+  min-width: 0;
+  height: var(--gp-control);
+  padding: 0 var(--gp-s6);
+  margin: 0 calc(var(--gp-s6) * -1);
+  border: 0;
+  border-radius: var(--gp-r6);
+  background: transparent;
+  color: var(--gp-text);
+  font: inherit;
+}
+.ps-area__input:hover {
+  background: var(--gp-sel);
+}
+.ps-area__input:focus,
+.ps-area__input:focus-visible {
+  outline: none;
+  background: var(--gp-input);
+  box-shadow: var(--gp-focus);
+}
+.ps-area .ps-area__delete {
+  opacity: 0;
+}
+.ps-area:hover .ps-area__delete:not(:disabled),
+.ps-area .ps-area__delete:focus-visible {
+  opacity: 1;
+}
+.ps-area:hover .ps-area__delete:disabled {
+  opacity: 0.4;
+}
+.ps-addrow {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s10);
+  height: var(--ps-rowH);
+  padding: 0;
+  margin-left: calc(var(--gp-s2) * -1);
+  border: 0;
+  border-radius: var(--gp-r8);
+  background: transparent;
+  color: var(--gp-btnText);
+  font: inherit;
+  font-weight: var(--gp-fw-button);
+  cursor: pointer;
+}
+.ps-addrow:hover {
+  color: var(--gp-text);
+}
+.ps-addfield {
+  padding: var(--gp-s4) 0;
+}
+.ps-archive-note {
+  margin: 0;
+  color: var(--gp-text2);
+}

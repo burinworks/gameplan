@@ -31,7 +31,7 @@ describe('planMilestone', () => {
     expect(count('todos')).toBe(7);
     expect(count('dependencies')).toBe(2);
     const design = store.todosOf(r.tasks.design!);
-    expect(design.map((t) => t.after)).toEqual([[], [design[0]!.id], [design[1]!.id]]);
+    expect(design.map((t) => t.after)).toEqual([[], [], []]);
     const added = events(store).slice(before);
     expect(new Set(added.map((e) => e.batch_id)).size).toBe(1);
     const planned = store.db.prepare("SELECT entity, actor, after_json FROM events WHERE kind = 'planned'").get() as { entity: string; actor: string; after_json: string };
@@ -45,7 +45,7 @@ describe('planMilestone', () => {
     const n = events(store).length;
     expectCode(
       () => planMilestone(store, AI, msId, { tasks: [{ key: 'a', title: 'A', dependsOn: ['b'] }, { key: 'b', title: 'B', dependsOn: ['a'] }] }),
-      'conflict',
+      'invalid',
       /cycle: (A → B → A|B → A → B)/,
     );
     expect(count('tasks')).toBe(0);

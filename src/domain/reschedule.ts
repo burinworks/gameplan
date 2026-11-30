@@ -43,6 +43,7 @@ export function rescheduleTask(store: Store, ctx: Ctx, taskId: string, input: Re
   checkSpan(input.start, input.end);
 
   return store.write({ ...ctx, reason }, (c: WCtx) => {
+    store.guardTask(taskId);
     const root = store.task(taskId);
     const today = store.today();
     const delta = root.end ? diffDays(root.end, input.end) : 0;

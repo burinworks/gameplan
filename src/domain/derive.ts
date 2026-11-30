@@ -71,21 +71,22 @@ export function rollup(tasks: { status: TaskStatus; todos: { done: boolean }[] }
 
 export type TodoState = 'done' | 'next' | 'locked' | 'open';
 
+/**
+ * To-dos are free-order: position means nothing. `locked` = waits for an explicit `after` to-do that
+ * is still open; `next` = had to wait and now can go (every `after` is done); `open` = everything else
+ * not done.
+ */
 export function todoStates(todos: { id: string; done: boolean; ord: number; after: string[] }[]): Record<string, TodoState> {
   const byId = new Map(todos.map((t) => [t.id, t]));
   const out: Record<string, TodoState> = {};
-  let nextGiven = false;
-  for (const t of [...todos].sort((a, b) => a.ord - b.ord)) {
+  for (const t of todos) {
     if (t.done) {
       out[t.id] = 'done';
       continue;
     }
-    const locked = t.after.some((a) => byId.has(a) && !byId.get(a)!.done);
-    if (locked) out[t.id] = 'locked';
-    else if (!nextGiven) {
-      out[t.id] = 'next';
-      nextGiven = true;
-    } else out[t.id] = 'open';
+    const deps = t.after.filter((a) => byId.has(a));
+    if (deps.some((a) => !byId.get(a)!.done)) out[t.id] = 'locked';
+    else out[t.id] = deps.length ? 'next' : 'open';
   }
   return out;
 }

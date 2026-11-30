@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { Clock } from '../clock.js';
 import { planMilestone } from '../domain/plan.js';
+import { todoStates } from '../domain/derive.js';
 import { home, inbox, listProjects, milestoneDetail, projectTree, taskDetail, updates, type TreeMilestone, type TreeTask } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { search } from '../domain/search.js';
@@ -25,7 +26,8 @@ Every change you make is logged with your name and shown to the user.
 - Call complete_todo right after you finish each to-do.
 - Finishing a task sends it to the user's review (status review). Never tell the user it is done; say it is waiting for their review.
 - attach every commit / PR / ticket you make or use for a task.
-- End every work session on a task with set_resume_note: one line on where you stopped and what comes next.
+- End every work session on a task with set_resume_note: it appends one line to the task's execution log (where you stopped, what comes next).
+- When a plan changes, edit to-dos in place (update_todo, remove_todo, reorder_todos) instead of adding duplicates.
 - Put loose ideas and side issues in the inbox with capture instead of creating tasks.
 - When dates slip, reschedule_task with a reason (cascade: true to push dependents).
 - Read cheaply: get_today, get_at_risk, get_project depth=tasks; get_task for one task's details.
@@ -34,7 +36,7 @@ Every change you make is logged with your name and shown to the user.
 const REVIEW_NOTE = "waiting for the user's review — tell them it is ready to review, not that it is done";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
-const todoItem = z.object({ title: z.string().min(1), after: z.array(z.number().int()).optional().describe('indices of to-dos in this list that must be done first; default: the previous one') });
+const todoItem = z.object({ title: z.string().min(1), after: z.array(z.number().int()).optional().describe('indices of to-dos in this list that must be done first; default: none — to-dos can be done in any order') });
 const link = z.object({ url: z.string().min(1), title: z.string().optional() });
 const taskFields = {
   title: z.string().min(1),
@@ -78,8 +80,10 @@ const compactTask = (t: TreeTask, full: boolean) => ({
 const compactMilestone = (m: TreeMilestone, depth: 'milestones' | 'tasks' | 'full') => ({
   id: m.id,
   name: m.name,
+  start: m.start,
   due: m.due,
   status: m.status,
+  tasks_done: `${m.tasksDone}/${m.tasksTotal}`,
   progress: `${m.progress.done}/${m.progress.total} (${m.progress.pct}%)`,
   health: m.health,
   ...(m.missed ? { missed: true } : {}),
@@ -279,20 +283,20 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   tool(
     'create_milestone',
     'Add a milestone to a project (no due = Backlog).',
-    { project: z.string().describe('project slug'), name: z.string().min(1), due: date.optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional().describe('the goal') },
+    { project: z.string().describe('project slug'), name: z.string().min(1), start: date.optional().describe('first day; tasks created without dates start here (never before today)'), due: date.optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional().describe('the goal') },
     (a) => {
-      const m = store.createMilestone(ctx(), a.project, { name: a.name, due: a.due, status: a.status, description: a.description });
-      return { id: m.id, name: m.name, due: m.due, status: m.status };
+      const m = store.createMilestone(ctx(), a.project, { name: a.name, start: a.start, due: a.due, status: a.status, description: a.description });
+      return { id: m.id, name: m.name, start: m.start, due: m.due, status: m.status };
     },
   );
 
   tool(
     'update_milestone',
-    'Rename a milestone or change its due date, status or goal.',
-    { id: z.string(), name: z.string().optional(), due: date.nullable().optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional() },
+    'Rename a milestone or change its start, due date, status or goal.',
+    { id: z.string(), name: z.string().optional(), start: date.nullable().optional(), due: date.nullable().optional(), status: z.enum(MILESTONE_STATUS).optional(), description: z.string().optional() },
     (a) => {
-      const m = store.updateMilestone(ctx(), a.id, { name: a.name, due: a.due, status: a.status, description: a.description });
-      return { id: m.id, name: m.name, due: m.due, status: m.status };
+      const m = store.updateMilestone(ctx(), a.id, { name: a.name, start: a.start, due: a.due, status: a.status, description: a.description });
+      return { id: m.id, name: m.name, start: m.start, due: m.due, status: m.status };
     },
   );
 
@@ -301,6 +305,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     'Plan a whole milestone in one call before work starts: tasks with to-dos, context links and dependencies (depends_on = keys in this plan or existing task ids). All or nothing.',
     {
       milestone_id: z.string(),
+      start: date.nullable().optional().describe("the milestone's start; tasks without dates start there (never before today)"),
       tasks: z.array(z.object({ key: z.string().min(1).describe('your handle for depends_on'), ...taskFields, depends_on: z.array(z.string()).optional() })).min(1),
       milestone_depends_on: z.array(z.string()).optional().describe('milestone or task ids this whole milestone waits for'),
     },
@@ -308,6 +313,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       planMilestone(store, ctx(), a.milestone_id, {
         tasks: a.tasks.map(({ depends_on, ...t }) => ({ ...t, dependsOn: depends_on })),
         milestoneDependsOn: a.milestone_depends_on,
+        milestoneStart: a.start,
       }),
   );
 
@@ -355,7 +361,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   );
 
   // ----- to-dos -----
-  tool('add_todos', 'Append to-dos to a task (linear order by default).', { task_id: z.string(), todos: z.array(todoItem).min(1) }, (a) =>
+  tool('add_todos', 'Append to-dos to a task. To-dos are free-order: one waits for another only when you give it after.', { task_id: z.string(), todos: z.array(todoItem).min(1) }, (a) =>
     store.addTodos(ctx(), a.task_id, a.todos).map((t) => ({ id: t.id, title: t.title })),
   );
 
@@ -365,10 +371,45 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     return { id: t.id, done: t.done, task: { id: task.id, status: task.status }, ...(task.status === 'review' ? { note: REVIEW_NOTE } : {}) };
   });
 
+  tool(
+    'update_todo',
+    'Edit a to-do in place: rename it, change what it waits for (after = to-do ids in the same task) or tick/untick it (done). Prefer this to adding a duplicate when a plan changes.',
+    { id: z.string(), title: z.string().min(1).optional(), after: z.array(z.string()).optional().describe('ids of to-dos in the same task that must be done first'), done: z.boolean().optional() },
+    (a) =>
+      store.tx(() => {
+        let td = store.updateTodo(ctx(), a.id, { title: a.title, after: a.after });
+        if (a.done !== undefined) td = store.setTodoDone(ctx(), a.id, a.done);
+        const state = todoStates(store.todosOf(td.taskId))[td.id] ?? 'open';
+        return { id: td.id, title: td.title, state };
+      }),
+  );
+
+  tool('remove_todo', 'Remove a to-do (soft delete, undoable by the user). Other to-dos stop waiting for it.', { id: z.string(), reason: z.string().optional() }, (a) => {
+    store.removeTodo(ctx(a.reason), a.id);
+    return { ok: true };
+  });
+
+  tool(
+    'reorder_todos',
+    "Set the order of a task's to-dos: ids must list every live to-do of the task in the new order.",
+    { task_id: z.string(), ids: z.array(z.string()).min(1) },
+    (a) => {
+      store.guardTask(a.task_id);
+      store.task(a.task_id);
+      const live = store.todosOf(a.task_id).map((t) => t.id);
+      const missing = live.filter((x) => !a.ids.includes(x));
+      const extra = a.ids.filter((x) => !live.includes(x));
+      if (missing.length || extra.length || new Set(a.ids).size !== a.ids.length)
+        throw new GameplanError('invalid', `ids must be exactly the task's ${live.length} live to-dos${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${extra.length ? ` (not in this task: ${extra.join(', ')})` : ''}`);
+      store.reorder(ctx(), 'todo', a.ids);
+      return { ok: true };
+    },
+  );
+
   // ----- work: resume notes, day plan, inbox, templates -----
   tool(
     'set_resume_note',
-    'Call at the end of every work session on a task: one line on where you stopped and what comes next. Empty note clears it.',
+    "Call at the end of every work session on a task: appends one line to the task's execution log, saying where you stopped and what comes next. An empty note is ignored. The newest entry shows under Pick up where you left off.",
     { task_id: z.string(), note: z.string().max(200) },
     (a) => {
       const t = store.setResumeNote(ctx(), a.task_id, a.note);

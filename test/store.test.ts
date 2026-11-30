@@ -38,14 +38,14 @@ describe('projects', () => {
   it('refuses to delete an area a task uses, naming the task', () => {
     const { store, p, msId } = base();
     store.createTask(YOU, msId, { title: 'Sketch screens', area: 'Design' });
-    expectCode(() => store.configureProject(YOU, 'learn-studio', { areas: [{ id: p.areas[0]!.id, name: 'AI' }] }), 'conflict', 'Sketch screens');
+    expectCode(() => store.configureProject(YOU, 'learn-studio', { areas: [{ id: p.areas[0]!.id, name: 'AI' }] }), 'invalid', 'Sketch screens');
     expect(store.db.prepare('SELECT count(*) n FROM areas').get()).toEqual({ n: 2 });
   });
 
   it('status change sets status_changed_at', () => {
     const { store } = base();
-    const out = store.configureProject(YOU, 'learn-studio', { status: 'paused' });
-    expect(out.status).toBe('paused');
+    const out = store.configureProject(YOU, 'learn-studio', { status: 'done' });
+    expect(out.status).toBe('done');
     expect(out.statusChangedAt).toBe('2026-11-26T09:00:00.000Z');
     expect(events(store).at(-1)!.kind).toBe('status_changed');
   });
@@ -65,7 +65,7 @@ describe('tasks', () => {
       title: 'Build', todos: [{ title: 'a' }, { title: 'b' }, { title: 'c' }], after: [other.id], links: [{ url: 'projects/x/x.md' }],
     });
     const todos = store.db.prepare('SELECT id, title, after_json, ord FROM todos WHERE task_id = ? ORDER BY ord').all(t.id) as { id: string; after_json: string }[];
-    expect(todos.map((x) => JSON.parse(x.after_json))).toEqual([[], [todos[0]!.id], [todos[1]!.id]]);
+    expect(todos.map((x) => JSON.parse(x.after_json))).toEqual([[], [], []]);
     expect(store.db.prepare('SELECT from_task_id, to_task_id FROM dependencies').all()).toEqual([{ from_task_id: t.id, to_task_id: other.id }]);
     expect(store.db.prepare('SELECT role, kind, title FROM attachments').all()).toEqual([{ role: 'context', kind: 'note', title: 'x.md' }]);
     const added = events(store).slice(before);
@@ -84,7 +84,7 @@ describe('tasks', () => {
   it('rejects a to-do cycle via after; nothing written', () => {
     const { store, msId } = base();
     const n = events(store).length;
-    expectCode(() => store.createTask(YOU, msId, { title: 'Cyc', todos: [{ title: 'a', after: [1] }, { title: 'b', after: [0] }] }), 'conflict', /cycle/);
+    expectCode(() => store.createTask(YOU, msId, { title: 'Cyc', todos: [{ title: 'a', after: [1] }, { title: 'b', after: [0] }] }), 'invalid', /cycle/);
     expect(events(store).length).toBe(n);
     expect(store.db.prepare('SELECT count(*) n FROM tasks').get()).toEqual({ n: 0 });
   });
@@ -93,9 +93,9 @@ describe('tasks', () => {
     const { store, msId } = base();
     const a = store.createTask(YOU, msId, { title: 'A' });
     const b = store.createTask(YOU, msId, { title: 'B', after: [a.id] });
-    expectCode(() => store.addDependency(YOU, a.id, { taskId: b.id }), 'conflict', 'A → B → A');
-    expectCode(() => store.addDependency(YOU, a.id, { taskId: a.id }), 'conflict');
-    expectCode(() => store.addDependency(YOU, a.id, { milestoneId: msId }), 'conflict', /cycle/);
+    expectCode(() => store.addDependency(YOU, a.id, { taskId: b.id }), 'invalid', 'A → B → A');
+    expectCode(() => store.addDependency(YOU, a.id, { taskId: a.id }), 'invalid');
+    expectCode(() => store.addDependency(YOU, a.id, { milestoneId: msId }), 'invalid', /cycle/);
   });
 
   it('validates area, dates', () => {
@@ -151,12 +151,12 @@ describe('to-dos', () => {
     expectCode(() => store.updateTodo(YOU, b.id, { after: [a.id] }), 'invalid');
   });
 
-  it('addTodos appends linearly after existing ones', () => {
+  it('addTodos appends after existing ones without waiting for them', () => {
     const { store, msId } = base();
     const t = store.createTask(YOU, msId, { title: 'x', todos: [{ title: 'a' }] });
     store.addTodos(YOU, t.id, [{ title: 'b' }]);
     const rows = store.db.prepare('SELECT id, after_json FROM todos WHERE task_id = ? ORDER BY ord').all(t.id) as { id: string; after_json: string }[];
-    expect(JSON.parse(rows[1]!.after_json)).toEqual([rows[0]!.id]);
+    expect(rows.map((r) => JSON.parse(r.after_json))).toEqual([[], []]);
   });
 });
 

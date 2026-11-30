@@ -12,6 +12,7 @@ import {
   toTodo,
   toArea,
   toDayPlanItem,
+  toLogEntry,
   type Attachment,
   type DayPlanItem,
   type EventRow,
@@ -88,6 +89,14 @@ export interface LinkRef {
   bad: boolean;
 }
 
+export interface TreeLogEntry {
+  id: string;
+  text: string;
+  by: string;
+  at: string;
+  editedAt: string | null;
+}
+
 export interface TreeTask extends Task {
   area: { id: string; name: string; color: string | null } | null;
   progress: Progress;
@@ -100,6 +109,11 @@ export interface TreeTask extends Task {
   context: Attachment[];
   deliverables: Attachment[];
   deliverableCount: number;
+  /** The milestone's colour (task bars take it). */
+  milestoneColor: string | null;
+  /** Execution log, newest first. */
+  log: TreeLogEntry[];
+  /** The newest log entry. */
   resume: Resume | null;
 }
 
@@ -109,6 +123,10 @@ export interface TreeMilestone extends Milestone {
   health: 'done' | 'late' | 'conflict' | 'on_track';
   missed: boolean;
   atRisk: boolean;
+  /** Finished tasks / all tasks (cancelled excluded) and the rounded percentage. */
+  tasksDone: number;
+  tasksTotal: number;
+  taskPct: number;
   blocks: LinkRef[];
   tasks: TreeTask[];
 }
@@ -124,13 +142,12 @@ export interface Resume {
   by: string | null;
 }
 
-export const resumeOf = (t: { resumeNote: string | null; resumeAt: string | null; resumeBy: string | null }): Resume | null =>
-  t.resumeNote ? { note: t.resumeNote, at: t.resumeAt, by: t.resumeBy } : null;
+export const resumeOf = (log: TreeLogEntry[]): Resume | null => (log[0] ? { note: log[0].text, at: log[0].at, by: log[0].by } : null);
 
 const isOpen = (s: string): boolean => s === 'todo' || s === 'doing';
 
-function projectRow(db: DatabaseSync, slug: string): Row {
-  const r = db.prepare('SELECT * FROM projects WHERE slug = ? AND archived_at IS NULL').get(slug) as Row | undefined;
+function projectRow(db: DatabaseSync, slug: string, archived = false): Row {
+  const r = db.prepare(`SELECT * FROM projects WHERE slug = ?${archived ? '' : ' AND archived_at IS NULL'}`).get(slug) as Row | undefined;
   if (!r) throw new GameplanError('not_found', `project "${slug}" not found`);
   return r;
 }
@@ -139,19 +156,25 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
   const pid = String(pr.id);
   const areas = (db.prepare('SELECT * FROM areas WHERE project_id = ? ORDER BY ord, name').all(pid) as Row[]).map(toArea);
   const areaById = new Map(areas.map((a) => [a.id, a]));
-  const milestones = (db.prepare('SELECT * FROM milestones WHERE project_id = ? AND archived_at IS NULL ORDER BY ord, rowid').all(pid) as Row[]).map(toMilestone);
+  // An archived project shows what was archived with it (same instant), not what was archived earlier.
+  const at = (pr.archived_at as string | null) ?? null;
+  const milestones = (db.prepare('SELECT * FROM milestones WHERE project_id = ? AND (archived_at IS NULL OR archived_at = ?) ORDER BY ord, rowid').all(pid, at) as Row[]).map(toMilestone);
   const tasks = (
     db
       .prepare(
         `SELECT t.* FROM tasks t JOIN milestones m ON m.id = t.milestone_id
-         WHERE m.project_id = ? AND t.archived_at IS NULL AND m.archived_at IS NULL ORDER BY t.ord, t.rowid`,
+         WHERE m.project_id = ? AND (t.archived_at IS NULL OR t.archived_at = ?) AND (m.archived_at IS NULL OR m.archived_at = ?) ORDER BY t.ord, t.rowid`,
       )
-      .all(pid) as Row[]
+      .all(pid, at, at) as Row[]
   ).map(toTask);
   const taskIds = tasks.map((t) => t.id);
   const ph = taskIds.map(() => '?').join(',') || "''";
   const todos = (db.prepare(`SELECT * FROM todos WHERE task_id IN (${ph}) AND archived_at IS NULL ORDER BY ord, rowid`).all(...taskIds) as Row[]).map(toTodo);
   const atts = (db.prepare(`SELECT * FROM attachments WHERE task_id IN (${ph}) AND archived_at IS NULL ORDER BY at, rowid`).all(...taskIds) as Row[]).map(toAttachment);
+  const logs = (
+    db.prepare(`SELECT * FROM task_log WHERE task_id IN (${ph}) AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC`).all(...taskIds) as Row[]
+  ).map(toLogEntry);
+  const logBy = groupBy(logs, (l) => l.taskId);
   const todosBy = groupBy(todos, (t) => t.taskId);
   const attsBy = groupBy(atts, (a) => a.taskId);
   const msById = new Map(milestones.map((m) => [m.id, m]));
@@ -165,11 +188,15 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
     const h = taskHealth(t, d, m, today);
     const tds = todosBy.get(t.id) ?? [];
     const states = todoStates(tds);
+    const log = (logBy.get(t.id) ?? []).map((l) => ({ id: l.id, text: l.text, by: l.actor, at: l.createdAt, editedAt: l.editedAt }));
     const area = t.areaId ? areaById.get(t.areaId) : undefined;
     const ctx = (attsBy.get(t.id) ?? []).filter((a) => a.role === 'context');
     const del = (attsBy.get(t.id) ?? []).filter((a) => a.role === 'deliverable');
     treeTasks.set(t.id, {
       ...t,
+      resumeNote: log[0]?.text ?? null,
+      resumeAt: log[0]?.at ?? null,
+      resumeBy: log[0]?.by ?? null,
       area: area ? { id: area.id, name: area.name, color: area.color } : null,
       progress: taskProgress(t.status, tds),
       health: h.health,
@@ -181,7 +208,9 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
       context: ctx,
       deliverables: del,
       deliverableCount: del.length,
-      resume: resumeOf(t),
+      milestoneColor: m.color,
+      log,
+      resume: resumeOf(log),
     });
   }
 
@@ -193,10 +222,17 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
       m.status,
       today,
     );
+    const counted = mt.filter((t) => t.status !== 'cancelled');
+    const tasksDone = counted.filter((t) => t.status === 'done').length;
+    const span = milestoneSpan(mt, m.due);
+    if (m.start && (span.end === null || m.start <= span.end)) span.start = m.start;
     return {
       ...m,
       progress: rollup(mt.map((t) => ({ status: t.status, todos: t.todos }))),
-      span: milestoneSpan(mt, m.due),
+      span,
+      tasksDone,
+      tasksTotal: counted.length,
+      taskPct: counted.length ? Math.round((tasksDone / counted.length) * 100) : 0,
       ...mh,
       blocks: milestoneBlocks(db, m.id, m.status === 'done' ? null : (m.due ?? milestoneSpan(mt, null).end)),
       tasks: mt,
@@ -250,8 +286,8 @@ function dependentsRows(db: DatabaseSync, where: string, id: string, end: string
 const blocksOf = (db: DatabaseSync, taskId: string, end: string | null): LinkRef[] => dependentsRows(db, 'to_task_id', taskId, end);
 const milestoneBlocks = (db: DatabaseSync, msId: string, end: string | null): LinkRef[] => dependentsRows(db, 'to_milestone_id', msId, end);
 
-export function projectTree(db: DatabaseSync, slug: string, today: string): ProjectTree {
-  return buildTree(db, projectRow(db, slug), today);
+export function projectTree(db: DatabaseSync, slug: string, today: string, opts: { archived?: boolean } = {}): ProjectTree {
+  return buildTree(db, projectRow(db, slug, opts.archived), today);
 }
 
 function nextMilestone(ms: TreeMilestone[]): { id: string; name: string; due: string | null } | null {
@@ -279,24 +315,14 @@ export function listProjects(db: DatabaseSync, today: string, status: ProjectSta
       status: tree.project.status,
       progress: tree.project.progress,
       atRisk: atRiskCount(tree),
-      milestones: tree.milestones.map((m) => ({ id: m.id, name: m.name, due: m.due, status: m.status, missed: m.missed })),
+      milestones: tree.milestones.map((m) => ({ id: m.id, name: m.name, due: m.due, status: m.status, color: m.color, missed: m.missed })),
       nextMilestone: nextMilestone(tree.milestones),
     };
   });
 }
 
 export function overview(db: DatabaseSync, today: string) {
-  const paused = (db.prepare("SELECT * FROM projects WHERE archived_at IS NULL AND status = 'paused' ORDER BY status_changed_at DESC, rowid").all() as Row[]).map((r) => {
-    const tree = buildTree(db, r, today);
-    return {
-      slug: tree.project.slug,
-      name: tree.project.name,
-      color: tree.project.color,
-      progress: tree.project.progress,
-      nextMilestone: nextMilestone(tree.milestones),
-      pausedSince: tree.project.statusChangedAt,
-    };
-  });
+  void today;
   const archived = (
     db
       .prepare(
@@ -304,26 +330,25 @@ export function overview(db: DatabaseSync, today: string) {
            (SELECT count(*) FROM milestones m WHERE m.project_id = p.id) AS n_ms,
            (SELECT count(*) FROM tasks t JOIN milestones m ON m.id = t.milestone_id WHERE m.project_id = p.id) AS n_tasks
          FROM projects p
-         WHERE p.archived_at IS NOT NULL OR p.status IN ('done', 'dropped')
-         ORDER BY COALESCE(p.archived_at, p.status_changed_at) DESC, p.rowid`,
+         WHERE p.archived_at IS NOT NULL
+         ORDER BY p.archived_at DESC, p.rowid`,
       )
       .all() as Row[]
   ).map((r) => ({
+    id: String(r.id),
     slug: String(r.slug),
     name: String(r.name),
     color: (r.color as string | null) ?? null,
     status: r.status as ProjectStatus,
-    archivedAt: ((r.archived_at ?? r.status_changed_at) as string | null) ?? null,
-    isArchived: r.archived_at !== null,
+    archivedAt: String(r.archived_at),
     tasks: Number(r.n_tasks),
     milestones: Number(r.n_ms),
   }));
-  return { paused, archived, count: paused.length + archived.length };
+  return { archived, count: archived.length };
 }
 
-function homeProjects(db: DatabaseSync, settings: Settings): Row[] {
-  const statuses = settings.show_paused ? ['active', 'paused'] : ['active'];
-  return db.prepare(`SELECT * FROM projects WHERE archived_at IS NULL AND status IN (${statuses.map(() => '?').join(',')}) ORDER BY ord, rowid`).all(...statuses) as Row[];
+function homeProjects(db: DatabaseSync): Row[] {
+  return db.prepare("SELECT * FROM projects WHERE archived_at IS NULL AND status = 'active' ORDER BY ord, rowid").all() as Row[];
 }
 
 export interface TodayTask {
@@ -332,6 +357,8 @@ export interface TodayTask {
   project: string;
   projectName: string;
   color: string | null;
+  /** Colour of the task's milestone. */
+  milestoneColor: string | null;
   start: string | null;
   end: string | null;
   progress: Progress;
@@ -352,7 +379,7 @@ function weekStartOf(today: string, start: 'mon' | 'sun' | string): string {
 export function home(db: DatabaseSync, today: string, settings: Settings) {
   const todayTasks: (TodayTask & { start: string; end: string })[] = [];
   const atRisk: { id: string; title: string; project: string; projectName: string; color: string | null; health: Health; reasons: string[] }[] = [];
-  const projects = homeProjects(db, settings);
+  const projects = homeProjects(db);
   const trees = new Map<string, ProjectTree>();
   const index = new Map<string, { t: TreeTask; p: ProjectTree['project'] }>();
   const addTree = (r: Row): void => {
@@ -363,7 +390,7 @@ export function home(db: DatabaseSync, today: string, settings: Settings) {
   for (const r of projects) addTree(r);
   const shown = new Set(trees.keys());
   const asToday = (t: TreeTask, p: ProjectTree['project']): TodayTask => ({
-    id: t.id, title: t.title, project: p.slug, projectName: p.name, color: p.color, start: t.start, end: t.end, progress: t.progress, executor: t.executor, status: t.status,
+    id: t.id, title: t.title, project: p.slug, projectName: p.name, color: p.color, milestoneColor: t.milestoneColor, start: t.start, end: t.end, progress: t.progress, executor: t.executor, status: t.status,
   });
   for (const tree of trees.values()) {
     const p = tree.project;
@@ -485,8 +512,12 @@ export function timeline(db: DatabaseSync, today: string, from: string, to: stri
       .map((m) => ({
         id: m.id,
         name: m.name,
+        color: m.color,
         start: m.span.start! < from ? from : m.span.start!,
         end: m.span.end! > to ? to : m.span.end!,
+        /** The milestone's own start date, unclamped (null when not set). `start` above is the bar's clamped start. */
+        milestoneStart: m.start,
+        taskPct: m.taskPct,
         due: m.due,
         status: m.status,
         progress: m.progress,
@@ -540,17 +571,21 @@ export function updates(
   });
 }
 
-function slugOfTask(db: DatabaseSync, taskId: string): string {
+function slugOfTask(db: DatabaseSync, taskId: string, archived = false): string {
   const r = db
-    .prepare('SELECT p.slug FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id WHERE t.id = ? AND t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL')
+    .prepare(
+      `SELECT p.slug FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id WHERE t.id = ?${
+        archived ? ' AND p.archived_at IS NOT NULL' : ' AND t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL'
+      }`,
+    )
     .get(taskId) as { slug: string } | undefined;
   if (!r) throw new GameplanError('not_found', `task ${taskId} not found`);
   return r.slug;
 }
 
 /** One task with everything the task pane shows, plus its last 10 events. */
-export function taskDetail(db: DatabaseSync, taskId: string, today: string) {
-  const tree = projectTree(db, slugOfTask(db, taskId), today);
+export function taskDetail(db: DatabaseSync, taskId: string, today: string, opts: { archived?: boolean } = {}) {
+  const tree = projectTree(db, slugOfTask(db, taskId, opts.archived), today, opts);
   for (const m of tree.milestones) {
     const t = m.tasks.find((x) => x.id === taskId);
     if (t) {
@@ -561,12 +596,17 @@ export function taskDetail(db: DatabaseSync, taskId: string, today: string) {
   throw new GameplanError('not_found', `task ${taskId} not found`);
 }
 
-export function milestoneDetail(db: DatabaseSync, milestoneId: string, today: string) {
+export function milestoneDetail(db: DatabaseSync, milestoneId: string, today: string, opts: { archived?: boolean } = {}) {
   const r = db
-    .prepare('SELECT p.slug FROM milestones m JOIN projects p ON p.id = m.project_id WHERE m.id = ? AND m.archived_at IS NULL AND p.archived_at IS NULL')
+    .prepare(
+      `SELECT p.slug FROM milestones m JOIN projects p ON p.id = m.project_id WHERE m.id = ?${
+        opts.archived ? ' AND p.archived_at IS NOT NULL' : ' AND m.archived_at IS NULL AND p.archived_at IS NULL'
+      }`,
+    )
     .get(milestoneId) as { slug: string } | undefined;
   if (!r) throw new GameplanError('not_found', `milestone ${milestoneId} not found`);
-  const tree = projectTree(db, r.slug, today);
-  const m = tree.milestones.find((x) => x.id === milestoneId)!;
+  const tree = projectTree(db, r.slug, today, opts);
+  const m = tree.milestones.find((x) => x.id === milestoneId);
+  if (!m) throw new GameplanError('not_found', `milestone ${milestoneId} not found`);
   return { ...m, project: { slug: tree.project.slug, name: tree.project.name, color: tree.project.color } };
 }
