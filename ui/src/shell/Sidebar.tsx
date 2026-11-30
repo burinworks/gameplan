@@ -22,9 +22,9 @@ function NavLink({ to, icon, label, count, active, small }: { to: string; icon: 
 
 export function Sidebar({ onSearch, onNewProject }: { onSearch: () => void; onNewProject: () => void }) {
   const [loc, navigate] = useLocation();
-  const [, projectParams] = useRoute('/p/:slug/:rest*');
+  const [, projectParams] = useRoute('/p/:slug/*?');
   const slug = projectParams?.slug;
-  const projects = useProjects('active');
+  const projects = useProjects('all');
   const inbox = useInbox();
   const overview = useOverview();
   const current = useProject(slug);
@@ -89,7 +89,7 @@ export function Sidebar({ onSearch, onNewProject }: { onSearch: () => void; onNe
         })}
       </div>
 
-      <NavLink to={paths.archive} icon="archive" label="Paused & archived" count={overview.data?.count} active={loc === paths.archive} small />
+      <NavLink to={paths.archive} icon="archive" label="Archived" count={overview.data?.count} active={loc === paths.archive} small />
       <div className="gp-sidebar__spacer" />
       <NavLink to={paths.settings} icon="settings" label="Settings" active={loc === paths.settings} />
 

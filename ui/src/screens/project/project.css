@@ -71,7 +71,8 @@
   border: 0;
   border-radius: var(--gp-r8);
   background: var(--gp-sel);
-  color: var(--gp-text);
+  box-shadow: var(--gp-btnRing);
+  color: var(--gp-btnText);
   cursor: pointer;
   transition: background var(--gp-fast);
 }
@@ -192,6 +193,10 @@
   border-radius: var(--gp-r2);
   background: var(--gp-accent);
   transform: rotate(45deg);
+}
+.pl-group__diamond.is-square {
+  transform: none;
+  background: var(--gp-text3);
 }
 .pl-group__name {
   min-width: 0;
@@ -320,4 +325,14 @@
 }
 .pl-head .pl-col-num {
   display: block;
+}
+
+/* filters hide every task: a quiet line above the groups */
+.pj-nomatch {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s8);
+  padding: var(--gp-s8) var(--gp-s16);
+  color: var(--gp-text2);
+  font-size: var(--gp-fs-body);
 }

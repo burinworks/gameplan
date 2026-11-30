@@ -10,7 +10,7 @@ describe('search', () => {
     const t = store.createTask(YOU, ms, { title: 'README', todos: [{ title: 'Proofread intro' }] });
     store.attach(YOU, t.id, { role: 'context', url: '~/repos/mcp-pipe/README.md' });
     store.createProject(YOU, { name: 'Ready set', firstMilestone: { name: 'x' } });
-    store.configureProject(YOU, 'ready-set', { status: 'paused' });
+    store.configureProject(YOU, 'ready-set', { status: 'dropped' });
     const r = search(db, 'read');
     expect(r.map((x) => [x.type, x.title])).toEqual([
       ['task', 'README'],

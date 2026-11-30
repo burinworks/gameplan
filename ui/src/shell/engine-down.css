@@ -16,11 +16,12 @@
 .gp-engine-down button {
   height: var(--gp-control);
   padding: 0 var(--gp-s10);
-  border: 1px solid var(--gp-field);
+  border: 1px solid var(--gp-btnEdge);
   border-radius: var(--gp-r3);
   background: var(--gp-pill);
   color: var(--gp-text);
   font: inherit;
+  font-weight: var(--gp-fw-button);
   cursor: pointer;
 }
 .gp-engine-down button:focus-visible {

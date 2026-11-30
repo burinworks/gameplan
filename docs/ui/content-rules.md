@@ -14,7 +14,7 @@ If a screen needs a sentence to be understood, fix the screen.
 - Don't praise or nag. Done shows a check, not "Great job". Late shows "7 days late", not "You're falling behind".
 
 ## Casing and punctuation
-- Sentence case everywhere: "Needs review", "Paused & archived", "Plan my day".
+- Sentence case everywhere: "Needs review", "Danger zone", "Plan my day".
 - No full stops in labels, headings, buttons, chips. Full stops only in multi-sentence text (resume notes, descriptions).
 - Ellipsis (…, one character) only for placeholders and for actions that open something that needs more input ("Settings…" in the menu bar).
 - `&` allowed in short nav labels; "and" elsewhere.

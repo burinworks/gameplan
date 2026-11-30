@@ -1,4 +1,4 @@
-export const PROJECT_STATUS = ['active', 'paused', 'done', 'dropped'] as const;
+export const PROJECT_STATUS = ['active', 'done', 'dropped'] as const;
 export const MILESTONE_STATUS = ['planned', 'active', 'done'] as const;
 export const TASK_STATUS = ['todo', 'doing', 'review', 'done', 'cancelled'] as const;
 export const PRIORITY = ['p1', 'p2', 'p3'] as const;
@@ -43,6 +43,7 @@ export type EventKind =
   | 'day_planned'
   | 'captured'
   | 'triaged'
+  | 'project_deleted'
   | 'reverted';
 
 /** Who is writing and why. `actor` is `you` (HTTP/UI) or `ai:<client>` (MCP). */
@@ -93,6 +94,8 @@ export interface Milestone {
   id: string;
   projectId: string;
   name: string;
+  /** Optional first day; tasks created without dates start here (never before today). */
+  start: string | null;
   due: string | null;
   status: MilestoneStatus;
   description: string | null;
@@ -218,7 +221,7 @@ export interface TaskInput {
 
 export interface TodoInput {
   title: string;
-  /** Indices into the same call's list. Omitted → after the previous item (linear). */
+  /** Indices into the same call's list of to-dos that must be done first. Omitted → none (to-dos are free-order). */
   after?: number[];
 }
 
@@ -266,6 +269,7 @@ export const toMilestone = (r: Row): Milestone => ({
   id: String(r.id),
   projectId: String(r.project_id),
   name: String(r.name),
+  start: s(r.start),
   due: s(r.due),
   status: r.status as MilestoneStatus,
   description: s(r.description),

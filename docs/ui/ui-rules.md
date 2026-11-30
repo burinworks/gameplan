@@ -3,7 +3,7 @@
 
 ## Layout
 - **Window:** radius 16, `win` glass, edge hairline + window shadow. Min size 1080×680; designed at 1440×900.
-- **Sidebar:** 232px fixed, padding 16/10, sits on the glass (no card). Order, top to bottom: traffic lights (22px gap below) · Home · Search · Inbox (count) · `Projects` label + `+` · project rows (expanded project shows its milestones nested below it, indented 18px) · Paused & archived (count) · spacer · Settings. Nothing else goes in the sidebar.
+- **Sidebar:** 232px fixed, padding 16/10, sits on the glass (no card). Order, top to bottom: traffic lights (22px gap below) · Home · Search · Inbox (count) · `Projects` label + `+` · project rows (expanded project shows its milestones nested below it, indented 18px) · Archived (count) · spacer · Settings. Nothing else goes in the sidebar.
 - **Card:** fills the rest, inset 8px top/right/bottom, radius 12. Content padding 24/32 top, 32 sides.
 - **Task pane:** 344px on the right edge of the card, `aside` tint, 1px `grid` left border, padding 18/20, gap 14. It opens for: a task, a new task, a new milestone. It never stacks; opening another replaces it.
 - **Sheets** (centered, 560px wide, radius 16) only for: New project, confirmations that destroy data. Everything else is inline or in the pane.
@@ -18,7 +18,7 @@
 | Project › Updates | What changed and who did it | Revert |
 | Inbox | Empty it | Triage each item |
 | Review | Approve or send back AI work | Approve |
-| Paused & archived | Bring things back | Restore |
+| Archived | Bring things back | Unarchive |
 | Settings (app) | Configure once | — |
 | Menu bar menu | Capture and glance | Enter to capture |
 
@@ -31,10 +31,12 @@ One primary (accent-filled) button per view, at most.
 **Project swatch** — 8×8, radius 3, project colour. Always left of a project or task name; never alone.
 
 **Buttons**
-- Primary: 32px, radius 8, padding 0/14, accent fill, white 500.
-- Secondary: 32px, radius 8, `pill` fill + edge hairline, 500.
-- Quiet: 26px, radius 7, padding 0/10, inset 1px `field` ring, `text2` 12px 500 (e.g. "Plan my day").
-- Icon: 24×24, radius 6, 14px icon, `text2`. Must have `aria-label`.
+- Labels are `btnText` at 600 (`fw-button`); outlines use `btnRing` (1px `btnEdge`), never the lighter `field` ring, so a button reads as a button on every surface (≥ 4.5:1 text, ≥ 3:1 outline and icons, light and dark).
+- Primary: 32px, radius 8, padding 0/14, accent fill, white 600.
+- Secondary: 32px, radius 8, `sel` fill + `btnRing`, `btnText` 600 (header Filters / Today: 30px, transparent).
+- Quiet: 26px, radius 7, padding 0/10, `btnRing`, `btnText` 12px 600 (e.g. "Plan my day").
+- Icon: 24×24, radius 6, 14px icon, `btnText`. Must have `aria-label`. Outlined icon buttons (the pane pencil): `btnRing` + `btnText`.
+- Glyph-only row buttons (`…` menus, drag grips): `btnIcon` with `btnRing`, always visible (the grip on hover or focus).
 
 **Segmented control** — container `sel`, options 26px radius 7 padding 0/12; selected option = `pill` + `0 1px 2px` shadow + 500. Used for tabs (Timeline · List · Updates), zoom (Week · Month), and settings choices. Tabs are never a settings entry — project settings live in the sidebar `…` menu and the title menu.
 
@@ -51,12 +53,16 @@ One primary (accent-filled) button per view, at most.
 
 **Two-line row** — title (13px 500, ellipsis) + meta line (12px `text2`, ellipsis, often prefixed `↳ `). Never three lines.
 
-**Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. Locked (blocked by previous to-do) = `text3` outline at 50% + not focusable. In review, checkboxes use `review`.
+**Checkbox (to-do)** — 16px, radius 5. Done = `ok` check. Inside a block to-dos are free-order: any open to-do can be ticked. Locked (it waits for a to-do that is still open; it sits in a later block) = `text3` outline at 50% + not focusable, title in `text2`; no "Waits for" text — the blocks say it. A to-do whose dependencies are all done is `next`: accent tint 8% and a medium title. In review, checkboxes use `review`.
+
+**To-do stages** — one block per dependency level, top to bottom; between blocks a 1px `grid` divider with `s6` margin above and below (no label). While dragging, the divider moves with its block; a new block at the end is marked by a 1px dashed `accent` line; a forbidden drop gives the lifted row `riskRing` on top of the `lift` shadow and a not-allowed cursor.
+
+**Task form footer** — pinned to the bottom of the pane, 1px `grid` top rule, 14px above; Cancel (secondary) then the primary, right-aligned, 8 apart. A refused save puts the engine's message at the left of the footer in `risk` meta text (`role=alert`).
 
 **Progress** — task pane: 4px bar radius 2, `track` + accent fill. Bars on the timeline show progress as a darker fill of the project colour from the left.
 
 ## Timeline
-As built 2026-11-29 (behaviour in `screens.md`): project timeline day width 40 / 13 / 6 px (Day / Week / Month), row pitch 40, bar 24, group header 38; Home day width 40 / 16 / 6, row pitch 46, bar 26. Task bars use the milestone colour with the area colour as an end strip; overlapping bars stack in lanes. The bullets below are the original spec where not overridden.
+As built 2026-11-29 (behaviour in `screens.md`): project timeline day width 40 / 13 / 6 px (Day / Week / Month), row pitch 40, bar 24, group header 38; Home day width 40 / 16 / 6, row pitch 46, bar 26. Task bars are filled with the area colour (no area: the milestone colour) with the milestone colour as the left strip; overlapping bars stack in lanes. The bullets below are the original spec where not overridden.
 - Day width 16px (Week zoom); weeks marked by 1px `grid` lines with 11px `text3` labels at top 13px.
 - Weekends get `weekend` tint columns.
 - Bar: 26px, radius 7, row pitch 46px (bar centred). Label 12px 500 inside the bar, left padding 9. Width = days × 16 − 8 (the gap is part of the bar's length).
@@ -71,7 +77,7 @@ default · hover (`sel` tint, 160ms) · pressed (`sel` ×1.5) · focus-visible (
 
 ## Interaction
 - Keyboard first: `⌘N` new task (in project) · `⌘⇧N` new project · `⌘K` search · `⌘1–3` tabs · `Esc` closes pane/sheet · `Space` toggles the focused to-do · `↑↓` moves through rows. No global shortcut.
-- Edits save on blur/Enter; no Save buttons except in sheets.
+- Edits save on blur/Enter; no Save buttons except in sheets and the **task form**. The task form is one component for New task and Edit task: same header slot, title field, rows, sections and footer (Cancel + one primary: Create task / Save task). Editing a task collects the changes and sends them on Save; Esc or Cancel throws them away.
 - Destructive actions are soft (archive/delete with Undo in place for 6s); permanent delete needs a sheet.
 - Agent writes appear live via SSE; never steal focus or move the row the user is editing.
 - Capture field (Home header + menu bar menu): Enter sends to Inbox and clears; the field keeps focus; the menu stays open.

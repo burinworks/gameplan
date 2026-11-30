@@ -1,7 +1,7 @@
 export type IconName =
   | 'home' | 'search' | 'inbox' | 'plus' | 'archive' | 'settings' | 'more' | 'check' | 'chevron'
   | 'link' | 'commit' | 'pr' | 'file' | 'ticket' | 'star' | 'close' | 'minus'
-  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar';
+  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert';
 
 const PATHS: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
@@ -10,7 +10,7 @@ const PATHS: Record<IconName, string> = {
   plus: 'M12 5v14M5 12h14',
   archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  more: 'M3.5 12a1.5 1.5 0 103 0 1.5 1.5 0 10-3 0M10.5 12a1.5 1.5 0 103 0 1.5 1.5 0 10-3 0M17.5 12a1.5 1.5 0 103 0 1.5 1.5 0 10-3 0',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   chevron: 'M9 6l6 6-6 6',
   link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
@@ -25,6 +25,7 @@ const PATHS: Record<IconName, string> = {
   chevronDown: 'M6 9l6 6 6-6',
   chevronLeft: 'M15 6l-6 6 6 6',
   calendar: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4',
+  alert: 'M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 100-17zM12 8v4.5M12 16h.01',
 };
 
 /** 24-grid line icon, currentColor, decorative (aria-hidden). */

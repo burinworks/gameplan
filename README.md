@@ -4,7 +4,7 @@ A local engine for the game plan of every project: Projects › Milestones › T
 
 - `http://127.0.0.1:4747/api/*` — JSON for the UI
 - `http://127.0.0.1:4747/events` — server-sent events, one `change` per write
-- `http://127.0.0.1:4747/mcp` — MCP (Streamable HTTP), 30 tools
+- `http://127.0.0.1:4747/mcp` — MCP (Streamable HTTP), 33 tools, including `add_todos`, `update_todo` (rename, re-order what it waits for, tick) and `remove_todo`
 
 Data lives in one SQLite file; daily JSON snapshots (30 kept) go to `backups/` next to it.
 
@@ -42,6 +42,10 @@ For UI work run `npm run dev` and `npm run dev:ui` together and open `http://loc
 The engine only answers local hosts (`127.0.0.1`, `localhost`, `[::1]`) and rejects cross-site browser writes; `/mcp` is guarded by the optional token instead.
 
 End-to-end smoke tests (Chromium against a seeded temporary engine, light and dark): `npm run e2e`. Screenshots land in `test-results/screens/`. The first run needs `npx playwright install chromium`.
+
+## Archive and delete
+
+Archiving a project is reversible: it moves to Archived in the sidebar, opens read-only (no edits, no dragging) with an Unarchive button, and comes back exactly as it was. `DELETE /api/projects/:slug` removes a project for good and is for the UI only: the sheet asks you to type the project name, the body must repeat it (`{"confirm": "<name>"}`), and MCP has no delete tool. Backups keep a copy for up to 30 days.
 
 ## Connect an agent
 

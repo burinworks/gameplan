@@ -5,7 +5,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { describe, expect, it } from 'vitest';
 import { ProjectSettings } from '../src/screens/project/ProjectSettings';
-import { PALETTE } from '../src/sheets/NewProject';
+import { AUTO_ORDER, PALETTE_GRID } from '../src/lib/palette';
 import { tree } from './fixtures/projects';
 import { mockFetch } from './setup';
 
@@ -54,14 +54,14 @@ describe('ProjectSettings design', () => {
     expect(within(h1).getByText('Settings')).toBeInTheDocument();
   });
 
-  it('puts General and Links left; Milestones and Areas right; no colour, labels or vault note', async () => {
+  it('puts General and Milestones left; Areas and Danger zone right; no colour, labels or vault note', async () => {
     mount();
     await screen.findByRole('link', { name: 'Alpha' });
     const cols = document.querySelectorAll('.ps-col');
     expect(cols).toHaveLength(2);
-    for (const name of ['General', 'Links']) expect(within(cols[0] as HTMLElement).getByRole('region', { name })).toBeInTheDocument();
-    for (const name of ['Milestones', 'Areas']) expect(within(cols[1] as HTMLElement).getByRole('region', { name })).toBeInTheDocument();
-    for (const name of ['New tasks', 'Labels', 'Archive']) expect(screen.queryByRole('region', { name })).toBeNull();
+    for (const name of ['General', 'Milestones']) expect(within(cols[0] as HTMLElement).getByRole('region', { name })).toBeInTheDocument();
+    for (const name of ['Areas', 'Danger zone']) expect(within(cols[1] as HTMLElement).getByRole('region', { name })).toBeInTheDocument();
+    for (const name of ['New tasks', 'Labels', 'Links', 'Archive']) expect(screen.queryByRole('region', { name })).toBeNull();
     expect(screen.queryByRole('radiogroup', { name: 'Colour' })).toBeNull();
     expect(screen.queryByText('Vault note')).toBeNull();
     expect(screen.queryByText('GitHub')).toBeNull();
@@ -74,20 +74,12 @@ describe('ProjectSettings design', () => {
     expect(within(general).getByRole('radiogroup', { name: 'Done by' })).toBeInTheDocument();
   });
 
-  it('status is a Pause button when active and a Resume button when paused; no Done or Dropped', async () => {
-    const fn = mount();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Pause' }));
-    await waitFor(() => expect(patchBody(fn)).toEqual({ status: 'paused' }));
+  it('has no status row: no Pause, Resume, Done or Dropped', async () => {
+    mount();
+    await screen.findByRole('region', { name: 'General' });
+    expect(screen.queryByRole('button', { name: /Pause|Resume/ })).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Done' })).toBeNull();
     expect(screen.queryByText('Dropped')).toBeNull();
-  });
-
-  it('a paused project offers Resume', async () => {
-    const fn = mount(withProject({ status: 'paused' }));
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Resume' }));
-    await waitFor(() => expect(patchBody(fn)).toEqual({ status: 'active' }));
   });
 
   it('Repository is one field showing the GitHub value and saving owner/repo as github', async () => {
@@ -111,21 +103,20 @@ describe('ProjectSettings design', () => {
     await waitFor(() => expect(patchBody(fn)).toEqual({ repo: 'https://gitlab.com/acme/new', github: null }));
   });
 
-  it('lists milestones with colour, due and task count', async () => {
+  it('lists milestones with name, start and due fields', async () => {
     mount(withMilestones);
-    const list = await screen.findByRole('list', { name: 'Milestones' });
-    const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('Beta');
-    expect(rows[0]).toHaveTextContent('Dec 4');
-    expect(rows[0]).toHaveTextContent('2 tasks');
-    expect(rows[1]).toHaveTextContent('No date');
-    expect(rows[1]).toHaveTextContent('1 task');
+    const panel = await screen.findByRole('region', { name: 'Milestones' });
+    expect(within(panel).getByRole('textbox', { name: 'Name of Beta' })).toHaveValue('Beta');
+    expect(within(panel).getByRole('group', { name: 'Due of Beta' })).toHaveTextContent('Dec 4');
+    expect(panel.querySelectorAll('.ps-ms__item')).toHaveLength(2);
+    expect(within(panel).getAllByText('No date').length).toBeGreaterThan(0);
   });
 
-  it('says so when there are no milestones', async () => {
+  it('with no milestones shows only Add milestone', async () => {
     mount();
-    expect(await screen.findByText(/No milestones yet/)).toBeInTheDocument();
+    const panel = await screen.findByRole('region', { name: 'Milestones' });
+    expect(within(panel).getByRole('button', { name: 'Add milestone' })).toBeInTheDocument();
+    expect(panel.querySelector('.ps-ms__head')).toBeNull();
   });
 
   it('changes a milestone colour from the palette popover', async () => {
@@ -133,9 +124,10 @@ describe('ProjectSettings design', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Colour of Beta' }));
     const pop = screen.getByRole('dialog', { name: 'Colour of Beta' });
-    expect(within(pop).getByRole('radio', { name: 'Indigo' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(pop).getByText('Milestone colour')).toBeInTheDocument();
+    expect(within(pop).getAllByRole('radio')).toHaveLength(40);
     await user.click(within(pop).getByRole('radio', { name: 'Teal' }));
-    await waitFor(() => expect(patchBody(fn, '/api/milestones/m1')).toEqual({ color: PALETTE[2].hex }));
+    await waitFor(() => expect(patchBody(fn, '/api/milestones/m1')).toEqual({ color: PALETTE_GRID[1]![6]!.hex }));
     expect(screen.queryByRole('dialog', { name: 'Colour of Beta' })).toBeNull();
   });
 
@@ -162,12 +154,12 @@ describe('ProjectSettings design', () => {
     const fn = mount();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Colour of Backend' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Colour of Backend' })).getByRole('radio', { name: 'Coral' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Colour of Backend' })).getByRole('radio', { name: 'Orange' }));
     await waitFor(() => expect(patchBody(fn)).toBeDefined());
     expect(patchBody(fn)).toEqual({
       areas: [
         { id: 'a1', name: 'Frontend', color: null },
-        { id: 'a2', name: 'Backend', color: PALETTE[5].hex },
+        { id: 'a2', name: 'Backend', color: PALETTE_GRID[1]![1]!.hex },
       ],
     });
   });
@@ -212,13 +204,13 @@ describe('ProjectSettings design', () => {
     await waitFor(() => expect(patchBody(fn)).toBeDefined());
     expect(patchBody(fn).areas.map((a: { name: string }) => a.name)).toEqual(['Frontend', 'Backend', 'Docs']);
     // A new area gets the first palette colour no other area uses.
-    expect(patchBody(fn).areas[2].color).toBe(PALETTE[0].hex);
+    expect(patchBody(fn).areas[2].color).toBe(AUTO_ORDER[0]!.hex);
   });
 
-  it('Archive sits next to the status and asks before archiving', async () => {
+  it('Archive sits in the Danger zone and asks before archiving', async () => {
     mount();
-    const general = await screen.findByRole('region', { name: 'General' });
-    const btn = within(general).getByRole('button', { name: 'Archive project' });
+    const zone = await screen.findByRole('region', { name: 'Danger zone' });
+    const btn = within(zone).getByRole('button', { name: 'Archive' });
     expect(btn).toHaveTextContent('Archive');
     await userEvent.click(btn);
     expect(screen.getByRole('dialog', { name: 'Archive Alpha?' })).toBeInTheDocument();

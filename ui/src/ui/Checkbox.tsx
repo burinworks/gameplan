@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 
 export interface CheckboxProps {
   checked: boolean;
-  /** `locked` = blocked by the previous to-do: not focusable, ignores clicks. */
+  /** `locked` = waits for a to-do it explicitly depends on: not focusable, ignores clicks. */
   state?: TodoState;
   tone?: 'ok' | 'review';
   onChange: (v: boolean) => void;

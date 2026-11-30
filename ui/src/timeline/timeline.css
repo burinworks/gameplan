@@ -78,10 +78,11 @@
 }
 /* Project: group rows 12px in, task rows 32px in, one line each */
 .tl--project .tl-group {
-  padding: 0 var(--gp-s14) 0 var(--gp-s12);
+  gap: var(--gp-s4);
+  padding: 0 var(--gp-s12) 0 var(--gp-s8);
 }
 .tl--project .tl-rowlabel {
-  padding: 0 var(--gp-s14) 0 var(--gp-s32);
+  padding: 0 var(--gp-s12) 0 calc(var(--gp-s32) + var(--gp-s4));
 }
 .tl-rowlabel.is-selected {
   background: var(--gp-rowSel);
@@ -142,17 +143,66 @@
 
 .tl-group {
   width: 100%;
+  color: var(--gp-text);
+}
+/* chevron: the only collapse control */
+.tl-gchev,
+.tl-gbtn,
+.tl-gdiamond,
+.tl--project .tl-rowtitle {
   border: 0;
+  padding: 0;
   background: none;
   font: inherit;
-  text-align: start;
+  color: inherit;
   cursor: pointer;
-  color: var(--gp-text);
-  transition: background var(--gp-fast);
 }
-.tl-group:hover {
+.tl-gchev {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--gp-chip);
+  height: var(--gp-chip);
+  border-radius: var(--gp-r6);
+  color: var(--gp-text3);
+}
+.tl-gchev:hover {
   background: var(--gp-sel);
 }
+/* group name button: diamond (milestone) or square (area) + name, opens the group in the pane */
+.tl-gbtn {
+  flex: 1;
+  min-width: 0;
+  height: var(--gp-control);
+  padding: 0 var(--gp-s6);
+  border-radius: var(--gp-r7);
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s8);
+  text-align: start;
+  transition: background var(--gp-fast);
+}
+.tl-gbtn:hover,
+.tl-gbtn.is-selected {
+  background: var(--gp-sel);
+}
+.tl-gsquare {
+  flex: none;
+  width: var(--gp-swatch);
+  height: var(--gp-swatch);
+  border-radius: var(--gp-r2);
+}
+.tl--project .tl-rowtitle {
+  height: var(--gp-control);
+  text-align: start;
+}
+.tl--project .tl-rowlabel.is-selected .tl-rowtitle {
+  font-weight: var(--gp-fw-medium);
+}
+.tl-gchev:focus-visible,
+.tl-gbtn:focus-visible,
+.tl-gdiamond:focus-visible,
+.tl--project .tl-rowtitle:focus-visible,
 .tl-group:focus-visible,
 .tl-bar:focus-visible {
   outline: none;
@@ -176,6 +226,7 @@
   color: var(--gp-text3);
   transition: transform var(--gp-fast);
 }
+/* the glyph points right (collapsed); open turns it down */
 .tl-chev.is-open {
   transform: rotate(90deg);
 }
@@ -300,12 +351,12 @@
 .tl-bar-label,
 .tl-pct,
 .tl-label-out,
-.tl-gname {
+.tl-gpct {
   z-index: calc(var(--gp-z-timeline) + 1);
 }
 /* free-standing text gets a soft halo in the surface colour so grid and risk lines stop short of the glyphs */
 .tl-label-out,
-.tl-gname,
+.tl-gpct,
 .tl-today-label {
   text-shadow:
     0 0 var(--gp-s2) var(--gp-panelSolid),
@@ -333,7 +384,7 @@
   height: var(--tl-bar-h);
   box-sizing: border-box;
   border-radius: var(--gp-r7);
-  background: color-mix(in srgb, var(--bar-color) var(--tint), transparent);
+  background: color-mix(in srgb, var(--bar-fill) var(--tint), transparent);
   display: flex;
   align-items: center;
   overflow: visible;
@@ -343,7 +394,7 @@
   transition: box-shadow var(--gp-fast);
 }
 .tl-bar.is-task {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-color) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-fill) 22%, transparent);
 }
 .tl-bar.is-draggable {
   cursor: grab;
@@ -352,9 +403,19 @@
   cursor: grabbing;
   z-index: 1;
 }
+/* milestone colour: a solid strip on the left edge, following the bar's radius */
+.tl-bar.is-task::before,
+.tl-bar.is-draft::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset var(--gp-bar-strip) 0 0 0 var(--bar-strip);
+  pointer-events: none;
+}
 .tl-bar.is-draft {
   background: none;
-  outline: 1px dashed var(--bar-color);
+  outline: 1px dashed var(--bar-fill);
   outline-offset: -1px;
 }
 .tl-bar.is-risk {
@@ -398,7 +459,7 @@
   bottom: 0;
   left: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--bar-color) var(--prog), transparent);
+  background: color-mix(in srgb, var(--bar-fill) var(--prog), transparent);
   pointer-events: none;
 }
 
@@ -422,9 +483,42 @@
   margin-left: 0;
 }
 .tl-bar-label {
-  flex: 1;
+  flex: 0 1 auto;
 }
-/* "40%" inside a task bar, at its right end (before the area strip) */
+/* bar badges (S4): P1 chip, executor glyph, star */
+.tl-badges {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gp-s4);
+  margin-right: var(--gp-s4);
+  color: var(--gp-text2);
+  pointer-events: none;
+}
+.tl-label-out .tl-badges {
+  margin: 0 0 0 var(--gp-s4);
+}
+.tl-badges [data-badge-important] {
+  color: var(--gp-text);
+}
+.tl-badge-p {
+  height: var(--gp-badgeH);
+  padding: 0 var(--gp-s4);
+  border-radius: var(--gp-r4);
+  font-size: var(--gp-fs-micro);
+  line-height: var(--gp-badgeH);
+  font-weight: var(--gp-fw-semibold);
+  color: var(--gp-text);
+  background: var(--gp-pill);
+  box-shadow: var(--gp-hairline);
+}
+.tl-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* "40%" inside a task bar, at its right end  */
 .tl-pct {
   position: relative;
   flex: none;
@@ -433,26 +527,14 @@
   font-size: var(--gp-fs-micro);
   line-height: var(--gp-lh-micro);
   font-weight: var(--gp-fw-semibold);
-  color: color-mix(in srgb, var(--gp-text) 62%, var(--bar-color));
-  pointer-events: none;
-}
-.tl-bar.has-area .tl-pct {
-  padding-right: var(--gp-s12);
-}
-/* area colour strip at the bar's end */
-.tl-area {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: var(--gp-s4);
-  border-start-end-radius: inherit;
-  border-end-end-radius: inherit;
+  color: color-mix(in srgb, var(--gp-text) 62%, var(--bar-fill));
   pointer-events: none;
 }
 
 .tl-label-out {
   position: absolute;
+  display: flex;
+  align-items: center;
   top: calc(var(--lane, 0) * var(--tl-pitch) + (var(--tl-pitch) - var(--gp-lh-meta)) / 2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -485,7 +567,7 @@
   height: var(--gp-diamond);
   margin: calc(var(--gp-diamond) / -2) calc(var(--gp-diamond) / -2) 0 0;
   border-radius: var(--gp-r2);
-  background: var(--bar-color);
+  background: var(--bar-fill);
   box-shadow: var(--gp-diamondHalo);
   transform: rotate(45deg);
   pointer-events: none;
@@ -500,23 +582,39 @@
   margin: calc(var(--gp-iconChip) / -2) 0 0 calc(var(--gp-iconChip) / -2);
   border-radius: var(--gp-r2);
   background: var(--bar-color);
+  box-shadow: var(--gp-diamondHalo);
   transform: rotate(45deg);
+  z-index: calc(var(--gp-z-timeline) + 1);
 }
 .tl-gdiamond.is-risk {
   box-shadow: var(--gp-riskRing);
 }
-/* the milestone's name beside its diamond */
-.tl-gname {
+/* group progress line: track = colour at 22% (28% dark), fill = solid colour for pct% */
+.tl-gline {
+  position: absolute;
+  top: 50%;
+  height: var(--gp-lineH);
+  margin-top: calc(var(--gp-lineH) / -2);
+  border-radius: var(--gp-lineR);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--line-color) var(--gp-line-track), transparent);
+  pointer-events: none;
+}
+.tl-gline-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--gp-lineR);
+  background: var(--line-color);
+}
+.tl-gpct {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--gp-fs-meta);
-  line-height: var(--gp-lh-meta);
-  font-weight: var(--gp-fw-medium);
+  font-size: var(--gp-fs-micro);
+  line-height: var(--gp-lh-micro);
+  font-weight: var(--gp-fw-semibold);
   color: var(--gp-text2);
+  white-space: nowrap;
   pointer-events: none;
 }
 /* milestone colour in the label column: a small rhombus, like the diamond on the track */

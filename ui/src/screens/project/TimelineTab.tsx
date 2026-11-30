@@ -1,15 +1,19 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useAddDependency, useProject, useReschedule, useSettings } from '../../api/hooks';
 import type { TreeTask } from '../../api/types';
 import { today as todayStr } from '../../app/today';
+import { areaColour } from '../../lib/areaColour';
 import { fmtDate } from '../../lib/format';
 import { useSearch } from 'wouter';
 import { parsePane } from '../../app/routes';
 import { usePaneNav } from '../../pane/Pane';
 import { weekStartOf, type Zoom } from '../../lib/timeline';
 import { useDraftBar } from '../../pane/draftBar';
-import { Timeline, type TLBar, type TLGroup, type TLLink, type TLRow } from '../../timeline/Timeline';
+import { onCentreRequest } from '../../timeline/focus';
+import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
+import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
+import { Button } from '../../ui';
 
 export type GroupBy = 'milestone' | 'area';
 
@@ -43,14 +47,40 @@ function saveCollapsed(slug: string, ids: string[]): void {
 const atRisk = (t: TreeTask): boolean => t.health === 'late' || t.health === 'conflict';
 const FALLBACK = 'var(--gp-accent)';
 
-export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { slug: string; zoom?: Zoom; groupBy?: GroupBy }) {
+const plural = (n: number): string => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+
+export function TimelineTab({
+  slug,
+  zoom = 'week',
+  view = DEFAULT_VIEW,
+  groupBy = view.groupBy,
+  readOnly = false,
+  onResetFilters,
+  timelineRef,
+}: {
+  slug: string;
+  zoom?: Zoom;
+  /** Filters and bar badges (S4); hidden tasks lose their rows and every link touching them. */
+  view?: ProjectView;
+  /** Overrides `view.groupBy`. */
+  groupBy?: GroupBy;
+  /** Archived project: no dragging, linking or quick task. */
+  readOnly?: boolean;
+  /** Clears the task filters (the quiet "Reset filters" when they hide everything). */
+  onResetFilters?: () => void;
+  /** Exposes the timeline's handle (Today, centre on a task) to the header. */
+  timelineRef?: Ref<TimelineHandle | null>;
+}) {
   const project = useProject(slug);
   const settings = useSettings();
   const reschedule = useReschedule();
   const addDependency = useAddDependency();
-  const { openTask, openNewTask, openNewMilestone } = usePaneNav();
+  const { openTask, openNewTask, openNewMilestone, openGroup } = usePaneNav();
   const pane = parsePane(useSearch());
   const selectedId = pane?.kind === 'task' ? pane.taskId : undefined;
+  const selectedGroupId = pane?.kind === 'group' && pane.group === groupBy ? pane.id : undefined;
+  const tl = useRef<TimelineHandle>(null);
+  useImperativeHandle(timelineRef, () => ({ scrollToToday: () => tl.current?.scrollToToday(), centreOn: (id: string) => tl.current?.centreOn(id) }), []);
   const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
   const draft = useDraftBar();
   const [stored, setStored] = useState(() => ({ slug, ids: loadCollapsed(slug) }));
@@ -72,6 +102,7 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
     const tree = project.data;
     if (!tree) return null;
     const taskIds = new Set<string>();
+    const shown = (t: TreeTask): boolean => matchesView(t, view);
     const milestoneIds = new Set<string>();
 
     const milestoneOf = new Map(tree.milestones.map((m) => [m.id, m]));
@@ -95,12 +126,17 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
                 label: t.title,
                 start: s,
                 end: e,
-                color: t.milestoneColor ?? m?.color ?? FALLBACK,
-                area: t.area?.color ?? undefined,
+                fill: t.area ? areaColour(t.area, tree.project.areas) : (t.milestoneColor ?? m?.color ?? FALLBACK),
+                strip: t.milestoneColor ?? m?.color ?? FALLBACK,
                 progress: t.progress.pct,
                 risk: risky,
                 pastMark: pastDue && groupBy === 'milestone' && m ? m.id : undefined,
                 draggable: true,
+                badges: {
+                  priority: view.show.priority ? t.priority.toUpperCase() : undefined,
+                  executor: view.show.executor ? t.executor : undefined,
+                  important: view.show.important && t.important,
+                },
               },
             ]
           : [];
@@ -116,31 +152,54 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
         const due = m.due ?? m.span.end ?? undefined;
         const late = m.health === 'late' || m.health === 'conflict' || m.tasks.some((t) => !!(m.due && t.end && t.end > m.due));
         const color = m.color ?? FALLBACK;
+        const isCollapsed = collapsed.includes(m.id);
+        const visible = m.tasks.filter(shown);
+        const lineStart = m.start ?? m.span.start;
+        const lineEnd = m.due ?? m.span.end;
+        const dueText = due ? fmtDate(due, now) : undefined;
         groups.push({
           id: m.id,
+          kind: 'milestone',
           label: m.name,
-          collapsed: collapsed.includes(m.id),
-          due: due ? fmtDate(due, now) : undefined,
+          collapsed: isCollapsed,
+          due: isCollapsed ? [plural(visible.length), dueText].filter(Boolean).join(' · ') : dueText,
           swatch: color,
           mark: due ? { id: m.id, date: due, color, risk: late } : undefined,
+          line: lineStart && lineEnd ? { start: lineStart, end: lineEnd, pct: m.taskPct ?? 0, color } : undefined,
         });
         milestoneIds.add(m.id);
-        for (const t of m.tasks) rows.push(taskRow(t, m.id, m.id));
+        for (const t of visible) rows.push(taskRow(t, m.id, m.id));
       }
     } else {
-      const all = tree.milestones.flatMap((m) => m.tasks.map((t) => ({ t, mid: m.id })));
+      const all = tree.milestones.flatMap((m) => m.tasks.filter(shown).map((t) => ({ t, mid: m.id })));
       const buckets = [...tree.project.areas.map((a) => ({ id: a.id, label: a.name })), { id: NO_AREA, label: 'No area' }];
       for (const b of buckets) {
         const ts = all.filter(({ t }) => (t.area?.id ?? NO_AREA) === b.id);
         if (!ts.length) continue;
         const area = tree.project.areas.find((a) => a.id === b.id);
-        groups.push({ id: b.id, label: b.label, collapsed: collapsed.includes(b.id), swatch: area?.color ?? undefined });
+        const color = area ? areaColour(area, tree.project.areas) : 'var(--gp-text3)';
+        const starts = ts.map(({ t }) => t.start ?? t.end).filter((d): d is string => !!d);
+        const ends = ts.map(({ t }) => t.end ?? t.start).filter((d): d is string => !!d);
+        const live = ts.filter(({ t }) => t.status !== 'cancelled');
+        const done = live.filter(({ t }) => t.status === 'done').length;
+        const isCollapsed = collapsed.includes(b.id);
+        const last = ends.length ? ends.reduce(maxDate) : undefined;
+        groups.push({
+          id: b.id,
+          kind: 'area',
+          label: b.label,
+          collapsed: isCollapsed,
+          due: isCollapsed && last ? `${plural(ts.length)} · ${fmtDate(last, now)}` : plural(ts.length),
+          swatch: color,
+          line: starts.length && last ? { start: starts.reduce(minDate), end: last, pct: live.length ? Math.round((done / live.length) * 100) : 0, color } : undefined,
+        });
         for (const { t, mid } of ts) rows.push(taskRow(t, b.id, mid));
       }
     }
 
     if (draft) {
       const g = draftGroup ?? groups[0]?.id;
+      const draftColour = (draft.milestoneId ? milestoneOf.get(draft.milestoneId)?.color : undefined) ?? tree.milestones[0]?.color ?? FALLBACK;
       const row: TLRow = {
         id: 'draft',
         label: 'Untitled task',
@@ -151,7 +210,8 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
             label: 'Untitled task',
             start: draft.start,
             end: draft.end,
-            color: (draft.milestoneId ? milestoneOf.get(draft.milestoneId)?.color : undefined) ?? tree.milestones[0]?.color ?? FALLBACK,
+            fill: draftColour,
+            strip: draftColour,
             progress: 0,
             risk: false,
             draggable: false,
@@ -170,7 +230,11 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
 
     const links: TLLink[] = [];
     for (const m of tree.milestones)
-      for (const t of m.tasks) for (const d of t.dependsOn) links.push({ fromId: d.id, toId: t.id, bad: d.bad });
+      for (const t of m.tasks) {
+        // Links touching a task the filters hide are dropped (before the timeline re-routes collapsed groups).
+        if (!taskIds.has(t.id)) continue;
+        for (const d of t.dependsOn) if (d.kind !== 'task' || taskIds.has(d.id)) links.push({ fromId: d.id, toId: t.id, bad: d.bad });
+      }
 
     const dated = rows.flatMap((r) => r.bars);
     const taskBars = dated.filter((b) => b.kind !== 'milestone');
@@ -179,27 +243,60 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
     const from = addDays(starts.length ? starts.reduce(minDate) : now, -7);
     const to = maxDate(addDays(ends.length ? ends.reduce(maxDate) : now, 14), addDays(now, 45));
     // Start on a week boundary so the first column is a full, labelled week.
-    return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: taskIds.size > 0 || !!draft };
-  }, [project.data, groupBy, collapsed, draft, now, weekStart]);
+    return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: tree.milestones.some((m) => m.tasks.length > 0) || !!draft, filteredOut: taskIds.size === 0 };
+  }, [project.data, groupBy, view, collapsed, draft, now, weekStart]);
+
+  // The group pane asks to centre a task: expand its group if it is collapsed, then centre once it is drawn.
+  const [pendingCentre, setPendingCentre] = useState<string | null>(null);
+  useEffect(
+    () =>
+      onCentreRequest((taskId) => {
+        const row = built?.rows.find((r) => r.id === taskId);
+        if (row?.group && collapsed.includes(row.group)) toggle(row.group);
+        setPendingCentre(taskId);
+      }),
+    [built, collapsed, toggle],
+  );
+  useEffect(() => {
+    if (!pendingCentre) return;
+    tl.current?.centreOn(pendingCentre);
+    setPendingCentre(null);
+  }, [pendingCentre, built]);
 
   if (!built) {
     return <section aria-label="Timeline" className="pj-body tl-host" />;
   }
   return (
     <section aria-label="Timeline" className="pj-body tl-host">
+      {built.hasTasks && built.filteredOut && (
+        <div className="pj-nomatch">
+          <span>No tasks match the filters</span>
+          {onResetFilters && <Button variant="quiet" label="Reset filters" onClick={onResetFilters} />}
+        </div>
+      )}
       <Timeline
+        ref={tl}
         key={`${slug}:${groupBy}:${zoom}`}
         variant="project"
         selectedId={selectedId}
+        selectedGroupId={selectedGroupId}
+        onOpenGroup={(id) => openGroup(slug, groupBy, id)}
+        onFocusTask={(id) => {
+          if (built.taskIds.has(id)) openTask(slug, id);
+        }}
         empty={
           built.hasTasks ? undefined : (
             <TimelineEmpty
               title="No tasks yet"
-              hint="Add a task, or set a milestone to aim for."
-              choices={[
-                { label: 'New task', visual: 'task', onClick: () => openNewTask(slug) },
-                { label: 'New milestone', visual: 'milestone', onClick: () => openNewMilestone(slug) },
-              ]}
+              hint={readOnly ? undefined : "Add a task, or set a milestone to aim for."}
+              choices={
+                readOnly
+                  ? undefined
+                  : [
+                      { label: 'New task', visual: 'task', onClick: () => openNewTask(slug) },
+                      { label: 'New milestone', visual: 'milestone', onClick: () => openNewMilestone(slug) },
+                    ]
+              }
             />
           )
         }
@@ -217,16 +314,24 @@ export function TimelineTab({ slug, zoom = 'week', groupBy = 'milestone' }: { sl
         onOpen={(id) => {
           if (built.taskIds.has(id)) openTask(slug, id);
         }}
-        onReschedule={(id, dates) => {
-          if (!built.taskIds.has(id)) return;
-          return reschedule.mutateAsync({ id, start: dates.start, end: dates.end });
-        }}
-        onLink={(fromId, toId) => {
-          // Dragging A's end onto B makes B depend on A. Milestones cannot depend on anything.
-          if (!built.taskIds.has(toId)) return;
-          if (built.taskIds.has(fromId)) addDependency.mutate({ fromTaskId: toId, taskId: fromId });
-          else if (built.milestoneIds.has(fromId)) addDependency.mutate({ fromTaskId: toId, milestoneId: fromId });
-        }}
+        onReschedule={
+          readOnly
+            ? undefined
+            : (id, dates) => {
+                if (!built.taskIds.has(id)) return;
+                return reschedule.mutateAsync({ id, start: dates.start, end: dates.end });
+              }
+        }
+        onLink={
+          readOnly
+            ? undefined
+            : (fromId, toId) => {
+                // Dragging A's end onto B makes B depend on A. Milestones cannot depend on anything.
+                if (!built.taskIds.has(toId)) return;
+                if (built.taskIds.has(fromId)) addDependency.mutate({ fromTaskId: toId, taskId: fromId });
+                else if (built.milestoneIds.has(fromId)) addDependency.mutate({ fromTaskId: toId, milestoneId: fromId });
+              }
+        }
       />
     </section>
   );

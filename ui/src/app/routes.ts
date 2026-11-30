@@ -12,6 +12,8 @@ export const paths = {
   /** Project settings page (`/p/:slug/settings`). */
   projectSettings: (slug: string) => `/p/${enc(slug)}/settings`,
   project: (slug: string, tab: ProjectTab = 'timeline') => `/p/${enc(slug)}/${tab}`,
+  /** An archived project, read-only (`?archived=1`). */
+  archivedProject: (slug: string) => `/p/${enc(slug)}?archived=1`,
   /** Project route with the task pane open (`?task=<id>`). */
   task: (slug: string, taskId: string, tab: ProjectTab = 'timeline') => `${paths.project(slug, tab)}?task=${enc(taskId)}`,
   /** Project route with the new-task pane open. */
@@ -24,12 +26,15 @@ export const paths = {
   },
   /** Project route with the new-milestone pane open. */
   newMilestone: (slug: string, tab: ProjectTab = 'timeline') => `${paths.project(slug, tab)}?new=milestone`,
+  /** Project route with a milestone or area open in the pane (`?milestone=<id>` / `?area=<id>`). */
+  group: (slug: string, kind: 'milestone' | 'area', id: string, tab: ProjectTab = 'timeline') => `${paths.project(slug, tab)}?${kind}=${enc(id)}`,
 };
 
 export type PaneState =
   | { kind: 'task'; taskId: string }
   | { kind: 'newTask'; milestoneId?: string; title?: string; inboxId?: string }
-  | { kind: 'newMilestone' };
+  | { kind: 'newMilestone' }
+  | { kind: 'group'; group: 'milestone' | 'area'; id: string };
 
 /** Reads the pane state out of a query string (with or without leading `?`). */
 export function parsePane(search: string): PaneState | null {
@@ -39,13 +44,18 @@ export function parsePane(search: string): PaneState | null {
   const n = q.get('new');
   if (n === 'task') return { kind: 'newTask', milestoneId: q.get('milestone') ?? undefined, title: q.get('title') ?? undefined, inboxId: q.get('inbox') ?? undefined };
   if (n === 'milestone') return { kind: 'newMilestone' };
+  if (n) return null;
+  const ms = q.get('milestone');
+  if (ms) return { kind: 'group', group: 'milestone', id: ms };
+  const area = q.get('area');
+  if (area) return { kind: 'group', group: 'area', id: area };
   return null;
 }
 
 /** Query string without any pane params (leading `?` included when non-empty). */
 export function stripPane(search: string): string {
   const q = new URLSearchParams(search);
-  for (const k of ['task', 'new', 'milestone', 'title', 'inbox']) q.delete(k);
+  for (const k of ['task', 'new', 'milestone', 'area', 'title', 'inbox']) q.delete(k);
   const s = q.toString();
   return s ? `?${s}` : '';
 }

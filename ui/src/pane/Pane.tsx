@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { navigate as browserNavigate } from 'wouter/use-browser-location';
 import { useLocation, useSearch } from 'wouter';
 import { isTab, parsePane, paths, stripPane, type ProjectTab } from '../app/routes';
+import { GroupPaneRoute } from './GroupPane';
 import { NewMilestone } from './NewMilestone';
 import { NewTask } from './NewTask';
 import { TaskPane } from './TaskPane';
@@ -26,6 +27,7 @@ export function usePaneNav() {
     openTask: (slug: string, id: string) => navigate(paths.task(slug, id, tabOf(loc))),
     openNewTask: (slug: string, opts: { milestoneId?: string; title?: string; inboxId?: string } = {}) => navigate(paths.newTask(slug, { ...opts, tab: tabOf(loc) })),
     openNewMilestone: (slug: string) => navigate(paths.newMilestone(slug, tabOf(loc))),
+    openGroup: (slug: string, kind: 'milestone' | 'area', id: string) => navigate(paths.group(slug, kind, id, tabOf(loc))),
   };
 }
 
@@ -35,17 +37,18 @@ export function openTask(slug: string, id: string): void {
 }
 
 /** The 344px right-hand pane. Renders only when a pane query param is present. */
-export function Pane({ slug }: { slug: string }) {
+export function Pane({ slug, readOnly }: { slug: string; readOnly?: boolean }) {
   const search = useSearch();
   const state = parsePane(search);
-  if (!state) return null;
+  if (!state || (readOnly && (state.kind === 'newTask' || state.kind === 'newMilestone'))) return null;
   return (
     <aside className="gp-pane" aria-label="Details">
-      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} />}
+      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} />}
       {state.kind === 'newTask' && (
         <NewTask key={`${state.milestoneId}|${state.title}|${state.inboxId}`} slug={slug} milestoneId={state.milestoneId} title={state.title} inboxId={state.inboxId} />
       )}
       {state.kind === 'newMilestone' && <NewMilestone slug={slug} />}
+      {state.kind === 'group' && <GroupPaneRoute key={`${state.group}:${state.id}`} slug={slug} kind={state.group} id={state.id} />}
     </aside>
   );
 }

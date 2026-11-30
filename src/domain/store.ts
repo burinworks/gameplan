@@ -85,6 +85,8 @@ export interface ConfigureProjectInput {
 
 export interface MilestoneInput {
   name: string;
+  /** First day; must be on or before `due` when both are set. */
+  start?: string | null;
   due?: string | null;
   status?: MilestoneStatus;
   description?: string | null;
@@ -124,7 +126,7 @@ export type TaskFields = Partial<{
   milestoneId: string;
 }>;
 
-export type MilestoneFields = Partial<{ name: string; due: string | null; status: MilestoneStatus; description: string | null; color: string }>;
+export type MilestoneFields = Partial<{ name: string; start: string | null; due: string | null; status: MilestoneStatus; description: string | null; color: string }>;
 
 export type ProjectFields = Partial<{
   name: string;
@@ -141,6 +143,20 @@ export type ProjectFields = Partial<{
 /** Milestone colours, handed out in order within a project. */
 export const MILESTONE_PALETTE = ['#6E7CF5', '#D9892B', '#3FA796', '#B66AD0', '#7A8B99', '#E07A5F', '#4E9BD6', '#9AA24A'];
 
+/**
+ * Fills the gaps of a list of colours (null = none yet) with the first palette colour no other entry
+ * uses, in list order, the way milestones get theirs. Past eight, the palette wraps.
+ */
+export function autoColours(colours: (string | null)[]): string[] {
+  const used = colours.filter((c): c is string => !!c).map((c) => hexColor(c).toLowerCase());
+  return colours.map((c) => {
+    if (c) return hexColor(c);
+    const free = MILESTONE_PALETTE.find((p) => !used.includes(p.toLowerCase())) ?? MILESTONE_PALETTE[used.length % MILESTONE_PALETTE.length]!;
+    used.push(free.toLowerCase());
+    return free;
+  });
+}
+
 const PALETTE = ['#2F6BF0', '#E5484D', '#30A46C', '#F76B15', '#8E4EC6', '#12A594', '#D6409F', '#FFB224'];
 
 const TASK_COLS: Record<keyof TaskFields, string> = {
@@ -156,7 +172,7 @@ const TASK_COLS: Record<keyof TaskFields, string> = {
   labels: 'labels_json',
   milestoneId: 'milestone_id',
 };
-const MILESTONE_COLS: Record<keyof MilestoneFields, string> = { name: 'name', due: 'due', status: 'status', description: 'description', color: 'color' };
+const MILESTONE_COLS: Record<keyof MilestoneFields, string> = { name: 'name', start: '"start"', due: 'due', status: 'status', description: 'description', color: 'color' };
 const PROJECT_COLS: Record<keyof ProjectFields, string> = {
   name: 'name',
   color: 'color',
@@ -216,6 +232,10 @@ export function checkLogText(raw: unknown): string {
 export function checkResumeNote(note: string): void {
   if (/[\r\n]/.test(note)) throw new GameplanError('invalid', 'a resume note is one line — no line breaks');
   if (note.length > 200) throw new GameplanError('invalid', `a resume note is at most 200 characters (got ${note.length})`);
+}
+
+export function checkMilestoneStart(start: string | null, due: string | null): void {
+  if (start !== null && due !== null && start > due) throw new GameplanError('invalid', 'Start must be on or before the due date');
 }
 
 export function checkSpan(start: string | null, end: string | null): void {
@@ -455,6 +475,26 @@ export class Store {
     return r.project_id;
   }
 
+  // ---------- archived projects are read-only ----------
+
+  /** Every write inside a project calls this first; only restoring the project itself is allowed. */
+  assertProjectWritable(projectId: string): void {
+    const r = this.q('SELECT archived_at FROM projects WHERE id = ?').get(projectId) as { archived_at: string | null } | undefined;
+    if (r?.archived_at) throw new GameplanError('conflict', 'Project is archived — unarchive it first');
+  }
+
+  guardMilestone(id: string): void {
+    this.assertProjectWritable(this.projectIdOfMilestone(id));
+  }
+
+  guardTask(id: string): void {
+    this.assertProjectWritable(this.projectIdOfTask(id));
+  }
+
+  private guardTodo(id: string): void {
+    this.guardTask(this.todo(id, { archived: true }).taskId);
+  }
+
   private nextOrd(table: string, parentCol: string | null, parentId: string | null): number {
     const r = (
       parentCol
@@ -529,11 +569,12 @@ export class Store {
         now,
       );
       const seen = new Set<string>();
+      const colours = autoColours(areaList.map((a) => a.color ?? null));
       areaList.forEach((a, i) => {
         const an = text('area name', a.name);
         if (seen.has(an.toLowerCase())) throw new GameplanError('invalid', `duplicate area "${an}"`);
         seen.add(an.toLowerCase());
-        this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), id, an, a.color ?? null, i);
+        this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), id, an, colours[i]!, i);
       });
       const p = this.projectById(id);
       this.record(c, {
@@ -569,7 +610,8 @@ export class Store {
 
   configureProject(ctx: Ctx, slug: string, input: ConfigureProjectInput): Project {
     return this.write(ctx, (c) => {
-      const p = this.project(slug);
+      const p = this.project(slug, { archived: true });
+      this.assertProjectWritable(p.id);
       const fields: ProjectFields = {};
       if (input.name !== undefined) fields.name = text('name', input.name);
       if (input.color !== undefined) fields.color = input.color;
@@ -632,14 +674,12 @@ export class Store {
       this.q('UPDATE tasks SET area_id = NULL WHERE area_id = ?').run(a.id);
       this.q('DELETE FROM areas WHERE id = ?').run(a.id);
     }
+    // Every area ends up with a colour: one sent or kept wins, the rest take the next unused palette colour.
+    const colours = autoColours(list.map((a) => (a.id && a.color === undefined ? byId.get(a.id)!.color : (a.color ?? null))));
     list.forEach((a, i) => {
       const name = a.name.trim();
-      if (a.id) {
-        const old = byId.get(a.id)!;
-        this.q('UPDATE areas SET name = ?, color = ?, ord = ? WHERE id = ?').run(name, a.color === undefined ? old.color : a.color, i, a.id);
-      } else {
-        this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), projectId, name, a.color ?? null, i);
-      }
+      if (a.id) this.q('UPDATE areas SET name = ?, color = ?, ord = ? WHERE id = ?').run(name, colours[i]!, i, a.id);
+      else this.q('INSERT INTO areas(id, project_id, name, color, ord) VALUES (?,?,?,?,?)').run(newId('ar'), projectId, name, colours[i]!, i);
     });
     const before = current.map((a) => ({ id: a.id, name: a.name, color: a.color }));
     const after = this.areasOf(projectId).map((a) => ({ id: a.id, name: a.name, color: a.color }));
@@ -653,16 +693,21 @@ export class Store {
 
   createMilestone(ctx: Ctx, slug: string, input: MilestoneInput): Milestone {
     return this.write(ctx, (c) => {
-      const p = this.project(slug);
+      const p0 = this.project(slug, { archived: true });
+      this.assertProjectWritable(p0.id);
+      const p = p0;
       const name = text('name', input.name);
+      const start = optDate('start', input.start);
       const due = optDate('due', input.due);
+      checkMilestoneStart(start, due);
       const status = input.status === undefined ? 'planned' : oneOf('status', input.status, MILESTONE_STATUS);
       const color = input.color === undefined ? this.nextMilestoneColor(p.id) : hexColor(input.color);
       const id = newId('ms');
-      this.q('INSERT INTO milestones(id, project_id, name, due, status, description, color, ord, created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(
+      this.q('INSERT INTO milestones(id, project_id, name, "start", due, status, description, color, ord, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(
         id,
         p.id,
         name,
+        start,
         due,
         status,
         input.description ?? null,
@@ -670,7 +715,7 @@ export class Store {
         this.nextOrd('milestones', 'project_id', p.id),
         this.clock.now(),
       );
-      this.record(c, { entity: 'milestone', entityId: id, projectId: p.id, label: name, kind: 'created', after: { name, due, status, color } });
+      this.record(c, { entity: 'milestone', entityId: id, projectId: p.id, label: name, kind: 'created', after: { name, start, due, status, color } });
       return this.milestone(id);
     });
   }
@@ -684,10 +729,13 @@ export class Store {
 
   updateMilestone(ctx: Ctx, id: string, patch: Partial<MilestoneInput>): Milestone {
     return this.write(ctx, (c) => {
-      this.milestone(id);
+      this.guardMilestone(id);
+      const cur = this.milestone(id);
       const f: MilestoneFields = {};
       if (patch.name !== undefined) f.name = text('name', patch.name);
+      if (patch.start !== undefined) f.start = optDate('start', patch.start);
       if (patch.due !== undefined) f.due = optDate('due', patch.due);
+      if (f.start !== undefined || f.due !== undefined) checkMilestoneStart(f.start !== undefined ? f.start : cur.start, f.due !== undefined ? f.due : cur.due);
       if (patch.status !== undefined) f.status = oneOf('status', patch.status, MILESTONE_STATUS);
       if (patch.description !== undefined) f.description = patch.description;
       if (patch.color !== undefined) f.color = hexColor(patch.color);
@@ -720,11 +768,16 @@ export class Store {
 
   createTask(ctx: Ctx, milestoneId: string, input: CreateTaskInput): Task {
     return this.write(ctx, (c) => {
+      this.guardMilestone(milestoneId);
       const m = this.milestone(milestoneId);
       const p = this.projectById(m.projectId);
       const title = text('title', input.title);
-      const start = optDate('start', input.start);
-      const end = optDate('end', input.end);
+      let start = optDate('start', input.start);
+      let end = optDate('end', input.end);
+      if (input.start === undefined && input.end === undefined && m.start) {
+        const today = this.today();
+        start = end = m.start > today ? m.start : today;
+      }
       checkSpan(start, end);
       const areaId = this.resolveArea(p.id, input.area);
       const priority = input.priority === undefined ? p.defaultPriority : oneOf('priority', input.priority, PRIORITY);
@@ -764,6 +817,7 @@ export class Store {
     if (isAgent(ctx.actor) && (patch.start !== undefined || patch.end !== undefined))
       throw new GameplanError('invalid', 'Agents change dates with reschedule_task (it records a reason and can cascade), not update_task.');
     return this.write(ctx, (c) => {
+      this.guardTask(id);
       const t = this.task(id);
       const projectId = this.projectIdOfTask(id);
       const f: TaskFields = {};
@@ -853,6 +907,7 @@ export class Store {
     const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim() : null;
     if (note !== null) checkResumeNote(note);
     return this.write(ctx, (c) => {
+      this.guardTask(id);
       const t = this.task(id);
       if (t.status !== 'review') throw new GameplanError('invalid', `task "${t.title}" is ${t.status}, not waiting for review`);
       const next: TaskStatus = decision === 'accept' ? 'done' : 'doing';
@@ -877,7 +932,10 @@ export class Store {
   /** Appends an entry to the task's execution log (newest entry = what Home shows). */
   addLogEntry(ctx: Ctx, taskId: string, textIn: string): LogEntry {
     const text = checkLogText(textIn);
-    return this.write(ctx, (c) => this.insertLog(c, taskId, text));
+    return this.write(ctx, (c) => {
+      this.guardTask(taskId);
+      return this.insertLog(c, taskId, text);
+    });
   }
 
   /** Low-level: insert + `log_added`. */
@@ -905,6 +963,7 @@ export class Store {
     const text = checkLogText(textIn);
     return this.write(ctx, (c) => {
       const e = this.logEntry(id);
+      this.guardTask(e.taskId);
       this.assertOwnLog(c, e);
       if (e.text === text) return e;
       const at = this.clock.now();
@@ -926,6 +985,7 @@ export class Store {
   deleteLogEntry(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
       const e = this.logEntry(id);
+      this.guardTask(e.taskId);
       this.assertOwnLog(c, e);
       const at = this.clock.now();
       this.q('UPDATE task_log SET deleted_at = ? WHERE id = ?').run(at, id);
@@ -961,6 +1021,7 @@ export class Store {
     const n = note === null ? null : note.trim() || null;
     if (n !== null) checkResumeNote(n);
     return this.write(ctx, (c) => {
+      this.guardTask(taskId);
       this.task(taskId);
       if (n !== null) this.insertLog(c, taskId, n);
       return this.task(taskId);
@@ -988,6 +1049,7 @@ export class Store {
     });
     return this.write(ctx, (c) => {
       for (const it of list) {
+        this.guardTask(it.taskId);
         const t = this.task(it.taskId);
         if (t.status !== 'todo' && t.status !== 'doing') throw new GameplanError('invalid', `task "${t.title}" is ${t.status} — only open tasks (todo, doing) can be planned`);
       }
@@ -1067,17 +1129,14 @@ export class Store {
   /** A new open to-do reopens a task that was done or in review (`reopen: false` for creation, where the status is the caller's). */
   addTodos(ctx: Ctx, taskId: string, items: TodoInput[], opts: { reopen?: boolean } = {}): Todo[] {
     return this.write(ctx, (c) => {
+      this.guardTask(taskId);
       const t = this.task(taskId);
       const projectId = this.projectIdOfTask(taskId);
       if (!Array.isArray(items) || !items.length) throw new GameplanError('invalid', 'to-dos must be a non-empty array');
-      const existing = this.todosOf(taskId);
       const ids = items.map(() => newId('td'));
+      // To-dos are free-order: one waits for another only when `after` says so.
       const afters = items.map((it, i) => {
-        if (it.after === undefined) {
-          if (i > 0) return [ids[i - 1]!];
-          const last = existing.at(-1);
-          return last ? [last.id] : [];
-        }
+        if (it.after === undefined) return [];
         if (!Array.isArray(it.after)) throw new GameplanError('invalid', 'to-do after must be an array of indices');
         return it.after.map((j) => {
           if (!Number.isInteger(j) || j < 0 || j >= items.length || j === i)
@@ -1099,6 +1158,7 @@ export class Store {
 
   updateTodo(ctx: Ctx, id: string, patch: { title?: string; after?: string[] }): Todo {
     return this.write(ctx, (c) => {
+      this.guardTodo(id);
       const td = this.todo(id);
       const projectId = this.projectIdOfTask(td.taskId);
       const before: Record<string, unknown> = {};
@@ -1133,6 +1193,7 @@ export class Store {
 
   setTodoDone(ctx: Ctx, id: string, done: boolean): Todo {
     return this.write(ctx, (c) => {
+      this.guardTodo(id);
       const td = this.todo(id);
       if (td.done === done) return td;
       this.applyTodoDone(c, id, done);
@@ -1144,6 +1205,28 @@ export class Store {
       else if (!done && (t.status === 'done' || t.status === 'review')) next = 'doing';
       if (next) this.patchTask(c, t.id, { status: next });
       return this.todo(id);
+    });
+  }
+
+  /**
+   * Soft-deletes a to-do (archive) and drops it from its siblings' `after`. Removing the last open
+   * to-do of a `doing` task finishes the task the way ticking it would.
+   */
+  removeTodo(ctx: Ctx, id: string): void {
+    this.write(ctx, (c) => {
+      this.guardTodo(id);
+      const td = this.todo(id);
+      const t = this.task(td.taskId);
+      this.applyArchive(c, 'todo', id);
+      const projectId = this.projectIdOfTask(t.id);
+      for (const sib of this.todosOf(t.id)) {
+        if (!sib.after.includes(id)) continue;
+        const next = sib.after.filter((a) => a !== id);
+        this.q('UPDATE todos SET after_json = ? WHERE id = ?').run(JSON.stringify(next), sib.id);
+        this.record(c, { entity: 'todo', entityId: sib.id, projectId, label: sib.title, kind: 'updated', before: { after: sib.after }, after: { after: next } });
+      }
+      const rest = this.todosOf(t.id);
+      if (!td.done && t.status === 'doing' && rest.length > 0 && rest.every((x) => x.done)) this.patchTask(c, t.id, { status: this.routeStatus(c, 'done') });
     });
   }
 
@@ -1197,6 +1280,7 @@ export class Store {
     if (!sp) throw new GameplanError('invalid', `cannot reorder "${entity}"`);
     if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) throw new GameplanError('invalid', 'ids must be a non-empty list without duplicates');
     this.write(ctx, (c) => {
+      if (entity !== 'project') this.assertProjectWritable(this.projectIdOfEntity(entity, ids[0]!));
       const archivedCol = entity === 'area' ? '' : ' AND archived_at IS NULL';
       const parents = new Set<string | null>();
       for (const id of ids) {
@@ -1218,6 +1302,15 @@ export class Store {
       const { projectId, label } = this.parentInfo(entity, parent);
       this.record(c, { entity, entityId: parent ?? 'root', projectId, label, kind: 'reordered', before: { ids: siblings }, after: { ids: order } });
     });
+  }
+
+  private projectIdOfEntity(entity: Exclude<ReorderEntity, 'project'>, id: string): string {
+    if (entity === 'milestone') return this.projectIdOfMilestone(id);
+    if (entity === 'task') return this.projectIdOfTask(id);
+    if (entity === 'todo') return this.projectIdOfTask(this.todo(id, { archived: true }).taskId);
+    const r = this.q('SELECT project_id FROM areas WHERE id = ?').get(id) as { project_id: string } | undefined;
+    if (!r) throw new GameplanError('not_found', `area ${id} not found`);
+    return r.project_id;
   }
 
   /** Low-level: set ord by list (for revert). */
@@ -1244,6 +1337,7 @@ export class Store {
 
   addDependency(ctx: Ctx, fromTaskId: string, target: DependencyTarget): Dependency {
     return this.write(ctx, (c) => {
+      this.guardTask(fromTaskId);
       const from = this.task(fromTaskId);
       const toTaskId = 'taskId' in target ? target.taskId : null;
       const toMilestoneId = 'milestoneId' in target ? target.milestoneId : null;
@@ -1278,6 +1372,7 @@ export class Store {
   removeDependency(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
       const d = this.dependency(id);
+      this.guardTask(d.fromTaskId);
       const from = this.task(d.fromTaskId, { archived: true });
       const toLabel = d.toTaskId ? this.task(d.toTaskId, { archived: true }).title : this.milestone(d.toMilestoneId!, { archived: true }).name;
       this.q('DELETE FROM dependencies WHERE id = ?').run(id);
@@ -1338,6 +1433,7 @@ export class Store {
 
   attach(ctx: Ctx, taskId: string, input: AttachInput): Attachment {
     return this.write(ctx, (c) => {
+      this.guardTask(taskId);
       const t = this.task(taskId);
       const role = oneOf('role', input.role, ATTACHMENT_ROLE);
       const url = text('url', input.url);
@@ -1397,6 +1493,7 @@ export class Store {
 
   detach(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
+      this.guardTask(this.attachment(id, { archived: true }).taskId);
       const a = this.attachment(id);
       const now = this.clock.now();
       this.q('UPDATE attachments SET archived_at = ? WHERE id = ?').run(now, id);
@@ -1409,6 +1506,65 @@ export class Store {
         before: { archivedAt: null },
         after: { archivedAt: now, taskId: a.taskId, url: a.url },
       });
+    });
+  }
+
+  /** Edit an attachment's title and/or url. A new url re-runs the kind/ref inference. */
+  updateAttachment(ctx: Ctx, id: string, patch: { title?: string | null; url?: string }): Attachment {
+    return this.write(ctx, (c) => {
+      const a0 = this.attachment(id, { archived: true });
+      this.guardTask(a0.taskId);
+      const a = this.attachment(id);
+      const t = this.task(a.taskId);
+      const next = { title: a.title, url: a.url, kind: a.kind as AttachmentKind, ref: a.ref };
+      if (patch.url !== undefined && patch.url !== a.url) {
+        const url = text('url', patch.url);
+        if (this.q('SELECT 1 FROM attachments WHERE task_id = ? AND url = ? AND id <> ?').get(a.taskId, url, id))
+          throw new GameplanError('conflict', 'This task already has that link');
+        const old = inferAttachment(a.url);
+        const inferred = inferAttachment(url);
+        next.url = url;
+        next.kind = inferred.kind;
+        next.ref = inferred.ref;
+        // An automatic title follows the url; one the user wrote stays.
+        if (patch.title === undefined && (a.title === null || a.title === old.title)) next.title = inferred.title;
+      }
+      if (patch.title !== undefined && patch.title !== null && typeof patch.title !== 'string') throw new GameplanError('invalid', 'title must be a string or null');
+      if (patch.title !== undefined) next.title = patch.title === null || !patch.title.trim() ? null : patch.title.trim();
+      const before = { title: a.title, url: a.url, kind: a.kind, ref: a.ref };
+      if (same(before, next)) return a;
+      this.q('UPDATE attachments SET title = ?, url = ?, kind = ?, ref = ? WHERE id = ?').run(next.title, next.url, next.kind, next.ref, id);
+      this.record(c, { entity: 'attachment', entityId: id, projectId: this.projectIdOfTask(a.taskId), label: next.title ?? next.url, kind: 'updated', before, after: { ...next, taskId: a.taskId, task: t.title } });
+      return this.attachment(id);
+    });
+  }
+
+  // ---------- delete project ----------
+
+  /**
+   * Hard delete, `you` only. Needs the project's exact name as confirmation. Removes everything under it
+   * (and dependencies other projects had on it); leaves one `project_deleted` event that cannot be reverted.
+   */
+  deleteProject(ctx: Ctx, slug: string, confirm: string): void {
+    if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'Only you can delete a project.');
+    this.write(ctx, (c) => {
+      const p = this.project(slug, { archived: true });
+      if (typeof confirm !== 'string' || confirm !== p.name) throw new GameplanError('invalid', 'Type the project name to confirm');
+      const tasks = 'SELECT t.id FROM tasks t JOIN milestones m ON m.id = t.milestone_id WHERE m.project_id = ?';
+      const ms = 'SELECT id FROM milestones WHERE project_id = ?';
+      const run = (sql: string, ...args: string[]): void => void this.q(sql).run(...args);
+      run(`DELETE FROM task_log WHERE task_id IN (${tasks})`, p.id);
+      run(`DELETE FROM todos WHERE task_id IN (${tasks})`, p.id);
+      run(`DELETE FROM attachments WHERE task_id IN (${tasks})`, p.id);
+      this.q(`DELETE FROM dependencies WHERE from_task_id IN (${tasks}) OR to_task_id IN (${tasks}) OR to_milestone_id IN (${ms})`).run(p.id, p.id, p.id);
+      run(`DELETE FROM day_plan_items WHERE task_id IN (${tasks})`, p.id);
+      run(`DELETE FROM tasks WHERE milestone_id IN (${ms})`, p.id);
+      run('DELETE FROM milestones WHERE project_id = ?', p.id);
+      run('DELETE FROM areas WHERE project_id = ?', p.id);
+      run('DELETE FROM events WHERE project_id = ?', p.id);
+      run('DELETE FROM projects WHERE id = ?', p.id);
+      this.pending = this.pending.filter((e) => e.projectId !== p.id);
+      this.record(c, { entity: 'project', entityId: p.id, projectId: null, label: p.name, kind: 'project_deleted' });
     });
   }
 
@@ -1425,6 +1581,7 @@ export class Store {
         this.record(c, { entity: e, entityId: eid, projectId: info.projectId, label: info.label, kind: 'archived', before: { archivedAt: null }, after: { archivedAt: now } });
       };
       const info = this.entityInfo(entity, id);
+      if (entity !== 'project') this.assertProjectWritable(info.projectId);
       if (info.archivedAt) throw new GameplanError('conflict', `${entity} "${info.label}" is already archived`);
       one(entity, id);
       if (entity === 'project') {
@@ -1440,8 +1597,10 @@ export class Store {
 
   /** Restores the entity and the children archived in the same batch. */
   restore(ctx: Ctx, entity: ArchivableEntity, id: string): void {
+    if (entity === 'project' && isAgent(ctx.actor) && !this.settings().agents_can_archive) throw new GameplanError('forbidden', 'Only you can unarchive a project');
     this.write(ctx, (c) => {
       const info = this.entityInfo(entity, id);
+      if (entity !== 'project') this.assertProjectWritable(info.projectId);
       if (!info.archivedAt) throw new GameplanError('conflict', `${entity} "${info.label}" is not archived`);
       const ev = this.q("SELECT batch_id FROM events WHERE entity = ? AND entity_id = ? AND kind = 'archived' ORDER BY rowid DESC LIMIT 1").get(entity, id) as
         | { batch_id: string }

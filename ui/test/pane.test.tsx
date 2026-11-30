@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Router, useSearch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -10,6 +10,9 @@ import { htmlToMd, mdToHtml } from '../src/pane/markdown';
 import { NewMilestone } from '../src/pane/NewMilestone';
 import { NewTask } from '../src/pane/NewTask';
 import { TaskPane } from '../src/pane/TaskPane';
+import { readFileSync } from 'node:fs';
+import paneCss from '../src/pane/task-pane.css?raw';
+import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
 import { projectTree, taskDetail, todo, treeTask } from './fixtures/pane';
 
@@ -26,6 +29,7 @@ function mount(ui: ReactNode, routes: Record<string, unknown>) {
       <Router hook={hook} searchHook={searchHook}>
         {ui}
         <Probe />
+        <Toaster />
       </Router>
     </QueryClientProvider>,
   );
@@ -50,6 +54,8 @@ const taskRoutes = (over: Parameters<typeof taskDetail>[0] = {}) => ({
 });
 
 describe('TaskPane', () => {
+  const edit = async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+
   it('review task: Accept posts accept', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ status: 'review' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
@@ -76,7 +82,7 @@ describe('TaskPane', () => {
 
   it('non-review task has no review bar', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
-    await screen.findByLabelText('Title');
+    await screen.findByRole('button', { name: 'Edit task' });
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   });
 
@@ -87,7 +93,7 @@ describe('TaskPane', () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/tasks/t1/log': logEntry('l9', 'x') });
     await openLog();
     const input = screen.getByRole('textbox', { name: 'Add to the execution log' });
-    expect(input).toHaveAttribute('placeholder', 'What did you do / where did you stop…');
+    expect(input).toHaveAttribute('placeholder', 'Where did you stop?');
     fireEvent.change(input, { target: { value: 'Stopped at the dry run' } });
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
     expect(bodies(fetchMock, 'POST', '/api/tasks/t1/log')).toEqual([]);
@@ -162,6 +168,7 @@ describe('TaskPane', () => {
 
   it('the title is a field with a "Task name" placeholder', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
     expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveAttribute('placeholder', 'Task name');
   });
 
@@ -184,21 +191,69 @@ describe('TaskPane', () => {
     expect(screen.getByText('0 / 2')).toBeInTheDocument();
   });
 
-  const group = (name: string) => within(screen.getByRole('group', { name }));
+  it('free-order to-dos: any open to-do can be ticked, whatever its position; only a to-do with an open dependency is locked and sits in a later block', async () => {
+    const todos = [
+      todo({ id: 'd1', title: 'First', state: 'open' }),
+      todo({ id: 'd2', title: 'Second', state: 'open', ord: 1 }),
+      todo({ id: 'd3', title: 'Third', state: 'locked', ord: 2, after: ['d1'] }),
+    ];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos }));
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    const second = await screen.findByRole('checkbox', { name: 'Second' });
+    expect(second).not.toHaveAttribute('aria-disabled');
+    expect(second).toHaveAttribute('tabindex', '0');
+    expect(second.closest('li')).not.toHaveClass('is-locked');
+    fireEvent.click(second);
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d2')).toEqual([{ done: true }]));
+    expect(screen.getByRole('checkbox', { name: 'Third' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText(/Waits for/)).toBeNull();
+    expect(screen.getByText('Third').closest('[data-todo]')).toHaveAttribute('data-block', '1');
+    expect(screen.getByText('Second').closest('[data-todo]')).toHaveAttribute('data-block', '0');
+  });
 
-  it('Next day on Start moves the whole task (length kept), no cascade', async () => {
+  it.each([
+    ['To-dos', /To-dos/],
+    ['Execution log', /Execution log/],
+  ])('the pencil on the %s tab opens the edit form', async (_name, tabName) => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    fireEvent.click(await screen.findByRole('tab', { name: tabName }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Draft the spec');
+    expect(screen.queryByRole('tablist')).toBeNull();
+  });
+
+  it('E on the To-dos tab opens the edit form; e typed in a field is text; Esc cancels back to the tabs', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.keyDown(document.body, { key: 'e' });
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    fireEvent.keyDown(title, { key: 'e' });
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull());
+    expect(screen.getByRole('tablist')).toBeInTheDocument();
+  });
+
+  const group = (name: string) => within(screen.getByRole('group', { name }));
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+
+  it('Next day on Start moves the whole task (length kept); Save reschedules without cascade', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
-    await screen.findByLabelText('Title');
+    await edit();
     fireEvent.click(group('Start').getByRole('button', { name: 'Next day' }));
+    expect(bodies(fetchMock, 'POST', '/api/tasks/t1/reschedule')).toEqual([]);
+    save();
     await waitFor(() =>
       expect(bodies(fetchMock, 'POST', '/api/tasks/t1/reschedule')).toEqual([{ start: '2026-11-21', end: '2026-11-26', cascade: false }]),
     );
+    expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([]);
   });
 
   it('Next day on End changes only the end', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
-    await screen.findByLabelText('Title');
+    await edit();
     fireEvent.click(group('End').getByRole('button', { name: 'Next day' }));
+    save();
     await waitFor(() =>
       expect(bodies(fetchMock, 'POST', '/api/tasks/t1/reschedule')).toEqual([{ start: '2026-11-20', end: '2026-11-26', cascade: false }]),
     );
@@ -206,9 +261,10 @@ describe('TaskPane', () => {
 
   it('picking a start day in the calendar keeps the length', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
-    await screen.findByLabelText('Title');
+    await edit();
     fireEvent.click(group('Start').getByRole('button', { name: /Nov 20/ }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Start calendar' })).getByRole('button', { name: /Nov 27/ }));
+    save();
     await waitFor(() =>
       expect(bodies(fetchMock, 'POST', '/api/tasks/t1/reschedule')).toEqual([{ start: '2026-11-27', end: '2026-12-02', cascade: false }]),
     );
@@ -216,66 +272,87 @@ describe('TaskPane', () => {
 
   it('End cannot go before Start: Previous day is disabled at the start date', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ start: '2026-11-25', end: '2026-11-25' }));
-    await screen.findByLabelText('Title');
+    await edit();
     expect(group('End').getByRole('button', { name: 'Previous day' })).toBeDisabled();
   });
 
-  it('Priority and Done by are attribute rows that patch', async () => {
+  it('every changed attribute goes in one PATCH on Save, then the pane is back to reading', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
-    await screen.findByRole('radiogroup', { name: 'Priority' });
+    await edit();
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    fireEvent.change(title, { target: { value: 'Draft the spec, v2' } });
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Priority' })).getByRole('radio', { name: 'P1' }));
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Done by' })).getByRole('radio', { name: 'AI' }));
-    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ priority: 'p1' }, { executor: 'ai' }]));
+    fireEvent.click(await screen.findByRole('button', { name: 'Area: None' }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Frontend' }));
+    expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([]);
+    save();
+    await waitFor(() =>
+      expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ title: 'Draft the spec, v2', area: 'Frontend', priority: 'p1', executor: 'ai' }]),
+    );
+    expect(bodies(fetchMock, 'POST', '/api/tasks/t1/reschedule')).toEqual([]);
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull());
+    expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
 
-  it('Details holds Context and Deliverables; Context saves Markdown on blur', async () => {
+  it('Save task is disabled until something changes; Enter in the title saves', async () => {
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
+    expect(screen.getByRole('button', { name: 'Save task' })).toBeDisabled();
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([]);
+    fireEvent.change(title, { target: { value: 'Renamed' } });
+    expect(screen.getByRole('button', { name: 'Save task' })).toBeEnabled();
+    fireEvent.keyDown(title, { key: 'Enter' });
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ title: 'Renamed' }]));
+  });
+
+  it('Context is part of the form: the description goes in the PATCH on Save', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ description: 'Hello **world**' }));
-    const ctx = await screen.findByRole('textbox', { name: 'Description' });
+    await edit();
+    const ctx = await screen.findByRole('textbox', { name: 'Context' });
     expect(ctx.innerHTML).toContain('<strong>world</strong>');
-    const sections = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
-    expect(sections).toEqual(expect.arrayContaining(['Attributes', 'Context', 'Deliverables']));
-    expect(sections).not.toContain('To-do');
-    fireEvent.focus(ctx);
     ctx.textContent = 'Plain note';
     fireEvent.input(ctx);
-    fireEvent.blur(ctx);
+    save();
     await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ description: 'Plain note' }]));
   });
 
-  it('adds a to-do from the one-line row: Enter adds and keeps focus', async () => {
-    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/tasks/t1/todos': [] });
-    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
-    const add = await screen.findByRole('textbox', { name: 'Add a to-do' });
-    add.focus();
-    fireEvent.change(add, { target: { value: 'Write docs' } });
-    fireEvent.keyDown(add, { key: 'Enter' });
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toEqual([{ todos: [{ title: 'Write docs' }] }]));
-    expect((add as HTMLInputElement).value).toBe('');
-    expect(add).toHaveFocus();
-  });
-
-  it('a refused title save restores the server value', async () => {
+  it('a refused save shows the engine message in the form and keeps it open with the edits', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, {
       ...taskRoutes(),
-      'PATCH /api/tasks/t1': () => new Response(JSON.stringify({ error: { code: 'forbidden', message: 'no' } }), { status: 403 }),
+      'PATCH /api/tasks/t1': () => Response.json({ error: { code: 'invalid', message: 'title is too long' } }, { status: 400 }),
     });
-    const title = (await screen.findByLabelText('Title')) as HTMLTextAreaElement;
-    fireEvent.focus(title);
+    await edit();
+    const title = screen.getByRole('textbox', { name: 'Title' });
     fireEvent.change(title, { target: { value: 'Rejected' } });
-    fireEvent.keyDown(title, { key: 'Enter' });
-    fireEvent.blur(title);
-    await waitFor(() => expect(title.value).toBe('Draft the spec'));
+    save();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Title is too long');
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Rejected');
+    expect(screen.getByRole('button', { name: 'Save task' })).toBeEnabled();
   });
 
-  it('an agent update while the title is focused does not change it', async () => {
+  it('an agent update while the form is open does not change what is being edited', async () => {
     const { qc } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
     const title = (await screen.findByLabelText('Title')) as HTMLInputElement;
-    fireEvent.focus(title);
     fireEvent.change(title, { target: { value: 'My edit' } });
     act(() => {
       qc.setQueryData(['task', 't1'], taskDetail({ title: 'Agent rename' }));
     });
     expect(title.value).toBe('My edit');
+  });
+
+  it('a field the user did not touch is not sent back over an agent change', async () => {
+    const { qc, fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
+    act(() => {
+      qc.setQueryData(['task', 't1'], taskDetail({ title: 'Agent rename' }));
+    });
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Priority' })).getByRole('radio', { name: 'P3' }));
+    save();
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ priority: 'p3' }]));
   });
 
   it('Archive shows Task archived with Undo that restores', async () => {
@@ -285,30 +362,36 @@ describe('TaskPane', () => {
     expect(bodies(fetchMock, 'POST', '/api/archive')).toEqual([{ entity: 'task', id: 't1' }]);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/restore')).toEqual([{ entity: 'task', id: 't1' }]));
-    expect(await screen.findByLabelText('Title')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Draft the spec' })).toBeInTheDocument();
   });
 
   it('shows deliverables: short sha, PR number with state, ticket key', async () => {
     const att = (id: string, kind: string, extra: object) => ({ id, taskId: 't1', role: 'deliverable', kind, title: null, url: `https://github.com/o/r/${id}`, ref: null, state: null, actor: null, at: '', archivedAt: null, ...extra });
     mount(
       <TaskPane taskId="t1" slug="acme" />,
-      taskRoutes({ deliverables: [att('c', 'commit', { ref: 'abcdef1234' }), att('p', 'pr', { ref: '#12', state: 'open' }), att('k', 'ticket', { ref: 'ENG-4' })] as never }),
+      taskRoutes({ deliverables: [att('c', 'commit', { ref: 'abcdef1234', title: 'Bump version', actor: 'ai:Codex' }), att('p', 'pr', { ref: '#12', state: 'open' }), att('k', 'ticket', { ref: 'ENG-4' })] as never }),
     );
-    expect(await screen.findByText('abcdef1')).toBeInTheDocument();
-    expect(screen.getByText('#12')).toBeInTheDocument();
-    expect(screen.getByText('open')).toBeInTheDocument();
-    expect(screen.getByText('ENG-4')).toBeInTheDocument();
+    const list = within(await screen.findByRole('list', { name: 'Deliverables' }));
+    const rows = list.getAllByRole('listitem').map((li) => li.textContent);
+    expect(rows[0]).toContain('Bump version');
+    expect(rows[0]).toContain('abcdef1 · Codex');
+    expect(rows[1]).toContain('PR #12 · open');
+    expect(rows[2]).toContain('ENG-4');
   });
 
-  it('adds a dependency from the same-project picker', async () => {
+  it('adds a dependency from the same-project picker on Save', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/dependencies': {} });
+    await edit();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add dependency' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Write tests' }));
+    expect(screen.getByText('Write tests', { selector: '.gp-tp__dep-title' })).toBeInTheDocument();
+    expect(bodies(fetchMock, 'POST', '/api/dependencies')).toEqual([]);
+    save();
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/dependencies')).toEqual([{ fromTaskId: 't1', taskId: 't2' }]));
   });
 
-  it('Depends on offers other milestones being done (not its own) and removes any chip', async () => {
+  it('Depends on offers other milestones being done (not its own) and removes any chip on Save', async () => {
     const dependsOn = [
       { depId: 'dep1', id: 't2', title: 'Write tests', kind: 'task', bad: false },
       { depId: 'dep2', id: 'm2', title: 'Launch', kind: 'milestone', bad: false },
@@ -318,62 +401,65 @@ describe('TaskPane', () => {
       'DELETE /api/dependencies/dep1': { ok: true },
       'DELETE /api/dependencies/dep2': { ok: true },
     });
+    await edit();
     expect(await screen.findByText('Launch done')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Launch done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Write tests' }));
     const deletes = () => fetchMock.mock.calls.filter(([, i]) => i?.method === 'DELETE').map(([u]) => new URL(String(u), 'http://x').pathname);
-    await waitFor(() => expect(deletes()).toEqual(['/api/dependencies/dep2', '/api/dependencies/dep1']));
+    expect(deletes()).toEqual([]);
+    save();
+    await waitFor(() => expect(deletes().sort()).toEqual(['/api/dependencies/dep1', '/api/dependencies/dep2']));
   });
 
   it('picking "<milestone> done" adds a milestone dependency', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/dependencies': {} });
+    await edit();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add dependency' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
     expect(screen.queryByRole('menuitem', { name: 'Beta done' })).toBeNull(); // its own milestone: a loop
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch done' }));
+    save();
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/dependencies')).toEqual([{ fromTaskId: 't1', milestoneId: 'm2' }]));
   });
 
-  it('Blocks is editable from the blocker side: remove', async () => {
+  it('the edit form has no Blocks, Deliverables, tabs or status chip; reading shows Blocks', async () => {
     const blocks = [{ depId: 'dep7', id: 't2', title: 'Write tests', kind: 'task', bad: false }];
-    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ blocks: blocks as never }), 'DELETE /api/dependencies/dep7': { ok: true } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Write tests' }));
-    await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => i?.method === 'DELETE' && String(u).endsWith('/api/dependencies/dep7'))).toBe(true));
-  });
-
-  it('Blocks "Add" makes another task depend on this one', async () => {
-    const tree = projectTree();
-    tree.milestones[0]!.tasks.push(treeTask({ id: 't3', title: 'Ship docs' }));
-    const blocks = [{ depId: 'dep7', id: 't2', title: 'Write tests', kind: 'task', bad: false }];
-    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ blocks: blocks as never }), '/api/projects/acme': tree, 'POST /api/dependencies': {} });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a task this blocks' })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Add a task this blocks' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Ship docs' }));
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/dependencies')).toEqual([{ fromTaskId: 't3', taskId: 't1' }]));
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ blocks: blocks as never }));
+    expect(await screen.findByText('Blocks')).toBeInTheDocument();
+    await edit();
+    expect(screen.queryByText('Blocks')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Deliverables' })).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Important' })).toBeNull();
+    expect(screen.queryByText('Doing')).toBeNull();
   });
 
   it('Depends on is hidden when there is nothing to depend on', async () => {
     const tree = projectTree();
     tree.milestones = [{ ...tree.milestones[0]!, tasks: [treeTask()] }];
     mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), '/api/projects/acme': tree });
+    await edit();
     await screen.findByRole('button', { name: /^Milestone: Beta/ });
     expect(screen.queryByText('Depends on')).toBeNull();
   });
 
-  it('Milestone select: "Add new…" opens a popover that creates the milestone and moves the task to it', async () => {
+  it('Milestone select: "Add new…" creates the milestone and selects it; Save moves the task', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/projects/acme/milestones': { id: 'm9', name: 'Docs' } });
+    await edit();
     fireEvent.click(await screen.findByRole('button', { name: 'Milestone: Beta' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add new…' }));
     const pop = within(screen.getByRole('dialog', { name: 'New milestone' }));
     fireEvent.change(pop.getByRole('textbox', { name: 'Milestone name' }), { target: { value: 'Docs' } });
     fireEvent.click(pop.getByRole('button', { name: 'Create milestone' }));
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toHaveLength(1));
-    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ milestoneId: 'm9' }]));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New milestone' })).toBeNull());
+    save();
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ milestoneId: 'm9' }]));
   });
 
-  it('Area select: "Add new…" adds the area to the project and sets it', async () => {
+  it('Area select: "Add new…" adds the area to the project; Save sets it', async () => {
     const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'PATCH /api/projects/acme': {} });
+    await edit();
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/projects/acme'))).toBe(true));
     fireEvent.click(await screen.findByRole('button', { name: 'Area: None' }));
     await screen.findByRole('menuitemradio', { name: 'Frontend' });
@@ -382,19 +468,24 @@ describe('TaskPane', () => {
     fireEvent.change(input, { target: { value: 'Backend' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/projects/acme')).toEqual([{ areas: [{ id: 'a1', name: 'Frontend' }, { name: 'Backend' }] }]));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save task' })).toBeEnabled());
+    save();
     await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([{ area: 'Backend' }]));
   });
 
-  it('"Add new…" is cancelled with Escape', async () => {
+  it('"Add new…" is cancelled with Escape, and that Escape does not cancel the form', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
     fireEvent.click(await screen.findByRole('button', { name: 'Area: None' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add new…' }));
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'New area' }), { key: 'Escape' });
     expect(screen.getByRole('button', { name: 'Area: None' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
   });
 
   it('the date popover stays inside the window at the right edge and follows scrolling', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
     const value = (await screen.findByRole('group', { name: 'End' })).querySelector('button')!;
     let left = 1300;
     value.getBoundingClientRect = () => ({ left, right: left + 150, top: 300, bottom: 330, width: 150, height: 30, x: left, y: 300, toJSON: () => ({}) }) as DOMRect;
@@ -423,6 +514,7 @@ describe('TaskPane', () => {
 
   it('the date popover flips above the field when there is no room below', async () => {
     mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await edit();
     const value = (await screen.findByRole('group', { name: 'Start' })).querySelector('button')!;
     value.getBoundingClientRect = () => ({ left: 1100, right: 1250, top: 800, bottom: 830, width: 150, height: 30, x: 1100, y: 800, toJSON: () => ({}) }) as DOMRect;
     const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
@@ -434,6 +526,136 @@ describe('TaskPane', () => {
     } finally {
       if (oh) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', oh);
     }
+  });
+});
+
+describe('Task edit form: the same form as New task', () => {
+  const formShape = () => {
+    const form = screen.getByRole('region', { name: /^(New|Edit) task$/ });
+    return {
+      keys: [...form.querySelectorAll('.gp-tp__grid .gp-tp__key')].map((k) => k.textContent),
+      sections: within(form).getAllByRole('region').map((r) => r.getAttribute('aria-label')),
+      buttons: within(form.querySelector('.gp-tp__foot') as HTMLElement).getAllByRole('button').map((b) => b.textContent),
+      title: within(form).getByRole('textbox', { name: 'Title' }).getAttribute('placeholder'),
+    };
+  };
+  const dependsOn = [{ depId: 'dep1', id: 't2', title: 'Write tests', kind: 'task', bad: false }];
+
+  it('edit and New task have the same rows, sections and footer; only the button label differs', async () => {
+    mount(<NewTask slug="acme" milestoneId="m1" />, { '/api/projects/acme': projectTree() });
+    await screen.findByRole('button', { name: 'Milestone: Beta' });
+    const create = formShape();
+    cleanup();
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ dependsOn: dependsOn as never }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    await screen.findByRole('button', { name: 'Milestone: Beta' });
+    const edit = formShape();
+    expect(create.keys).toEqual(['Milestone', 'Area', 'Start', 'End', 'Length', 'Priority', 'Done by', 'Depends on']);
+    expect(edit.keys).toEqual(create.keys);
+    expect(edit.sections).toEqual(create.sections);
+    expect(edit.title).toEqual(create.title);
+    expect(create.buttons).toEqual(['Cancel', 'Create task']);
+    expect(edit.buttons).toEqual(['Cancel', 'Save task']);
+  });
+
+  it('Cancel goes back to reading without a request', async () => {
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Nope' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('heading', { name: 'Draft the spec' })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method && i.method !== 'GET')).toEqual([]);
+  });
+
+  it('to-dos are edited inline like in New task: rename, add, remove go out on Save', async () => {
+    const todos = [todo({ id: 'd1', title: 'First' }), todo({ id: 'd2', title: 'Second', ord: 1 })];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes({ todos }),
+      'PATCH /api/todos/d1': {},
+      'DELETE /api/todos/d2': { ok: true },
+      'POST /api/tasks/t1/todos': [{ id: 'd3' }],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    const first = screen.getByRole('textbox', { name: 'To-do 1' });
+    expect(first).toHaveValue('First');
+    fireEvent.change(first, { target: { value: 'First, renamed' } });
+    const second = screen.getByRole('textbox', { name: 'To-do 2' });
+    fireEvent.change(second, { target: { value: '' } });
+    fireEvent.keyDown(second, { key: 'Backspace' });
+    expect(screen.queryByRole('textbox', { name: 'To-do 2' })).toBeNull();
+    const add = screen.getByRole('textbox', { name: 'Add a to-do' });
+    fireEvent.change(add, { target: { value: 'Third' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    expect(screen.getByRole('textbox', { name: 'To-do 2' })).toHaveValue('Third');
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method && i.method !== 'GET')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toEqual([{ todos: [{ title: 'Third' }] }]));
+    expect(bodies(fetchMock, 'PATCH', '/api/todos/d1')).toEqual([{ title: 'First, renamed' }]);
+    expect(bodies(fetchMock, 'DELETE', '/api/todos/d2')).toHaveLength(1);
+    expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toEqual([]);
+  });
+
+  it('to-dos show in the same blocks as the To-dos tab; a new one joins the last block', async () => {
+    const todos = [todo({ id: 'd1', title: 'First' }), todo({ id: 'd2', title: 'Second', ord: 1, after: ['d1'], state: 'locked' })];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes({ todos }),
+      'POST /api/tasks/t1/todos': [{ id: 'd3' }],
+      'PATCH /api/todos/d3': {},
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    const form = screen.getByRole('region', { name: 'To-do' });
+    expect(form.querySelectorAll('.gp-todos__gap')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'To-do 2' }).closest('li')).toHaveAttribute('data-block', '1');
+    const add = screen.getByRole('textbox', { name: 'Add a to-do' });
+    fireEvent.change(add, { target: { value: 'Third' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    expect(screen.getByRole('textbox', { name: 'To-do 3' }).closest('li')).toHaveAttribute('data-block', '1');
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d3')).toEqual([{ after: ['d1'] }]));
+    expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toEqual([{ todos: [{ title: 'Third' }] }]);
+  });
+
+  it('context links: remove an existing one and add one, sent on Save', async () => {
+    const ctx = { id: 'c1', taskId: 't1', role: 'context', kind: 'link', title: 'Spec', url: 'https://x.io/spec', ref: null, state: null, actor: null, at: '', archivedAt: null };
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes({ context: [ctx] as never }),
+      'DELETE /api/attachments/c1': { ok: true },
+      'POST /api/tasks/t1/attachments': { id: 'c2' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Spec' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+    const url = screen.getByRole('textbox', { name: 'Link address' });
+    fireEvent.change(url, { target: { value: 'https://example.com/notes' } });
+    fireEvent.keyDown(url, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/attachments')).toEqual([{ role: 'context', url: 'https://example.com/notes' }]));
+    expect(bodies(fetchMock, 'DELETE', '/api/attachments/c1')).toHaveLength(1);
+  });
+
+  it('a retry after a partial failure does not repeat what was saved', async () => {
+    let fail = true;
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes(),
+      'POST /api/tasks/t1/todos': [{ id: 'd9' }],
+      'POST /api/dependencies': () => (fail ? Response.json({ error: { code: 'invalid', message: 'dependency cycle: a → b' } }, { status: 400 }) : {}),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New name' } });
+    const add = screen.getByRole('textbox', { name: 'Add a to-do' });
+    fireEvent.change(add, { target: { value: 'One more' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add dependency' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Write tests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Would create a loop');
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/dependencies')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull());
+    expect(bodies(fetchMock, 'PATCH', '/api/tasks/t1')).toHaveLength(1);
+    expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toHaveLength(1);
   });
 });
 
@@ -607,7 +829,10 @@ describe('Milestone popover (New task)', () => {
     const el = screen.getByRole('dialog', { name: 'New milestone' });
     expect(el.parentElement).toBe(document.body);
     expect(pop.getByRole('textbox', { name: 'Milestone name' })).toHaveFocus();
-    expect(pop.getByRole('radio', { name: 'Teal' })).toBeChecked(); // Indigo and Amber are taken
+    fireEvent.click(pop.getByRole('button', { name: 'Milestone colour' }));
+    expect(within(screen.getByRole('dialog', { name: 'Milestone colour' })).getByRole('radio', { name: 'Current colour' })).toBeChecked(); // next free auto colour (Teal)
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Milestone colour' }), { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'New milestone' })).toBeInTheDocument();
     expect(pop.getByRole('radio', { name: 'Planned' })).toBeChecked();
     fireEvent.click(within(pop.getByRole('group', { name: 'Milestone due' })).getAllByRole('button')[0]!);
     const cal = await screen.findByRole('dialog', { name: 'Milestone due calendar' });
@@ -618,11 +843,14 @@ describe('Milestone popover (New task)', () => {
     const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" />, routes());
     const pop = await open();
     fireEvent.change(pop.getByRole('textbox', { name: 'Milestone name' }), { target: { value: ' Docs ' } });
-    fireEvent.click(pop.getByRole('radio', { name: 'Coral' }));
+    fireEvent.click(pop.getByRole('button', { name: 'Milestone colour' }));
+    fireEvent.mouseDown(screen.getByRole('radio', { name: 'Red' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Red' }));
+    expect(screen.getByRole('dialog', { name: 'New milestone' })).toBeInTheDocument();
     fireEvent.click(pop.getByRole('radio', { name: 'Active' }));
     fireEvent.click(within(pop.getByRole('group', { name: 'Milestone due' })).getByRole('button', { name: 'Next day' }));
     fireEvent.click(pop.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Docs', due: addDays(lastDue(), 1), color: '#E07A5F', status: 'active' }]));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Docs', due: addDays(lastDue(), 1), color: '#E66E68', status: 'active' }]));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New milestone' })).toBeNull());
   });
 
@@ -711,6 +939,364 @@ describe('NewMilestone', () => {
     fireEvent.keyDown(name, { key: 'Enter', ctrlKey: true });
     await new Promise((r) => setTimeout(r, 80));
     expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toHaveLength(1);
+  });
+});
+
+describe('Task pane: edit mode, durations, deliverables, to-do menu, log (QA round 1)', () => {
+  const att = (id: string, extra: object = {}) => ({ id, taskId: 't1', role: 'deliverable', kind: 'pr', title: 'Release workflow', url: `https://github.com/o/r/pull/41`, ref: '#41', state: 'merged', actor: null, at: '', archivedAt: null, ...extra });
+
+  it('opens read-only: title is text; "Edit task" opens the form, Cancel goes back', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    expect(await screen.findByRole('heading', { name: 'Draft the spec' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
+    expect(screen.getByRole('region', { name: 'Edit task' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Draft the spec');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit task' })).toBeInTheDocument();
+  });
+
+  it('the header shows the milestone name', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    expect(await screen.findByText('Beta', { selector: '.gp-tp__crumb-name' })).toBeInTheDocument();
+  });
+
+  it('a to-do checkbox works while not editing', async () => {
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos: [todo({ id: 'd1', title: 'First', state: 'next' })] }));
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'First' }));
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d1')).toEqual([{ done: true }]));
+    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+  });
+
+  it('Esc in edit mode leaves edit mode and keeps the pane; the next Esc reaches the app', async () => {
+    const closed = vi.fn();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closed();
+    window.addEventListener('keydown', onKey);
+    try {
+      mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+      expect(closed).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(closed).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', onKey);
+    }
+  });
+
+  it('the e key opens the form when focus is not in a field; it never throws edits away', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    await screen.findByRole('button', { name: 'Edit task' });
+    fireEvent.keyDown(document.body, { key: 'e' });
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    fireEvent.keyDown(title, { key: 'e' });
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'e' });
+    expect(screen.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+  });
+
+  it('read-only Details lists Milestone, Area, Start, End, Priority, Done by, Depends on, Blocks; no length text', async () => {
+    const dependsOn = [{ depId: 'dep1', id: 't2', title: 'Write tests', kind: 'task', bad: false }];
+    const blocks = [{ depId: 'dep2', id: 't3', title: 'Ship docs', kind: 'task', bad: false }];
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ dependsOn: dependsOn as never, blocks: blocks as never, priority: 'p1', executor: 'ai' }));
+    const grid = await screen.findByRole('region', { name: 'Attributes' });
+    expect(within(grid).getAllByRole('term').map((t) => t.textContent)).toEqual(['Milestone', 'Area', 'Start', 'End', 'Priority', 'Done by', 'Depends on', 'Blocks']);
+    const values = within(grid).getAllByRole('definition').map((d) => d.textContent);
+    expect(values).toEqual(['Beta', 'None', 'Fri, Nov 20', 'Wed, Nov 25', 'P1', 'AI', 'Write tests', 'Ship docs']);
+    expect(grid.textContent).not.toMatch(/days?\b/);
+    expect(screen.queryByRole('button', { name: 'Remove Write tests' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Link' })).toBeNull();
+  });
+
+  it('read-only Context renders the description as text', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ description: 'Hello **world**' }));
+    const ctx = await screen.findByRole('region', { name: 'Context' });
+    expect(ctx.querySelector('strong')?.textContent).toBe('world');
+    expect(within(ctx).queryByRole('textbox')).toBeNull();
+  });
+
+  it('edit mode: Length 7d sets end = start + 6; none is selected when the dates match no preset', async () => {
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }));
+    const len = within(screen.getByRole('radiogroup', { name: 'Length' }));
+    expect(len.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
+    fireEvent.click(len.getByRole('radio', { name: '7d' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/reschedule')).toEqual([{ start: '2026-11-20', end: '2026-11-26', cascade: false }]));
+  });
+
+  it('adding a deliverable posts role deliverable', async () => {
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes(), 'POST /api/tasks/t1/attachments': att('a9') });
+    const add = await screen.findByPlaceholderText('Add a link, commit or PR…');
+    fireEvent.change(add, { target: { value: 'github.com/o/r/pull/41' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/attachments')).toEqual([{ role: 'deliverable', url: 'https://github.com/o/r/pull/41' }]));
+  });
+
+  it('empty Deliverables keeps its one line and the add field', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes());
+    const sec = await screen.findByRole('region', { name: 'Deliverables' });
+    expect(within(sec).getByText('Commits, pull requests and files land here when the work ships.')).toBeInTheDocument();
+    expect(within(sec).getByPlaceholderText('Add a link, commit or PR…')).toBeInTheDocument();
+  });
+
+  it('editing a deliverable PATCHes /api/attachments/<id>; Esc cancels', async () => {
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ deliverables: [att('a1')] as never }), 'PATCH /api/attachments/a1': att('a1') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Release workflow' }));
+    let title = screen.getByRole('textbox', { name: 'Link title' });
+    expect(title).toHaveFocus();
+    fireEvent.change(title, { target: { value: 'Nope' } });
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(screen.queryByRole('textbox', { name: 'Link title' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Release workflow' }));
+    title = screen.getByRole('textbox', { name: 'Link title' });
+    fireEvent.change(title, { target: { value: 'Release workflow with provenance' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Link URL' }), { target: { value: 'https://github.com/o/r/pull/42' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/attachments/a1')).toEqual([{ title: 'Release workflow with provenance', url: 'https://github.com/o/r/pull/42' }]));
+    expect(bodies(fetchMock, 'PATCH', '/api/attachments/a1')).toHaveLength(1);
+  });
+
+  it('removing a deliverable shows "Deliverable removed" with Undo; it is detached when the Undo expires', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+        ...taskRoutes({ deliverables: [att('a1'), att('a2', { title: 'Second', url: 'https://x.io/2' })] as never }),
+        'DELETE /api/attachments/a1': { ok: true },
+        'DELETE /api/attachments/a2': { ok: true },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Release workflow' }));
+      expect(screen.getByText('Deliverable removed')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByText('Release workflow')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Second' }));
+      expect(bodies(fetchMock, 'DELETE', '/api/attachments/a2')).toEqual([]);
+      act(() => {
+        vi.advanceTimersByTime(6100);
+      });
+      await waitFor(() => expect(bodies(fetchMock, 'DELETE', '/api/attachments/a2')).toHaveLength(1));
+      expect(bodies(fetchMock, 'DELETE', '/api/attachments/a1')).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('context links can be removed in the edit form only', async () => {
+    const ctx = att('c1', { role: 'context', kind: 'link', title: 'Spec', url: 'https://x.io/spec', ref: null, state: null });
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ context: [ctx] as never }));
+    await screen.findByText('Spec');
+    expect(screen.queryByRole('button', { name: 'Remove Spec' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
+    expect(screen.getByRole('button', { name: 'Remove Spec' })).toBeInTheDocument();
+  });
+
+  it('the to-do … menu offers Rename, Depends on…, Remove', async () => {
+    const todos = [todo({ id: 'd1', title: 'First', state: 'next' }), todo({ id: 'd2', title: 'Second', ord: 1 })];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ todos }), 'PATCH /api/todos/d2': {} });
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'To-do actions' })[1]!);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Rename', 'Depends on…', 'Remove']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    const input = screen.getByRole('textbox', { name: 'Rename to-do' });
+    fireEvent.change(input, { target: { value: 'Second, renamed' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d2')).toEqual([{ title: 'Second, renamed' }]));
+  });
+
+  it('to-do Depends on… toggles another to-do in "after"', async () => {
+    const todos = [todo({ id: 'd1', title: 'First', state: 'next' }), todo({ id: 'd2', title: 'Second', ord: 1 })];
+    const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ todos }), 'PATCH /api/todos/d2': {} });
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'To-do actions' })[1]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Depends on…' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Second depends on' })).getByRole('button', { name: 'First' }));
+    await waitFor(() => expect(bodies(fetchMock, 'PATCH', '/api/todos/d2')).toEqual([{ after: ['d1'] }]));
+  });
+
+  it('to-do Depends on… rolls the toggle back when the engine refuses', async () => {
+    const todos = [todo({ id: 'd1', title: 'First', state: 'next' }), todo({ id: 'd2', title: 'Second', ord: 1 })];
+    const refuse = () => Response.json({ error: { code: 'conflict', message: 'cycle' } }, { status: 409 });
+    mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ todos }), 'PATCH /api/todos/d2': refuse });
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'To-do actions' })[1]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Depends on…' }));
+    const btn = within(screen.getByRole('group', { name: 'Second depends on' })).getByRole('button', { name: 'First' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute('aria-pressed', 'false'));
+  });
+
+  it('to-do Remove shows Undo, then DELETEs when it expires', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, { ...taskRoutes({ todos: [todo({ id: 'd1', title: 'First' })] }), 'DELETE /api/todos/d1': { ok: true } });
+      fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'To-do actions' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      expect(screen.getByText('To-do removed')).toBeInTheDocument();
+      expect(bodies(fetchMock, 'DELETE', '/api/todos/d1')).toEqual([]);
+      act(() => {
+        vi.advanceTimersByTime(6100);
+      });
+      await waitFor(() => expect(bodies(fetchMock, 'DELETE', '/api/todos/d1')).toHaveLength(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('box-shadow rings use tokens, not raw widths', () => {
+    const css = readFileSync('ui/src/pane/task-pane.css', 'utf8');
+    expect(css).toContain('box-shadow');
+    const raw = [...css.matchAll(/box-shadow:([^;]*);/g)].map((m) => m[1]!).filter((v) => /(^|[\s(-])(?!1px)\d*\.?\d+px/.test(v));
+    expect(raw).toEqual([]);
+  });
+
+  it('the log … button is visible without hover', async () => {
+    const style = document.createElement('style');
+    style.textContent = paneCss;
+    document.head.appendChild(style);
+    try {
+      mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ log: [{ id: 'l1', text: 'One', by: 'you', at: '2026-11-27T10:00:00.000Z', editedAt: null }] }));
+      fireEvent.click(await screen.findByRole('tab', { name: /Execution log/ }));
+      const btn = screen.getByRole('button', { name: 'Entry actions' });
+      for (let el: HTMLElement | null = btn; el; el = el.parentElement) expect(getComputedStyle(el).opacity || '1').toBe('1');
+      expect(paneCss).not.toMatch(/\.gp-log__more\s*\{[^}]*opacity:\s*0/);
+    } finally {
+      style.remove();
+    }
+  });
+
+  it('readOnly: no Edit button; to-dos, log and deliverables cannot be changed', async () => {
+    const todos = [todo({ id: 'd1', title: 'First', state: 'next' })];
+    mount(<TaskPane taskId="t1" slug="acme" readOnly />, {
+      '/api/tasks/t1': taskDetail({ todos, deliverables: [att('a1')] as never, log: [{ id: 'l1', text: 'One', by: 'you', at: '2026-11-27T10:00:00.000Z', editedAt: null }] }),
+      '/api/projects/acme': projectTree(),
+    });
+    expect(await screen.findByRole('heading', { name: 'Draft the spec' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit task' })).toBeNull();
+    expect(screen.queryByPlaceholderText('Add a link, commit or PR…')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Release workflow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Archive task' })).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'e' });
+    expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /To-dos/ }));
+    expect(screen.queryByRole('textbox', { name: 'Add a to-do' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'To-do actions' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'First' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: /Execution log/ }));
+    expect(screen.queryByRole('textbox', { name: 'Add to the execution log' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Entry actions' })).toBeNull();
+  });
+});
+
+describe('NewTask length and milestone start', () => {
+  const withStart = () => {
+    const tree = projectTree();
+    (tree.milestones[0] as { start?: string }).start = '2026-12-01';
+    return tree;
+  };
+  const routes = () => ({ '/api/projects/acme': withStart(), 'POST /api/milestones/m1/tasks': treeTask({ id: 'tNew' }), 'POST /api/milestones/m2/tasks': treeTask({ id: 'tNew' }) });
+  const at = (d: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${d}T12:00:00`) });
+
+  it('defaults Start to the milestone start; 7d sets End to start + 6', async () => {
+    at('2026-11-29');
+    try {
+      const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" />, routes());
+      await waitFor(() => expect(grp('Start').getByRole('button', { name: /Dec 1\b/ })).toBeInTheDocument());
+      const len = within(screen.getByRole('radiogroup', { name: 'Length' }));
+      expect(len.getByRole('radio', { name: '1d' })).toHaveAttribute('aria-checked', 'true');
+      fireEvent.click(len.getByRole('radio', { name: '7d' }));
+      expect(len.getByRole('radio', { name: '7d' })).toHaveAttribute('aria-checked', 'true');
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ship it' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+      await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/milestones/m1/tasks')).toEqual([{ title: 'Ship it', start: '2026-12-01', end: '2026-12-07' }]));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a milestone start in the past defaults to today', async () => {
+    at('2026-12-05');
+    try {
+      const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" />, routes());
+      await waitFor(() => expect(grp('Start').getByRole('button', { name: /Dec 5\b/ })).toBeInTheDocument());
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ship it' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+      await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/milestones/m1/tasks')).toEqual([{ title: 'Ship it', start: '2026-12-05', end: '2026-12-05' }]));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('changing the milestone moves untouched dates, but not dates the user picked', async () => {
+    at('2026-11-29');
+    try {
+      mount(<NewTask slug="acme" milestoneId="m1" />, routes());
+      await waitFor(() => expect(grp('Start').getByRole('button', { name: /Dec 1\b/ })).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Milestone: Beta' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Launch' }));
+      expect(grp('Start').getByRole('button', { name: /Nov 30\b/ })).toBeInTheDocument(); // no start: tomorrow
+      fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Milestone: Launch' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Beta' }));
+      expect(grp('Start').getByRole('button', { name: /Dec 1\b/ })).toBeInTheDocument(); // picked Dec 1: kept
+      fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Milestone: Beta' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Launch' }));
+      expect(grp('Start').getByRole('button', { name: /Dec 2\b/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the Length row sits after End and before Priority', () => {
+    mount(<NewTask slug="acme" milestoneId="m1" />, routes());
+    const keys = [...document.querySelectorAll('.gp-tp__key')].map((k) => k.textContent);
+    expect(keys.slice(0, 6)).toEqual(['Milestone', 'Area', 'Start', 'End', 'Length', 'Priority']);
+  });
+});
+
+describe('Milestone start', () => {
+  it('NewMilestone: Start sits above Due; a start after the due shows the engine message and blocks Create', async () => {
+    const { fetchMock } = mount(<NewMilestone slug="acme" />, { 'POST /api/projects/acme/milestones': { id: 'mNew' } });
+    const keys = [...document.querySelectorAll('.gp-tp__key')].map((k) => k.textContent);
+    expect(keys.slice(0, 2)).toEqual(['Start', 'Due']);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Beta' } });
+    for (let i = 0; i < 15; i++) fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
+    expect(screen.getByText('Start must be on or before the due date')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create milestone' })).toBeDisabled();
+    fireEvent.click(grp('Start').getByRole('button', { name: 'Previous day' }));
+    expect(screen.queryByText('Start must be on or before the due date')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Beta', start: addDays(today(), 14), due: addDays(today(), 14) }]));
+  });
+
+  it('NewMilestone shows an engine error under the field', async () => {
+    mount(<NewMilestone slug="acme" />, { 'POST /api/projects/acme/milestones': Response.json({ error: { code: 'invalid', message: 'Start must be on or before the due date' } }, { status: 400 }) });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Beta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }));
+    expect(await screen.findByText('Start must be on or before the due date')).toBeInTheDocument();
+  });
+
+  it('Milestone popover: Start before Due; start after due shows the message', async () => {
+    const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" />, { '/api/projects/acme': projectTree(), 'POST /api/projects/acme/milestones': { id: 'm9', name: 'Docs' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Milestone: Beta' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add new…' }));
+    const dialog = screen.getByRole('dialog', { name: 'New milestone' });
+    const pop = within(dialog);
+    expect([...dialog.querySelectorAll('.gp-mp__key')].map((k) => k.textContent)).toEqual(['Name', 'Start', 'Due', 'Colour', 'Status']);
+    fireEvent.change(pop.getByRole('textbox', { name: 'Milestone name' }), { target: { value: 'Docs' } });
+    const lastDue = addDays('2026-12-01', 14) < addDays(today(), 1) ? addDays(today(), 1) : addDays('2026-12-01', 14);
+    const start = within(pop.getByRole('group', { name: 'Milestone start' }));
+    const steps = Math.round((Date.parse(lastDue) - Date.parse(today())) / 86_400_000) + 1;
+    for (let i = 0; i < steps; i++) fireEvent.click(start.getByRole('button', { name: 'Next day' }));
+    expect(pop.getByText('Start must be on or before the due date')).toBeInTheDocument();
+    fireEvent.click(start.getByRole('button', { name: 'Previous day' }));
+    expect(pop.queryByText('Start must be on or before the due date')).toBeNull();
+    fireEvent.click(pop.getByRole('button', { name: 'Create milestone' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')[0]).toMatchObject({ name: 'Docs', start: lastDue, due: lastDue }));
   });
 });
 

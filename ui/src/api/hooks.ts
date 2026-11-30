@@ -1,6 +1,7 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext } from 'react';
 import { errorLine } from '../lib/format';
+import { clearErrorToasts, toast, useLatestError } from '../ui/toast';
 import { api, ApiError } from './client';
 import type {
   Attachment,
@@ -26,26 +27,15 @@ import type {
   UpdateRow,
 } from './types';
 
-// ---------- shared error line ----------
+// ---------- errors as toasts ----------
 
-let errorText: string | null = null;
-let errorTimer: ReturnType<typeof setTimeout> | undefined;
-const errorSubs = new Set<() => void>();
-/** Set (or clear with null) the message shown in the shared error line. */
+/** Shows an error toast (null closes the error toasts: a later request went through). */
 export function setErrorLine(message: string | null): void {
-  errorText = message;
-  clearTimeout(errorTimer);
-  if (message) errorTimer = setTimeout(() => setErrorLine(null), 6000);
-  errorSubs.forEach((f) => f());
+  if (message) toast({ kind: 'error', message });
+  else clearErrorToasts();
 }
-export const useErrorLine = (): string | null =>
-  useSyncExternalStore(
-    (f) => {
-      errorSubs.add(f);
-      return () => void errorSubs.delete(f);
-    },
-    () => errorText,
-  );
+/** The newest error toast's text, or null. */
+export const useErrorLine = (): string | null => useLatestError();
 const onError = (e: Error) => setErrorLine(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e.message }));
 const mut = { onError, onSuccess: () => setErrorLine(null) };
 /** For a caller that shows the refusal in place: skips the shared error line. */
@@ -88,15 +78,37 @@ export const useTimeline = (from?: string, to?: string) =>
     },
   });
 
-export type ProjectStatusFilter = 'active' | 'paused' | 'done' | 'dropped' | 'all';
+export type ProjectStatusFilter = 'active' | 'done' | 'dropped' | 'all';
 export const useProjects = (status: ProjectStatusFilter = 'active') =>
   useQuery({ queryKey: ['projects', status], queryFn: () => api<ProjectListItem[]>('GET', `/api/projects?status=${status}`) });
 
-export const useProject = (slug: string | undefined) =>
-  useQuery({ queryKey: ['project', slug], queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug!)}`), enabled: !!slug });
+/**
+ * True while the open project is archived (read-only view). The App sets it from `?archived=1` or the overview;
+ * `useProject` / `useTask` read the archived copy by default inside it, so every screen and the pane follow.
+ */
+export const ArchivedView = createContext(false);
+export const useArchivedView = (): boolean => useContext(ArchivedView);
 
-export const useTask = (id: string | undefined) =>
-  useQuery({ queryKey: ['task', id], queryFn: () => api<TaskDetail>('GET', `/api/tasks/${encodeURIComponent(id!)}`), enabled: !!id });
+/** `{ archived: true }` reads an archived project (read-only) instead of failing with 404. Defaults to `ArchivedView`. */
+export const useProject = (slug: string | undefined, opts: { archived?: boolean } = {}) => {
+  const inArchived = useContext(ArchivedView);
+  const archived = opts.archived ?? inArchived;
+  return useQuery({
+    queryKey: archived ? ['project', slug, 'archived'] : ['project', slug],
+    queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug!)}${archived ? '?archived=1' : ''}`),
+    enabled: !!slug,
+  });
+};
+
+export const useTask = (id: string | undefined, opts: { archived?: boolean } = {}) => {
+  const inArchived = useContext(ArchivedView);
+  const archived = opts.archived ?? inArchived;
+  return useQuery({
+    queryKey: archived ? ['task', id, 'archived'] : ['task', id],
+    queryFn: () => api<TaskDetail>('GET', `/api/tasks/${encodeURIComponent(id!)}${archived ? '?archived=1' : ''}`),
+    enabled: !!id,
+  });
+};
 
 /** Live entries of a task's execution log, newest first. (`useTask(id).data.log` carries the same list.) */
 export const useTaskLog = (id: string | undefined) =>
@@ -195,7 +207,7 @@ export const useCreateProject = () => useMutation({ mutationFn: (b: CreateProjec
 export interface ConfigureProjectBody {
   name?: string;
   color?: string | null;
-  status?: 'active' | 'paused' | 'done' | 'dropped';
+  status?: 'active' | 'done' | 'dropped';
   vaultNote?: string | null;
   repo?: string | null;
   github?: string | null;
@@ -209,16 +221,18 @@ export const useConfigureProject = () =>
 
 export interface MilestoneBody {
   name: string;
+  /** First day; must be on or before `due` (engine: "Start must be on or before the due date"). */
+  start?: string | null;
   due?: string | null;
   status?: 'planned' | 'active' | 'done';
   description?: string | null;
   /** `#RRGGBB`; omitted on create → the engine picks the next unused palette colour. */
   color?: string;
 }
-export const useCreateMilestone = () =>
-  useMutation({ mutationFn: (v: { slug: string; body: MilestoneBody }) => api<Milestone>('POST', `/api/projects/${encodeURIComponent(v.slug)}/milestones`, v.body), ...mut });
-export const useUpdateMilestone = () =>
-  useMutation({ mutationFn: (v: { id: string; patch: Partial<MilestoneBody> }) => api<Milestone>('PATCH', `/api/milestones/${encodeURIComponent(v.id)}`, v.patch), ...mut });
+export const useCreateMilestone = (o?: InlineErrorOpt) =>
+  useMutation({ mutationFn: (v: { slug: string; body: MilestoneBody }) => api<Milestone>('POST', `/api/projects/${encodeURIComponent(v.slug)}/milestones`, v.body), ...mutFor(o) });
+export const useUpdateMilestone = (o?: InlineErrorOpt) =>
+  useMutation({ mutationFn: (v: { id: string; patch: Partial<MilestoneBody> }) => api<Milestone>('PATCH', `/api/milestones/${encodeURIComponent(v.id)}`, v.patch), ...mutFor(o) });
 
 export interface TaskBody {
   title: string;
@@ -297,6 +311,8 @@ export const usePatchTodo = () =>
     ...mut,
   });
 
+export const useRemoveTodo = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/todos/${encodeURIComponent(id)}`), ...mut });
+
 export type ReorderEntity = 'milestone' | 'task' | 'todo' | 'area' | 'project';
 export const useReorder = () =>
   useMutation({ mutationFn: (v: { entity: ReorderEntity; ids: string[] }) => api<{ ok: true }>('POST', '/api/reorder', v), ...mut });
@@ -309,6 +325,11 @@ export const useAttach = () =>
     },
     ...mut,
   });
+export const useUpdateAttachment = (o?: InlineErrorOpt) =>
+  useMutation({
+    mutationFn: (v: { id: string; patch: { title?: string | null; url?: string } }) => api<Attachment>('PATCH', `/api/attachments/${encodeURIComponent(v.id)}`, v.patch),
+    ...mutFor(o),
+  });
 export const useDetach = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/attachments/${encodeURIComponent(id)}`), ...mut });
 
 export const useAddDependency = () =>
@@ -317,6 +338,10 @@ export const useAddDependency = () =>
     ...mut,
   });
 export const useRemoveDependency = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/dependencies/${encodeURIComponent(id)}`), ...mut });
+
+/** Hard delete, you only: `confirm` must equal the project's name exactly. */
+export const useDeleteProject = (o?: InlineErrorOpt) =>
+  useMutation({ mutationFn: (v: { slug: string; confirm: string }) => api<{ ok: true }>('DELETE', `/api/projects/${encodeURIComponent(v.slug)}`, { confirm: v.confirm }), ...mutFor(o) });
 
 export type ArchivableEntity = 'project' | 'milestone' | 'task' | 'todo';
 export const useArchive = () =>

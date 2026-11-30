@@ -5,7 +5,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { describe, expect, it } from 'vitest';
 import type { ProjectTree } from '../src/api/types';
-import { PausedArchived } from '../src/screens/archive/PausedArchived';
+import { Archived } from '../src/screens/archive/Archived';
 import { ListTab } from '../src/screens/project/ListTab';
 import { Sidebar } from '../src/shell/Sidebar';
 import { projectTree, settings } from './fixtures/project';
@@ -39,7 +39,7 @@ describe('Sidebar colours', () => {
   ];
 
   it('project rows have no colour dot; milestones use their own colour', async () => {
-    mockFetch({ '/api/projects': list, '/api/inbox': { count: 0, items: [] }, '/api/overview': { paused: [], archived: [], count: 0 }, '/api/projects/ship': projectTree });
+    mockFetch({ '/api/projects': list, '/api/inbox': { count: 0, items: [] }, '/api/overview': { archived: [], count: 0 }, '/api/projects/ship': projectTree });
     mount(<Sidebar onSearch={() => {}} onNewProject={() => {}} />, '/p/ship/timeline');
     const link = await screen.findByRole('link', { name: /Ship it/ });
     expect(link.querySelector('.gp-swatch')).toBeNull();
@@ -70,24 +70,15 @@ describe('ListTab colours', () => {
     mockFetch({ '/api/projects/ship': tree, '/api/settings': settings });
     mount(<ListTab slug="ship" />, '/p/ship/list');
     const row = (await screen.findByText('Draft the spec')).closest('tr')!;
-    expect((row.querySelector('.pl-area__swatch') as HTMLElement).style.background).toBe('var(--gp-p2)');
+    expect((row.querySelector('.pl-area__swatch') as HTMLElement).style.background).toBe('rgb(217, 137, 43)'); // AUTO_ORDER[1], #D9892B
   });
 });
 
-describe('PausedArchived', () => {
-  it('empty states use a pause glyph and an archive glyph in large tiles', async () => {
-    mockFetch({ '/api/overview': { paused: [], archived: [], count: 0 } });
-    mount(<PausedArchived />);
-    const paused = (await screen.findByText('Nothing paused')).closest('.pa__empty') as HTMLElement;
-    const archived = screen.getByText('Nothing archived').closest('.pa__empty') as HTMLElement;
-    expect(paused.querySelector('[data-icon="paused"] svg')).toHaveAttribute('width', '24');
-    expect(archived.querySelector('[data-icon="archived"] svg')).toHaveAttribute('width', '24');
-  });
-
-  it('paused rows carry no project colour', async () => {
+describe('Archived', () => {
+  it('rows carry no project colour', async () => {
     mockFetch({ '/api/overview': overview });
-    mount(<PausedArchived />);
-    const row = (await screen.findByText('Side')).closest('.pa__row') as HTMLElement;
-    expect(row.querySelector('[style*="background"]:not(.pa__bar-fill)')).toBeNull();
+    mount(<Archived />);
+    const row = (await screen.findByText('Old')).closest('.ar__row') as HTMLElement;
+    expect(row.querySelector('[style*="background"]')).toBeNull();
   });
 });

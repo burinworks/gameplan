@@ -100,7 +100,7 @@ describe('revert', () => {
 
   it('settings and reverted events are not revertible', () => {
     const { store, A, lastEvent } = chain();
-    store.setSettings(YOU, { show_paused: true });
+    store.setSettings(YOU, { show_weekends: false });
     expectCode(() => revert(store, YOU, lastEvent('settings_changed')), 'invalid');
     rescheduleTask(store, YOU, A.id, { start: '2026-11-12', end: '2026-11-27' });
     revert(store, YOU, lastEvent('dates_changed'));

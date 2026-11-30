@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  arrowPath,
   assignLanes,
   barExtent,
   barGeom,
@@ -113,12 +112,6 @@ describe('timeline geometry', () => {
     expect(cols[0]).toEqual({ x: 80, w: 32 });
     expect(cols[1]).toEqual({ x: 192, w: 32 });
     expect(cols).toHaveLength(8);
-  });
-
-  it('arrowPath draws straight and dogleg routes', () => {
-    expect(arrowPath({ x2: 100, y: 63 }, { x1: 140, y: 109 })).toBe('M100 63 H108 V109 H138');
-    expect(arrowPath({ x2: 100, y: 63 }, { x1: 104, y: 109 })).toBe('M100 63 H108 V86 H94 V109 H102');
-    expect(arrowPath({ x2: 100, y: 63 }, { x1: 104, y: 63 })).toBe('M100 63 H108 V86 H94 V63 H102');
   });
 
   it('dragDates moves and resizes on whole days', () => {

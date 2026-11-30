@@ -133,11 +133,11 @@ function dayHeading(day: string, now: string): string {
   return day === yesterday ? 'Yesterday' : fmtHeaderDate(day);
 }
 
-function UpdateItem({ e, now, at }: { e: UpdateRow; now: string; at: Date }) {
+function UpdateItem({ e, now, at, readOnly }: { e: UpdateRow; now: string; at: Date; readOnly?: boolean }) {
   const revert = useRevert({ inlineError: true });
   const [err, setErr] = useState<string | null>(null);
   const { verb, target, detail, note, conflicts } = describe(e, now);
-  const revertible = !NOT_REVERTIBLE.has(e.kind);
+  const revertible = !readOnly && !NOT_REVERTIBLE.has(e.kind);
   const actor = fmtActor(e.actor);
   const isYou = e.actor === 'you';
   return (
@@ -198,7 +198,7 @@ function UpdateItem({ e, now, at }: { e: UpdateRow; now: string; at: Date }) {
   );
 }
 
-export function UpdatesTab({ slug, actor }: { slug: string; actor: Actor }) {
+export function UpdatesTab({ slug, actor, readOnly }: { slug: string; actor: Actor; readOnly?: boolean }) {
   const updates = useUpdates({ project: slug, actor });
   const now = todayStr();
   const at = new Date();
@@ -226,7 +226,7 @@ export function UpdatesTab({ slug, actor }: { slug: string; actor: Actor }) {
             <h2 className="up-day__title">{dayHeading(g.day, now)}</h2>
             <ul className="up-list">
               {g.rows.map((r) => (
-                <UpdateItem key={r.id} e={r} now={now} at={at} />
+                <UpdateItem key={r.id} e={r} now={now} at={at} readOnly={readOnly} />
               ))}
             </ul>
           </div>

@@ -37,7 +37,7 @@ function setup(path: string, extra: Record<string, unknown> = {}) {
   mockFetch({
     '/api/projects': projects,
     '/api/inbox': { count: 4, items: [] },
-    '/api/overview': { paused: [], archived: [], count: 5 },
+    '/api/overview': { archived: [], count: 5 },
     '/api/projects/mcp-pipe': { project: { id: 'p2', slug: 'mcp-pipe', name: 'MCP pipe', repo: null, github: 'acme/mcp-pipe', vaultNote: null }, milestones: [] },
     ...extra,
   } as never);
@@ -54,7 +54,7 @@ function setup(path: string, extra: Record<string, unknown> = {}) {
 }
 
 describe('Sidebar', () => {
-  it('lists projects in order with percent, inbox count and paused & archived count', async () => {
+  it('lists projects in order with percent, inbox count and archived count', async () => {
     setup('/');
     const nav = screen.getByRole('navigation');
     const first = await screen.findByRole('link', { name: /Gameplan/ });

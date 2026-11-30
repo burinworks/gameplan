@@ -5,16 +5,11 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { describe, expect, it } from 'vitest';
 import type { EventRow } from '../src/api/types';
-import { useErrorLine } from '../src/api/hooks';
 import { undoStack } from '../src/api/live';
 import { Inbox } from '../src/screens/inbox/Inbox';
+import { Toaster } from '../src/ui/Toaster';
 import { inboxItems, inboxPayload, projects, taskHits } from './fixtures/inbox';
 import { mockFetch } from './setup';
-
-function ErrorLine() {
-  const e = useErrorLine();
-  return e ? <div role="alert">{e}</div> : null;
-}
 
 function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems) {
   const fetchFn = mockFetch({
@@ -33,8 +28,8 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems)
   render(
     <QueryClientProvider client={qc}>
       <Router hook={loc.hook}>
-        <ErrorLine />
         <Inbox />
+        <Toaster />
       </Router>
     </QueryClientProvider>,
   );
