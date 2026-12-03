@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit && tsc -p ui/tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.build.json && vite build --config ui/vite.config.ts",
     "dev:ui": "vite --config ui/vite.config.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "engine:build": "node scripts/build-engine.mjs"
   },
   "license": "UNLICENSED",
   "type": "module",
@@ -37,7 +38,9 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
+    "postject": "^1.0.0-alpha.6",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",

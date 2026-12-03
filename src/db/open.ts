@@ -3,6 +3,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
+/** The single-executable engine has no migrations folder: its build inlines them here (file name → SQL). */
+declare const __GAMEPLAN_MIGRATIONS__: Record<string, string> | undefined;
+
+function migrationFiles(): Array<{ f: string; sql: () => string }> {
+  if (typeof __GAMEPLAN_MIGRATIONS__ !== 'undefined')
+    return Object.entries(__GAMEPLAN_MIGRATIONS__).map(([f, sql]) => ({ f, sql: () => sql }));
+  const dir = migrationsDir();
+  return readdirSync(dir).map((f) => ({ f, sql: () => readFileSync(join(dir, f), 'utf8') }));
+}
+
 function migrationsDir(): string {
   // Works from src/db (tsx) and dist/src/db (compiled): walk up to the package root.
   let dir = dirname(fileURLToPath(import.meta.url));
@@ -27,14 +37,13 @@ export function openDb(path: string): DatabaseSync {
 }
 
 function migrate(db: DatabaseSync): void {
-  const dir = migrationsDir();
   const current = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
-  const files = readdirSync(dir)
-    .map((f) => ({ f, n: Number(/^(\d+)_.*\.sql$/.exec(f)?.[1]) }))
+  const files = migrationFiles()
+    .map(({ f, sql }) => ({ f, sql, n: Number(/^(\d+)_.*\.sql$/.exec(f)?.[1]) }))
     .filter((x) => Number.isInteger(x.n) && x.n > current)
     .sort((a, b) => a.n - b.n);
-  for (const { f, n } of files) {
-    const sql = readFileSync(join(dir, f), 'utf8');
+  for (const { f, n, sql: read } of files) {
+    const sql = read();
     // Table rebuilds need FKs off; the pragma is a no-op inside a transaction, so it goes around it.
     const fkOff = sql.split('\n', 1)[0]!.trim() === '-- gameplan: foreign_keys=off';
     if (fkOff) db.exec('PRAGMA foreign_keys = OFF');

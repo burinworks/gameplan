@@ -16,20 +16,29 @@ import { resolveUiDir } from './ui-dir.js';
 
 const dbPath = process.env.GAMEPLAN_DB ?? join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
 const backupDir = join(dirname(dbPath), 'backups');
-const version = (() => {
-  try {
-    return (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
-  } catch {
-    try {
-      return (JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
-    } catch {
-      return '0.0.0';
-    }
-  }
-})();
+/** Set by the single-executable build (scripts/build-engine.mjs); undefined under tsx or tsc output. */
+declare const __GAMEPLAN_VERSION__: string | undefined;
+const bundled = typeof __GAMEPLAN_VERSION__ !== 'undefined';
+const version = bundled
+  ? __GAMEPLAN_VERSION__
+  : (() => {
+      try {
+        return (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+      } catch {
+        try {
+          return (JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+        } catch {
+          return '0.0.0';
+        }
+      }
+    })();
 
-const here = dirname(fileURLToPath(import.meta.url));
-const uiDir = resolveUiDir(here, process.env.GAMEPLAN_UI);
+// The binary has no file-relative layout: it serves the UI only from GAMEPLAN_UI (the app passes its bundled copy).
+const uiDir = bundled
+  ? process.env.GAMEPLAN_UI
+    ? resolveUiDir('/', process.env.GAMEPLAN_UI)
+    : undefined
+  : resolveUiDir(dirname(fileURLToPath(import.meta.url)), process.env.GAMEPLAN_UI);
 
 const db = openDb(dbPath);
 const clock = systemClock;

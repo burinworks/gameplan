@@ -7,3 +7,6 @@ dist/
 .claude/worktrees/
 test-results/
 playwright-report/
+src-tauri/binaries/
+src-tauri/target/
+src-tauri/gen/
