@@ -10,6 +10,7 @@ import { weekStartOf } from '../../lib/timeline';
 import { Timeline, type TLRow } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 import { Button, Chip, EmptyState, Field, Icon, Panel, Row } from '../../ui';
+import { FitList } from './FitList';
 import { PlanPicker } from './PlanPicker';
 import './home.css';
 
@@ -158,17 +159,22 @@ export function Home() {
             {h.pickUp.length > 0 && (
               <div className="home__pick">
                 <h3 className="home__sub">Pick up where you left off</h3>
-                {h.pickUp.map((p) => (
-                  <Row
-                    key={p.task.id}
-                    title={p.task.title}
-                    meta={`↳ ${p.resume.note}`}
-                    swatch={p.task.milestoneColor}
-                    trailing={p.resume.by && p.resume.at ? fmtActorAt(p.resume.by, p.resume.at, now) : undefined}
-                    onClick={() => open(p.task.project, p.task.id)}
-                    highlightId={p.task.id}
-                  />
-                ))}
+                <FitList
+                  title="Pick up where you left off"
+                  items={h.pickUp}
+                  itemKey={(p) => p.task.id}
+                  onOpen={(p) => open(p.task.project, p.task.id)}
+                  renderItem={(p, go) => (
+                    <Row
+                      title={p.task.title}
+                      meta={`↳ ${p.resume.note}`}
+                      swatch={p.task.milestoneColor}
+                      trailing={p.resume.by && p.resume.at ? fmtActorAt(p.resume.by, p.resume.at, now) : undefined}
+                      onClick={go}
+                      highlightId={p.task.id}
+                    />
+                  )}
+                />
               </div>
             )}
 
@@ -189,43 +195,57 @@ export function Home() {
         </div>
 
         <div className="home__side">
-          <Panel title="Needs review" count={h.needsReview.length} countTone="review">
+          <Panel title="Needs review" count={h.needsReview.length} countTone="review" className={h.needsReview.length ? 'home__list' : undefined}>
             {h.needsReview.length === 0 ? (
               <p className="home__empty">Nothing to review</p>
             ) : (
-              h.needsReview.map((r) => (
-                <Row
-                  key={r.task.id}
-                  title={r.task.title}
-                  meta={[r.by ? fmtActor(r.by) : null, fmtTodos(r.todos.done, r.todos.total), fmtAgo(r.at, now)].filter(Boolean).join(' · ')}
-                  onClick={() => open(r.project, r.task.id)}
-                  highlightId={r.task.id}
-                />
-              ))
+              <FitList
+                title="Needs review"
+                items={h.needsReview}
+                itemKey={(r) => r.task.id}
+                onOpen={(r) => open(r.project, r.task.id)}
+                renderItem={(r, go) => (
+                  <Row
+                    title={r.task.title}
+                    meta={[r.by ? fmtActor(r.by) : null, fmtTodos(r.todos.done, r.todos.total), fmtAgo(r.at, now)].filter(Boolean).join(' · ')}
+                    onClick={go}
+                    highlightId={r.task.id}
+                  />
+                )}
+              />
             )}
           </Panel>
 
-          <Panel title="At risk" count={h.atRisk.length} countTone="risk">
+          <Panel title="At risk" count={h.atRisk.length} countTone="risk" className={h.atRisk.length ? 'home__list' : undefined}>
             {h.atRisk.length === 0 ? (
               <p className="home__empty">Nothing at risk</p>
             ) : (
-              h.atRisk.map((r) => (
-                <Row key={r.id} title={r.title} meta={r.reasons[0] ?? r.projectName} onClick={() => open(r.project, r.id)} highlightId={r.id} />
-              ))
+              <FitList
+                title="At risk"
+                items={h.atRisk}
+                itemKey={(r) => r.id}
+                onOpen={(r) => open(r.project, r.id)}
+                renderItem={(r, go) => <Row title={r.title} meta={r.reasons[0] ?? r.projectName} onClick={go} highlightId={r.id} />}
+              />
             )}
           </Panel>
 
           {h.rescheduled.length > 0 && (
-            <Panel title="Rescheduled" count={h.rescheduled.length}>
-              {h.rescheduled.map((r) => (
-                <Row
-                  key={r.eventId}
-                  title={r.task.title ?? ''}
-                  meta={`${fmtRange(r.from.end ?? r.from.start, r.to.end ?? r.to.start, h.today)} · ${fmtActor(r.actor)}`}
-                  onClick={() => open(r.project, r.task.id)}
-                  highlightId={r.task.id}
-                />
-              ))}
+            <Panel title="Rescheduled" count={h.rescheduled.length} className="home__list">
+              <FitList
+                title="Rescheduled"
+                items={h.rescheduled}
+                itemKey={(r) => r.eventId}
+                onOpen={(r) => open(r.project, r.task.id)}
+                renderItem={(r, go) => (
+                  <Row
+                    title={r.task.title ?? ''}
+                    meta={`${fmtRange(r.from.end ?? r.from.start, r.to.end ?? r.to.start, h.today)} · ${fmtActor(r.actor)}`}
+                    onClick={go}
+                    highlightId={r.task.id}
+                  />
+                )}
+              />
             </Panel>
           )}
         </div>
