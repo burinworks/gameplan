@@ -153,17 +153,28 @@ fn pid_alive(pid: u32) -> bool {
         .unwrap_or(false)
 }
 
-/// GET /api/info from an engine on this port, if one answers within the timeout.
-fn engine_info(port: u16, timeout: Duration) -> Option<RuntimeInfo> {
+/// GET `path` from an engine on this port; the body, if it answers 200 within the timeout.
+fn get(port: u16, path: &str, timeout: Duration) -> Option<String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let mut s = TcpStream::connect_timeout(&addr, timeout).ok()?;
     s.set_read_timeout(Some(timeout)).ok()?;
     s.set_write_timeout(Some(timeout)).ok()?;
-    write!(s, "GET /api/info HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").ok()?;
+    write!(s, "GET {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").ok()?;
     let mut buf = String::new();
     s.read_to_string(&mut buf).ok()?;
-    let body = buf.split_once("\r\n\r\n")?.1;
-    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let (head, body) = buf.split_once("\r\n\r\n")?;
+    head.split_whitespace().nth(1).filter(|c| *c == "200")?;
+    Some(body.to_string())
+}
+
+/// A JSON body from the app's engine (settings at launch, …).
+pub fn get_json(port: u16, path: &str) -> Option<String> {
+    get(port, path, Duration::from_secs(2))
+}
+
+/// GET /api/info from an engine on this port, if one answers within the timeout.
+fn engine_info(port: u16, timeout: Duration) -> Option<RuntimeInfo> {
+    let v: serde_json::Value = serde_json::from_str(&get(port, "/api/info", timeout)?).ok()?;
     Some(RuntimeInfo {
         port: v.get("port")?.as_u64()? as u16,
         pid: v.get("pid").and_then(|p| p.as_u64()).unwrap_or(0) as u32,

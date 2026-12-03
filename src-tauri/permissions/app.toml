@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-app-commands"
+description = "The UI's bridge to the shell: open the main window, login item, menu bar icon, popover, quit."
+commands.allow = ["open_main", "set_login_item", "set_menu_bar_icon", "hide_popover", "quit"]

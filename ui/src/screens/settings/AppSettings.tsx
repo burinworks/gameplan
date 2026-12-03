@@ -8,6 +8,7 @@ import { applyTheme } from '../../theme';
 import { useDraft } from '../../lib/draft';
 import { Button, Field, Page, Segmented, Sheet, Toggle } from '../../ui';
 import '../../ui/primitives.css';
+import { native } from '../../shell/native';
 import './settings.css';
 
 const ACCENTS = [
@@ -204,8 +205,20 @@ export function AppSettings() {
     );
   };
   const set = <K extends keyof PublicSettings>(key: K, value: PublicSettings[K]) => void save(key, { [key]: value });
+  /** Settings the macOS app applies itself: after the save goes through, tell the shell (no-op in a browser). */
+  const shellApplies: Partial<Record<keyof PublicSettings, (on: boolean) => Promise<void>>> = {
+    open_at_login: native.setLoginItem,
+    menu_bar_icon: native.setMenuBarIcon,
+  };
   const toggle = (key: keyof PublicSettings, label: string) => (
-    <Toggle checked={s[key] as boolean} label={label} onChange={(v) => set(key, v as never)} />
+    <Toggle
+      checked={s[key] as boolean}
+      label={label}
+      onChange={(v) => {
+        const apply = shellApplies[key];
+        void save(key, { [key]: v }, apply && (() => void apply(v as boolean)));
+      }}
+    />
   );
   const theme = (over: Partial<{ appearance: 'system' | 'light' | 'dark'; accent: string }>) =>
     applyTheme({ appearance: (s.appearance as 'system' | 'light' | 'dark') ?? 'system', accent: s.accent, ...over });

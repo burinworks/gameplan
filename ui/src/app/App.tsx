@@ -12,6 +12,7 @@ import { ProjectSettings } from '../screens/project/ProjectSettings';
 import { SearchPalette } from '../search/SearchPalette';
 import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
+import { onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { applyTheme } from '../theme';
 import { Toaster } from '../ui/Toaster';
@@ -46,6 +47,9 @@ export function App() {
   useEffect(() => {
     applyTheme({ appearance: (s?.appearance as 'system' | 'light' | 'dark' | undefined) ?? 'system', accent: s?.accent ?? '#2F6BF0' });
   }, [s?.appearance, s?.accent]);
+
+  // The macOS app sends the main window to a path (a menu bar row, Settings…). No-op in a browser.
+  useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 
   useShortcut('mod+k', () => setSearching(true));
   useShortcut('mod+shift+n', () => setNewProject(true));

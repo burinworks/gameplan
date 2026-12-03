@@ -3,6 +3,7 @@
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const MAIN: &str = "main";
+pub const MENUBAR: &str = "menubar";
 
 /// Runs before the page's own scripts, so the UI renders in its Tauri look from the first paint.
 pub const INIT_SCRIPT: &str = "document.documentElement.dataset.shell = 'tauri';";
@@ -67,6 +68,12 @@ pub fn hide_main(app: &AppHandle) {
     }
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+}
+
+pub fn hide_popover(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(MENUBAR) {
+        let _ = w.hide();
+    }
 }
 
 /// Points every open window at a new engine port (after the engine came back on another port).

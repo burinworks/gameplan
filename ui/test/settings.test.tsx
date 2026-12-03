@@ -9,6 +9,12 @@ import { AppSettings } from '../src/screens/settings/AppSettings';
 import { agentsFixture, settingsFixture } from './fixtures/settings';
 import { mockFetch } from './setup';
 
+const bridge = vi.hoisted(() => ({ setLoginItem: vi.fn(async () => undefined), setMenuBarIcon: vi.fn(async () => undefined) }));
+vi.mock('../src/shell/native', async (orig) => {
+  const real = await orig<typeof import('../src/shell/native')>();
+  return { ...real, native: { ...real.native, ...bridge } };
+});
+
 function Line() {
   return <output data-testid="line">{useErrorLine()}</output>;
 }
@@ -146,6 +152,29 @@ describe('AppSettings', () => {
     expect(screen.getByText('Authorization: Bearer tok-one')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('switch', { name: 'Agents can archive' }));
     await waitFor(() => expect(patches(f)).toContainEqual({ agents_can_archive: true }));
+  });
+
+  it('toggling Open at login saves the setting then calls the bridge', async () => {
+    bridge.setLoginItem.mockClear();
+    const f = setup();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Open at login' }));
+    await waitFor(() => expect(bridge.setLoginItem).toHaveBeenCalledWith(!settingsFixture.open_at_login));
+    expect(patches(f)).toContainEqual({ open_at_login: !settingsFixture.open_at_login });
+  });
+
+  it('toggling Menu bar icon calls the bridge after the save', async () => {
+    bridge.setMenuBarIcon.mockClear();
+    setup();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Menu bar icon' }));
+    await waitFor(() => expect(bridge.setMenuBarIcon).toHaveBeenCalledWith(!settingsFixture.menu_bar_icon));
+  });
+
+  it('a failed save does not call the bridge', async () => {
+    bridge.setLoginItem.mockClear();
+    setup(true);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Open at login' }));
+    await screen.findByText("Bad value");
+    expect(bridge.setLoginItem).not.toHaveBeenCalled();
   });
 
   it('backs up now and links exports', async () => {
