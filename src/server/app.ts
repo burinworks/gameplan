@@ -126,7 +126,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get('/api/search', (c) => c.json(search(db, c.req.query('q') ?? '', Number(c.req.query('limit') ?? 20))));
   app.get('/api/info', (c) => {
     const configuredPort = getSettings(db).port;
-    return c.json({ dbPath: deps.dbPath ?? null, version: deps.version ?? null, port: deps.port ?? configuredPort, configuredPort });
+    return c.json({ dbPath: deps.dbPath ?? null, version: deps.version ?? null, port: deps.port ?? configuredPort, configuredPort, pid: process.pid });
   });
   app.get('/api/mcp/connect', (c) => c.json(connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, ensureMcpToken(store))));
   app.post('/api/mcp/token/rotate', (c) => {

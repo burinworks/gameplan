@@ -11,6 +11,7 @@ import { getSettings } from '../domain/settings.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
 import { createApp } from './app.js';
+import { readyLine, removeRuntime, runtimePath, writeRuntime } from './runtime.js';
 import { resolveUiDir } from './ui-dir.js';
 
 const dbPath = process.env.GAMEPLAN_DB ?? join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
@@ -55,8 +56,16 @@ const app = createApp({
   extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version })),
 });
 
+const runtimeFile = runtimePath(dbPath);
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port }, (info) => {
   console.log(`gameplan listening on http://127.0.0.1:${info.port} (mcp: /mcp) · db ${dbPath}`);
+  const rt = { port: info.port, pid: process.pid, version, startedAt: new Date().toISOString() };
+  try {
+    writeRuntime(runtimeFile, rt);
+  } catch (e) {
+    console.error(`gameplan could not write ${runtimeFile}: ${(e as Error).message}`);
+  }
+  console.log(readyLine(rt));
 });
 server.on('error', (err) => {
   const taken = (err as NodeJS.ErrnoException).code === 'EADDRINUSE';
@@ -69,6 +78,7 @@ server.on('error', (err) => {
 });
 
 const shutdown = () => {
+  removeRuntime(runtimeFile, process.pid);
   stopBackups();
   closeMcp();
   server.close();
