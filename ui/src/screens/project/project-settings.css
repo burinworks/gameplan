@@ -87,8 +87,7 @@
   padding: 0 var(--gp-s12);
   border: 0;
   border-radius: var(--gp-r7);
-  background: transparent;
-  box-shadow: var(--gp-btnRing);
+  background: var(--gp-btnFill);
   color: var(--gp-btnText);
   font: inherit;
   font-weight: var(--gp-fw-button);
@@ -96,11 +95,14 @@
   transition: background var(--gp-fast);
 }
 .ps-btn:hover {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
 }
 .ps-btn--danger {
   color: var(--gp-risk);
-  box-shadow: inset 0 0 0 1px var(--gp-risk);
+  background: color-mix(in srgb, var(--gp-risk) 10%, transparent);
+}
+.ps-btn--danger:hover {
+  background: color-mix(in srgb, var(--gp-risk) 18%, transparent);
 }
 .ps-btn:disabled {
   opacity: 0.4;

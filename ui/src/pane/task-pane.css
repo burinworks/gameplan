@@ -505,7 +505,6 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r4);
   background: transparent;
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnIcon);
   cursor: grab;
   touch-action: none;
@@ -778,7 +777,6 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: transparent;
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnIcon);
   cursor: pointer;
 }
@@ -867,13 +865,12 @@ textarea.gp-pane__input {
   padding: 0;
   border: 0;
   border-radius: var(--gp-r7);
-  background: transparent;
-  box-shadow: var(--gp-btnRing);
+  background: var(--gp-btnFill);
   color: var(--gp-btnText);
   cursor: pointer;
 }
 .gp-tp__edit:hover {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
   color: var(--gp-text);
 }
 .gp-tp__edit:focus-visible {
@@ -988,7 +985,6 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: var(--gp-pill);
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnIcon);
   cursor: pointer;
 }
@@ -1068,7 +1064,6 @@ textarea.gp-pane__input {
   border: 0;
   border-radius: var(--gp-r6);
   background: transparent;
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnIcon);
   cursor: pointer;
 }

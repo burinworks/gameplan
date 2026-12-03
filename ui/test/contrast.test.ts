@@ -57,18 +57,19 @@ describe.each([
   ['dark', dark],
 ])('button contrast, %s', (_name, t) => {
   const bgs = surfaces(t);
-  it.each(Object.keys(bgs))('on %s: label text ≥ 4.5:1, icon glyph ≥ 3:1, outline ≥ 3:1', (bg) => {
-    const b = bgs[bg]!;
-    expect(ratio(over(parse(resolve(t, 'btnText')), b), b)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(over(parse(resolve(t, 'btnIcon')), b), b)).toBeGreaterThanOrEqual(3);
-    expect(ratio(over(parse(resolve(t, 'btnEdge')), b), b)).toBeGreaterThanOrEqual(3);
+  it.each(Object.keys(bgs))('on %s: label text ≥ 4.5:1 and icon glyph ≥ 3:1 over the button fill', (bg) => {
+    const fill = over(parse(resolve(t, 'btnFill')), bgs[bg]!);
+    expect(ratio(over(parse(resolve(t, 'btnText')), fill), fill)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(over(parse(resolve(t, 'btnIcon')), fill), fill)).toBeGreaterThanOrEqual(3);
   });
 });
 
 describe('button tokens', () => {
-  it('button labels are semibold and outlines use the button edge', () => {
+  it('button labels are semibold; buttons are filled, with no outline token left', () => {
     expect(light['fw-button']).toBe('var(--gp-fw-semibold)');
-    expect(light.btnRing).toBe('inset 0 0 0 1px var(--gp-btnEdge)');
+    expect(light.btnFill).toBe('var(--gp-sel)');
+    expect(light.btnRing).toBeUndefined();
+    expect(light.btnEdge).toBeUndefined();
   });
 });
 
@@ -94,8 +95,10 @@ function rule(file: string, selector: string): string {
 }
 
 describe('buttons are visible', () => {
-  it.each(RULES.flatMap(([f, sels]) => sels.map((s) => [s.replace('\n', ' '), f, s] as const)))('%s uses the button text, edge and weight', (_label, file, selector) => {
+  it.each(RULES.flatMap(([f, sels]) => sels.map((s) => [s.replace('\n', ' '), f, s] as const)))('%s uses the button text and weight, and has no border', (_label, file, selector) => {
     const body = rule(file, selector);
+    expect(body).not.toMatch(/box-shadow:\s*inset 0 0 0 1px/);
+    expect(body).not.toMatch(/border:\s*1px/);
     expect(body).not.toMatch(/color:\s*var\(--gp-text3\)/);
     expect(body).not.toMatch(/var\(--gp-fieldRing\)/);
     expect(body).not.toMatch(/font-weight:\s*var\(--gp-fw-medium\)/);

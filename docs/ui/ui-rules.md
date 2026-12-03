@@ -31,12 +31,12 @@ One primary (accent-filled) button per view, at most.
 **Project swatch** — 8×8, radius 3, project colour. Always left of a project or task name; never alone.
 
 **Buttons**
-- Labels are `btnText` at 600 (`fw-button`); outlines use `btnRing` (1px `btnEdge`), never the lighter `field` ring, so a button reads as a button on every surface (≥ 4.5:1 text, ≥ 3:1 outline and icons, light and dark).
+- Buttons have no border. Labels are `btnText` at 600 (`fw-button`) on a soft `btnFill` (the segmented control's track), darker `btnFillHover` on hover, so a button reads as a button on every surface (≥ 4.5:1 text, ≥ 3:1 icons over the fill, light and dark). Danger buttons use `risk` text on a 10% `risk` fill. Small icon buttons inside rows (to-do grip and `…`, log `…`, calendar steps) stay clear until hovered.
 - Primary: 32px, radius 8, padding 0/14, accent fill, white 600.
-- Secondary: 32px, radius 8, `sel` fill + `btnRing`, `btnText` 600 (header Filters / Today: 30px, transparent).
-- Quiet: 26px, radius 7, padding 0/10, `btnRing`, `btnText` 12px 600 (e.g. "Plan my day").
-- Icon: 24×24, radius 6, 14px icon, `btnText`. Must have `aria-label`. Outlined icon buttons (the pane pencil): `btnRing` + `btnText`.
-- Glyph-only row buttons (`…` menus, drag grips): `btnIcon` with `btnRing`, always visible (the grip on hover or focus).
+- Secondary: 32px, radius 8, `btnFill`, no border, `btnText` 600 (header Filters / Today: 30px).
+- Quiet: 26px, radius 7, padding 0/10, `btnFill`, no border, `btnText` 12px 600 (e.g. "Plan my day").
+- Icon: 24×24, radius 6, 14px icon, `btnText`. Must have `aria-label`. Standalone icon buttons (the pane pencil, `+`): `btnFill` + `btnText`.
+- Glyph-only row buttons (`…` menus, drag grips): `btnIcon`, clear background, `sel` on hover; always visible (the grip on hover or focus).
 
 **Segmented control** — container `sel`, options 26px radius 7 padding 0/12; selected option = `pill` + `0 1px 2px` shadow + 500. Used for tabs (Timeline · List · Updates), zoom (Week · Month), and settings choices. Tabs are never a settings entry — project settings live in the sidebar `…` menu and the title menu.
 
