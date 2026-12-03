@@ -31,25 +31,6 @@ html[data-shell='tauri'] .gp-mb {
 .gp-mb__capture {
   padding: var(--gp-s2) var(--gp-s2) var(--gp-s6);
 }
-.gp-mb__field {
-  width: 100%;
-  height: var(--gp-fieldH);
-  padding: 0 var(--gp-s10);
-  border: 0;
-  border-radius: var(--gp-r8);
-  background: var(--gp-input);
-  box-shadow: var(--gp-fieldRing);
-  font: inherit;
-  color: var(--gp-text);
-  outline: none;
-}
-.gp-mb__field:focus-visible,
-.gp-mb__field:focus {
-  box-shadow: var(--gp-fieldRing), var(--gp-focus);
-}
-.gp-mb__field::placeholder {
-  color: var(--gp-text3);
-}
 .gp-mb__error {
   margin: var(--gp-s6) var(--gp-s2) 0;
   font-size: var(--gp-fs-meta);

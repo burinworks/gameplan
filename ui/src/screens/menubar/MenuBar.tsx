@@ -3,6 +3,8 @@ import { api, ApiError } from '../../api/client';
 import { useHome } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { native } from '../../shell/native';
+import { Field } from '../../ui/Field';
+import '../../ui/primitives.css';
 import './menubar.css';
 
 const MAX_PLAN = 3;
@@ -81,21 +83,16 @@ export function MenuBar() {
   return (
     <div className="gp-mb" ref={root} onKeyDown={onKeyDown}>
       <div className="gp-mb__capture">
-        <input
-          ref={field}
-          className="gp-mb__field"
+        <Field
+          inputRef={field}
+          label="Capture to Inbox"
           placeholder="Capture to Inbox…"
-          aria-label="Capture to Inbox"
+          icon="inbox"
+          submitHint="Add"
           value={text}
-          dir="auto"
           autoFocus
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void capture();
-            }
-          }}
+          onChange={setText}
+          onEnter={() => void capture()}
         />
         {error && (
           <p className="gp-mb__error" role="alert">

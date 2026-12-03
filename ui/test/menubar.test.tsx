@@ -50,6 +50,16 @@ describe('MenuBar popover', () => {
     expect(native.hidePopover).not.toHaveBeenCalled();
   });
 
+  it('the Add button appears once there is text and captures like Enter', async () => {
+    const { posts, field } = setup();
+    expect(screen.queryByRole('button', { name: /Add/ })).toBeNull();
+    await userEvent.type(field, 'Buy stamps');
+    await userEvent.click(screen.getByRole('button', { name: /Add/ }));
+    await waitFor(() => expect(posts).toEqual([{ text: 'Buy stamps' }]));
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(field).toHaveFocus();
+  });
+
   it('blank text sends nothing', async () => {
     const { posts, field } = setup();
     await userEvent.type(field, '   {Enter}');

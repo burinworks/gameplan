@@ -23,8 +23,9 @@ test('the menu bar page captures to the Inbox in a plain browser (bridge calls a
   await expect(field).toBeFocused();
   await expect(page.getByRole('button', { name: 'Open Gameplan' })).toBeVisible();
   const scheme = (await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)) ? 'dark' : 'light';
-  await page.locator('.gp-mb').screenshot({ path: `test-results/screens/menubar-${scheme}.png` });
   await field.fill('From e2e');
+  await expect(page.getByRole('button', { name: /Add/ })).toBeVisible();
+  await page.locator('.gp-mb').screenshot({ path: `test-results/screens/menubar-${scheme}.png` });
   await field.press('Enter');
   await expect(field).toHaveValue('');
   await page.getByRole('button', { name: 'Open Gameplan' }).click();
