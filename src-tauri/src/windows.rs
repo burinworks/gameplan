@@ -12,13 +12,33 @@ pub fn engine_url(port: u16) -> String {
     format!("http://127.0.0.1:{port}/")
 }
 
+/// Where a newly created main window opens: straight at `path`, so nothing is lost while the page loads.
+pub fn main_url(port: u16, path: Option<&str>) -> String {
+    format!("{}{}", engine_url(port), path.unwrap_or("").trim_start_matches('/'))
+}
+
+/// Links the page opens in a new window (attached PRs, commits, docs) go to the default browser or mail app.
+pub fn opens_outside(url: &str) -> bool {
+    ["http://", "https://", "mailto:"].iter().any(|p| url.starts_with(p))
+}
+
+fn open_outside(url: &tauri::Url) {
+    if opens_outside(url.as_str()) {
+        let _ = std::process::Command::new("open").arg(url.as_str()).status();
+    }
+}
+
 fn parse_url(s: &str) -> tauri::Url {
     s.parse().expect("engine url is valid")
 }
 
-fn create_main(app: &AppHandle, port: u16) -> tauri::Result<WebviewWindow> {
+fn create_main(app: &AppHandle, port: u16, path: Option<&str>) -> tauri::Result<WebviewWindow> {
     use tauri::window::{Effect, EffectState, EffectsBuilder};
-    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(parse_url(&engine_url(port))))
+    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(parse_url(&main_url(port, path))))
+        .on_new_window(|url, _| {
+            open_outside(&url);
+            tauri::webview::NewWindowResponse::Deny
+        })
         .title("Gameplan")
         .inner_size(1440.0, 900.0)
         .min_inner_size(1080.0, 680.0)
@@ -41,12 +61,15 @@ fn create_main(app: &AppHandle, port: u16) -> tauri::Result<WebviewWindow> {
 
 /// Creates or shows the main window, brings the Dock icon back, focuses it, and optionally sends the UI to `path`.
 pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
+    if port == 0 {
+        return; // no engine yet (failed start): nothing to show
+    }
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
-    let win = match app.get_webview_window(MAIN) {
-        Some(w) => w,
-        None => match create_main(app, port) {
-            Ok(w) => w,
+    let (win, fresh) = match app.get_webview_window(MAIN) {
+        Some(w) => (w, false),
+        None => match create_main(app, port, path) {
+            Ok(w) => (w, true),
             Err(e) => {
                 eprintln!("gameplan: could not open the main window: {e}");
                 return;
@@ -56,7 +79,8 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let _ = win.unminimize();
     let _ = win.show();
     let _ = win.set_focus();
-    if let Some(p) = path {
+    // A window that already existed has the app loaded: send it to the path. A new one opened there directly.
+    if let (Some(p), false) = (path, fresh) {
         let _ = win.emit_to(MAIN, "gp://navigate", p.to_string());
     }
 }
@@ -95,6 +119,10 @@ pub fn create_popover(app: &AppHandle, port: u16) -> tauri::Result<()> {
         .shadow(true)
         .effects(EffectsBuilder::new().effect(Effect::Menu).state(EffectState::Active).radius(16.0).build())
         .initialization_script(INIT_SCRIPT)
+        .on_new_window(|url, _| {
+            open_outside(&url);
+            tauri::webview::NewWindowResponse::Deny
+        })
         .build()?;
     let handle = app.clone();
     win.on_window_event(move |e| {
@@ -114,7 +142,7 @@ pub fn toggle_popover(app: &AppHandle) {
         let _ = w.hide();
         return;
     }
-    let just_hid = LAST_BLUR_HIDE.lock().unwrap().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250));
+    let just_hid = LAST_BLUR_HIDE.lock().unwrap().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400));
     if just_hid {
         return;
     }
@@ -149,6 +177,21 @@ pub fn retarget(app: &AppHandle, port: u16) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_new_main_window_opens_straight_at_the_path() {
+        assert_eq!(main_url(4747, None), "http://127.0.0.1:4747/");
+        assert_eq!(main_url(4747, Some("/p/site/timeline?task=t1")), "http://127.0.0.1:4747/p/site/timeline?task=t1");
+        assert_eq!(main_url(4747, Some("/settings")), "http://127.0.0.1:4747/settings");
+    }
+    #[test]
+    fn only_web_and_mail_links_leave_the_app() {
+        assert!(opens_outside("https://github.com/o/r/pull/1"));
+        assert!(opens_outside("http://example.com"));
+        assert!(opens_outside("mailto:a@b.c"));
+        assert!(!opens_outside("file:///etc/passwd"));
+        assert!(!opens_outside("javascript:alert(1)"));
+        assert!(!opens_outside("x-apple.systempreferences:"));
+    }
     #[test]
     fn engine_url_is_loopback_with_port() {
         assert_eq!(engine_url(4747), "http://127.0.0.1:4747/");

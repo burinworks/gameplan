@@ -66,11 +66,17 @@ pub fn conflict_message(other: &RuntimeInfo, launchd: bool) -> String {
 }
 
 /// The engine's "port is already in use" message as the dialog text; None for any other failure.
+/// Settings can't be reached while the app can't start, so the way out is freeing the port (or, for a custom port,
+/// starting once on the default one).
 pub fn port_error(stderr_tail: &str, port: u16) -> Option<String> {
     stderr_tail.contains("the port is already in use").then(|| {
-        format!(
-            "Gameplan can't start: port {port} is in use by another app. Change the port in Settings › Agents & MCP, or quit the app using it."
-        )
+        let mut m = format!("Gameplan can't start: port {port} is in use by another app. Quit the app using it, then open Gameplan again.");
+        if port != 4747 {
+            m.push_str(
+                " To go back to the default port, start Gameplan once with GAMEPLAN_PORT=4747 and change the port in Settings › Agents & MCP.",
+            );
+        }
+        m
     })
 }
 
@@ -249,7 +255,17 @@ fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), Stri
     let (mut rx, child) = cmd.spawn().map_err(|e| format!("could not start the engine: {e}"))?;
     let pid = child.pid();
     append_log(&format!("[shell] engine started, process {pid}"));
-    app.state::<Engine>().inner.lock().unwrap().child = Some(child);
+    {
+        let engine = app.state::<Engine>();
+        let mut st = engine.inner.lock().unwrap();
+        if st.quitting {
+            // ⌘Q landed while this restart was starting: don't leave an engine nobody will stop.
+            drop(st);
+            let _ = child.kill();
+            return Ok(());
+        }
+        st.child = Some(child);
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut tail: VecDeque<String> = VecDeque::new();
@@ -417,9 +433,14 @@ mod tests {
     }
     #[test]
     fn port_in_use_maps_to_dialog() {
-        assert!(port_error("gameplan cannot listen on 127.0.0.1:4747: the port is already in use.", 4747)
-            .unwrap()
-            .contains("port 4747 is in use"));
+        let m = port_error("gameplan cannot listen on 127.0.0.1:4747: the port is already in use.", 4747).unwrap();
+        assert!(m.contains("port 4747 is in use"));
+        assert!(!m.contains("Settings"), "Settings can't be reached while the app can't start: {m}");
+    }
+    #[test]
+    fn port_in_use_on_a_custom_port_says_how_to_go_back_to_4747() {
+        let m = port_error("the port is already in use", 3000).unwrap();
+        assert!(m.contains("port 3000 is in use") && m.contains("GAMEPLAN_PORT=4747"));
     }
     #[test]
     fn conflict_names_version_port_pid() {

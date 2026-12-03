@@ -23,13 +23,17 @@ A stale `engine.json` (dead pid, or a pid that doesn't answer) is not a conflict
 
 ## Restarts
 
-If the engine stops while the app runs, the app restarts it after 1, 2, 4, 8, 16 seconds (30 at most). After 5 stops within 2 minutes it gives up and shows "Gameplan's engine keeps stopping." with the first lines of the reason. A port already in use is not retried: one alert names the port and the fix (change it in Settings › Agents & MCP, or quit the app using it). The UI's "Gameplan engine isn't running" bar covers the gap during a restart.
+If the engine stops while the app runs, the app restarts it after 1, 2, 4 and 8 seconds. The 5th stop within 2 minutes ends it: the app shows "Gameplan's engine keeps stopping." with the first lines of the reason and the log path, then quits. If the engine fails before it is ready the first time, there is no retry: the same alert shows at once. A port already in use is never retried: one alert names the port and says to quit the app using it (for a custom port, also how to start once on 4747 to change it back). The UI's "Gameplan engine isn't running" bar covers the gap during a restart.
 
 ⌘Q (or Quit in the menu bar) sends the engine SIGTERM, waits up to 5 seconds, then kills it. The app starts the engine with `GAMEPLAN_STDIN_LIFELINE=1` and holds its stdin, so if the app is force-quit or crashes the engine exits too instead of running on its own.
 
 ## Settings the app applies
 
-`open_at_login` (a LaunchAgent the app installs, started with `--at-login` so the window stays hidden) and `menu_bar_icon` are applied when you change them in Settings and again at every launch, so a change made from a browser tab takes effect next time the app starts.
+`open_at_login` (a LaunchAgent the app installs, started with `--at-login` so the window stays hidden) and `menu_bar_icon` are applied when you change them in Settings and again at every launch, so a change made from a browser tab takes effect next time the app starts. If the settings can't be read at launch, nothing is changed (the menu bar icon is shown so the app stays reachable).
+
+## Links
+
+Links the UI opens in a new tab (attached PRs, commits, docs) open in the default browser; only `http`, `https` and `mailto` links leave the app.
 
 ## Logs
 

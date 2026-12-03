@@ -64,12 +64,18 @@ pub fn parse_shell_settings(json: &str) -> ShellSettings {
     ShellSettings { open_at_login: flag("open_at_login"), menu_bar_icon: flag("menu_bar_icon") }
 }
 
+/// What to apply at launch: nothing if the engine didn't answer (never turn back on what the user turned off).
+pub fn reconcile_plan(settings_body: Option<&str>) -> Option<ShellSettings> {
+    settings_body.map(parse_shell_settings)
+}
+
 /// On launch: apply open_at_login and menu_bar_icon as saved, so a change made from a browser tab takes effect.
+/// If the settings can't be read, the menu bar icon still appears so the app stays reachable; the login item is left as is.
 pub fn reconcile(app: &AppHandle, port: u16) {
-    let s = engine::get_json(port, "/api/settings").map(|b| parse_shell_settings(&b)).unwrap_or(ShellSettings {
-        open_at_login: true,
-        menu_bar_icon: true,
-    });
+    let Some(s) = reconcile_plan(engine::get_json(port, "/api/settings").as_deref()) else {
+        let _ = tray::set_visible(app, true);
+        return;
+    };
     if let Err(e) = apply_login_item(app, s.open_at_login) {
         eprintln!("gameplan: login item: {e}");
     }
@@ -86,6 +92,11 @@ mod tests {
     fn settings_flags_read_from_the_engine() {
         let s = parse_shell_settings(r#"{"open_at_login":false,"menu_bar_icon":true,"port":4747}"#);
         assert_eq!(s, ShellSettings { open_at_login: false, menu_bar_icon: true });
+    }
+    #[test]
+    fn no_answer_from_the_engine_changes_nothing() {
+        assert_eq!(reconcile_plan(None), None);
+        assert_eq!(reconcile_plan(Some(r#"{"open_at_login":false}"#)), Some(ShellSettings { open_at_login: false, menu_bar_icon: true }));
     }
     #[test]
     fn missing_or_broken_settings_keep_both_on() {

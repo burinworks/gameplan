@@ -80,7 +80,7 @@ server.on('error', (err) => {
   const taken = (err as NodeJS.ErrnoException).code === 'EADDRINUSE';
   console.error(
     taken
-      ? `gameplan cannot listen on 127.0.0.1:${port}: the port is already in use. Pick another with the "port" setting (App settings › Agents & MCP, or PATCH /api/settings {"port": N}) or set GAMEPLAN_PORT.`
+      ? `gameplan cannot listen on 127.0.0.1:${port}: the port is already in use. Pick another with the "port" setting (Settings › Agents & MCP, or PATCH /api/settings {"port": N}) or set GAMEPLAN_PORT.`
       : `gameplan failed to listen on 127.0.0.1:${port}: ${err.message}`,
   );
   process.exit(1);
