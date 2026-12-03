@@ -70,9 +70,70 @@ pub fn hide_main(app: &AppHandle) {
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 }
 
+pub const POPOVER_W: f64 = 320.0;
+const POPOVER_H: f64 = 360.0;
+
+/// When the popover last hid because it lost focus: a click on the tray icon that caused that blur must not reopen it.
+static LAST_BLUR_HIDE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// The menu bar popover: a small vibrant window on the engine's /menubar page. Created once, hidden, reused.
+pub fn create_popover(app: &AppHandle, port: u16) -> tauri::Result<()> {
+    use tauri::window::{Effect, EffectState, EffectsBuilder};
+    if app.get_webview_window(MENUBAR).is_some() {
+        return Ok(());
+    }
+    let url = parse_url(&format!("{}{MENUBAR}", engine_url(port)));
+    let win = WebviewWindowBuilder::new(app, MENUBAR, WebviewUrl::External(url))
+        .title("Gameplan")
+        .inner_size(POPOVER_W, POPOVER_H)
+        .decorations(false)
+        .transparent(true)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+        .shadow(true)
+        .effects(EffectsBuilder::new().effect(Effect::Menu).state(EffectState::Active).radius(16.0).build())
+        .initialization_script(INIT_SCRIPT)
+        .build()?;
+    let handle = app.clone();
+    win.on_window_event(move |e| {
+        if let tauri::WindowEvent::Focused(false) = e {
+            *LAST_BLUR_HIDE.lock().unwrap() = Some(std::time::Instant::now());
+            hide_popover(&handle);
+        }
+    });
+    Ok(())
+}
+
+/// Tray left click: show the popover under the icon, or hide it if it is showing.
+pub fn toggle_popover(app: &AppHandle) {
+    use tauri_plugin_positioner::{Position, WindowExt};
+    let Some(w) = app.get_webview_window(MENUBAR) else { return };
+    if w.is_visible().unwrap_or(false) {
+        let _ = w.hide();
+        return;
+    }
+    let just_hid = LAST_BLUR_HIDE.lock().unwrap().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250));
+    if just_hid {
+        return;
+    }
+    let _ = w.move_window(Position::TrayBottomCenter);
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
 pub fn hide_popover(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MENUBAR) {
         let _ = w.hide();
+    }
+}
+
+/// Sizes the popover to its content (the page reports its height).
+pub fn fit_popover(app: &AppHandle, height: f64) {
+    if let Some(w) = app.get_webview_window(MENUBAR) {
+        let h = height.clamp(120.0, 640.0);
+        let _ = w.set_size(tauri::LogicalSize::new(POPOVER_W, h));
     }
 }
 

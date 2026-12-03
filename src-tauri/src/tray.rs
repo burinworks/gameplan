@@ -1,4 +1,5 @@
-//! The menu bar icon. Shown only while the `menu_bar_icon` setting is on.
+//! The menu bar icon. Shown only while the `menu_bar_icon` setting is on. Left click: the popover; right click: a
+//! small native menu (Open Gameplan, Quit) that works even if the popover's page is slow.
 
 use crate::{engine, windows};
 use tauri::image::Image;
@@ -27,15 +28,16 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray-template@2x.png"))?)
         .tooltip("Gameplan")
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(false) // right click still shows it
         .on_menu_event(|app, e| match e.id.as_ref() {
             "open" => show_main(app),
             "quit" => app.exit(0),
             _ => {}
         })
         .on_tray_icon_event(|tray, e| {
+            tauri_plugin_positioner::on_tray_event(tray.app_handle(), &e);
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                on_left_click(tray.app_handle(), &e);
+                windows::toggle_popover(tray.app_handle());
             }
         })
         .build(app)?;
@@ -47,7 +49,3 @@ fn show_main(app: &AppHandle) {
     windows::show_main(app, port, None);
 }
 
-/// Left click: the popover (Task 6). Until it exists, opens the main window.
-fn on_left_click(app: &AppHandle, _e: &TrayIconEvent) {
-    show_main(app);
-}

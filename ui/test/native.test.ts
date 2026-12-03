@@ -47,6 +47,7 @@ describe('native bridge', () => {
     await native.openMain('/settings');
     await native.openMain();
     await native.hidePopover();
+    await native.fitPopover(300);
     await native.quit();
     expect(invoke.mock.calls).toEqual([
       ['set_login_item', { on: false }],
@@ -54,6 +55,7 @@ describe('native bridge', () => {
       ['open_main', { path: '/settings' }],
       ['open_main', { path: null }],
       ['hide_popover', undefined],
+      ['fit_popover', { height: 300 }],
       ['quit', undefined],
     ]);
   });

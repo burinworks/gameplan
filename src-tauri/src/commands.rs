@@ -27,6 +27,11 @@ pub fn hide_popover(app: AppHandle) {
 }
 
 #[tauri::command]
+pub fn fit_popover(app: AppHandle, height: f64) {
+    windows::fit_popover(&app, height);
+}
+
+#[tauri::command]
 pub fn quit(app: AppHandle) {
     app.exit(0);
 }

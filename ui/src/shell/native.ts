@@ -29,6 +29,8 @@ export const native = {
   setLoginItem: (on: boolean): Promise<void> => call('set_login_item', { on }),
   setMenuBarIcon: (on: boolean): Promise<void> => call('set_menu_bar_icon', { on }),
   hidePopover: (): Promise<void> => call('hide_popover'),
+  /** Sizes the menu bar popover window to its content height (CSS px). */
+  fitPopover: (height: number): Promise<void> => call('fit_popover', { height }),
   /** Quits the app and stops its engine (same as ⌘Q). */
   quit: (): Promise<void> => call('quit'),
 };

@@ -15,6 +15,7 @@ fn main() {
             windows::show_main(app, port, None);
         }))
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .manage(engine::Engine::default())
@@ -23,12 +24,16 @@ fn main() {
             commands::set_login_item,
             commands::set_menu_bar_icon,
             commands::hide_popover,
+            commands::fit_popover,
             commands::quit
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
             match engine::start(&handle) {
                 Ok(e) => {
+                    if let Err(err) = windows::create_popover(&handle, e.port) {
+                        eprintln!("gameplan: menu bar popover: {err}");
+                    }
                     commands::reconcile(&handle, e.port);
                     // Started at login → stay in the menu bar; also show the window if there's no menu bar icon to reach it by.
                     let has_tray = handle.tray_by_id(gameplan_lib::tray::TRAY).is_some();
