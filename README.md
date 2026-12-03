@@ -20,13 +20,29 @@ npm install
 npm run dev
 ```
 
-Always-on (launchd, starts at login, restarts on crash):
+## Install the app
+
+Gameplan.app (macOS, Apple silicon) runs its own engine, starts at login and lives in the menu bar. Build it (needs Rust stable and the Xcode Command Line Tools):
 
 ```bash
-scripts/install-launchd.sh
+npm run app:build
 ```
 
-Remove it with `scripts/install-launchd.sh --uninstall`. Logs: `~/Library/Logs/gameplan.log`.
+Open `src-tauri/target/release/bundle/dmg/Gameplan_0.1.0_aarch64.dmg` and drag Gameplan to Applications. The build is ad-hoc signed, not notarized: the first time, right-click Gameplan in Applications and choose Open.
+
+The app keeps using the same database. Closing the window hides it while the engine keeps running; ⌘Q or Quit in the menu bar stops both. Engine output goes to `~/Library/Logs/Gameplan/engine.log`. See [docs/app.md](docs/app.md) for how the app runs the engine.
+
+**Upgrading from the launchd agent:** remove it first, or the app says another engine is already running and quits:
+
+```bash
+scripts/install-launchd.sh --uninstall
+```
+
+**Developing while the app runs:** the app owns port 4747 and the default database, so start the dev engine on a test database and another port:
+
+```bash
+GAMEPLAN_DB=/tmp/gameplan-dev/gameplan.db GAMEPLAN_PORT=4800 npm run dev
+```
 
 | Variable | Default |
 |---|---|
