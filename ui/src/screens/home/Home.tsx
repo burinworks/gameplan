@@ -156,6 +156,20 @@ export function Home() {
               h.plan.map((p) => <PlanRow key={p.task.id} p={p} onOpen={() => open(p.task.project, p.task.id)} />)
             )}
 
+            {h.alsoToday.length > 0 && (
+              <p className="home__also" dir="auto">
+                <span className="home__alsolabel">Also today</span>
+                {h.alsoToday.map((t, i) => (
+                  <span key={t.id}>
+                    {i > 0 && ' · '}
+                    <button type="button" className="home__link" onClick={() => open(t.project, t.id)}>
+                      {t.title}
+                    </button>
+                  </span>
+                ))}
+              </p>
+            )}
+
             {h.pickUp.length > 0 && (
               <div className="home__pick">
                 <h3 className="home__sub">Pick up where you left off</h3>
@@ -178,19 +192,6 @@ export function Home() {
               </div>
             )}
 
-            {h.alsoToday.length > 0 && (
-              <p className="home__also" dir="auto">
-                <span className="home__alsolabel">Also today</span>
-                {h.alsoToday.map((t, i) => (
-                  <span key={t.id}>
-                    {i > 0 && ' · '}
-                    <button type="button" className="home__link" onClick={() => open(t.project, t.id)}>
-                      {t.title}
-                    </button>
-                  </span>
-                ))}
-              </p>
-            )}
           </section>
         </div>
 

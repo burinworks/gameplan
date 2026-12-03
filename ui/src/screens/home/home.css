@@ -214,7 +214,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  margin: var(--gp-s8) 0 0;
+  margin: var(--gp-s6) 0 var(--gp-s4);
   padding: 0 var(--gp-s10);
   font-size: var(--gp-fs-meta);
   line-height: var(--gp-lh-meta);
