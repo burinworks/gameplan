@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The engine-served UI in the main window and the menu bar popover may call the shell's commands.",
+  "windows": ["main", "menubar"],
+  "remote": { "urls": ["http://127.0.0.1:*/*"] },
+  "permissions": ["core:default", "core:event:default"]
+}
