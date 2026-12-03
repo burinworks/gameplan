@@ -30,3 +30,19 @@ export function removeRuntime(path: string, pid: number): void {
 
 /** One stdout line, printed once listening works, that a shell waits for. */
 export const readyLine = (info: RuntimeInfo): string => `GAMEPLAN_READY ${JSON.stringify(info)}`;
+
+/**
+ * When the app starts the engine it sets GAMEPLAN_STDIN_LIFELINE=1 and holds the engine's stdin open. If the app dies
+ * without stopping the engine (force quit, crash), stdin closes and the engine shuts down instead of running orphaned.
+ */
+export function watchLifeline(stdin: NodeJS.ReadableStream, env: NodeJS.ProcessEnv, onClosed: () => void): boolean {
+  if (env.GAMEPLAN_STDIN_LIFELINE !== '1') return false;
+  let fired = false;
+  const once = () => {
+    if (!fired) (fired = true), onClosed();
+  };
+  stdin.on('end', once);
+  stdin.on('close', once);
+  stdin.resume();
+  return true;
+}

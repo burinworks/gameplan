@@ -1,9 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/app.js';
-import { readyLine, removeRuntime, runtimePath, writeRuntime, type RuntimeInfo } from '../src/server/runtime.js';
+import { readyLine, removeRuntime, runtimePath, watchLifeline, writeRuntime, type RuntimeInfo } from '../src/server/runtime.js';
 import { setup } from './helpers.js';
 
 const info: RuntimeInfo = { port: 4747, pid: 123, version: '0.1.0', startedAt: '2026-12-03T10:00:00.000Z' };
@@ -46,6 +47,20 @@ describe('engine runtime file', () => {
     expect(l.startsWith('GAMEPLAN_READY ')).toBe(true);
     expect(l.includes('\n')).toBe(false);
     expect(JSON.parse(l.slice(15))).toEqual(info);
+  });
+
+  it('with the lifeline on, the engine stops when its parent closes stdin', () => {
+    const stdin = new PassThrough();
+    let stopped = 0;
+    expect(watchLifeline(stdin, { GAMEPLAN_STDIN_LIFELINE: '1' }, () => stopped++)).toBe(true);
+    stdin.end();
+    return new Promise<void>((r) => setImmediate(() => (expect(stopped).toBe(1), r())));
+  });
+
+  it('without the lifeline, stdin is left alone', () => {
+    const stdin = new PassThrough();
+    expect(watchLifeline(stdin, {}, () => {})).toBe(false);
+    expect(stdin.listenerCount('end')).toBe(0);
   });
 
   it('GET /api/info includes pid', async () => {

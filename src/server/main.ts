@@ -11,7 +11,7 @@ import { getSettings } from '../domain/settings.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
 import { createApp } from './app.js';
-import { readyLine, removeRuntime, runtimePath, writeRuntime } from './runtime.js';
+import { readyLine, removeRuntime, runtimePath, watchLifeline, writeRuntime } from './runtime.js';
 import { resolveUiDir } from './ui-dir.js';
 
 const dbPath = process.env.GAMEPLAN_DB ?? join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
@@ -86,7 +86,10 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
+let stopping = false;
 const shutdown = () => {
+  if (stopping) return;
+  stopping = true;
   removeRuntime(runtimeFile, process.pid);
   stopBackups();
   closeMcp();
@@ -96,3 +99,4 @@ const shutdown = () => {
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+watchLifeline(process.stdin, process.env, shutdown);
