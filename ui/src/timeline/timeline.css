@@ -11,7 +11,6 @@
   --tl-bar-h: var(--gp-control);
 }
 
-/* the grid runs the full container height; taller content scrolls vertically with its labels */
 .tl-main {
   flex: 1;
   min-height: 0;
@@ -25,14 +24,12 @@
   min-width: 0;
 }
 
-/* label column: fixed, rows line up with the track rows */
 .tl-labels {
   flex: none;
   box-sizing: border-box;
   border-right: 1px solid var(--gp-grid);
 }
 
-/* corner above the label column: the month at the left edge of the view, on the date-strip baseline */
 .tl-labels-head {
   position: relative;
   box-sizing: border-box;
@@ -71,12 +68,10 @@
   min-width: 0;
 }
 
-/* Home: label column with an 18px left inset */
 .tl--home .tl-rowlabel {
   gap: var(--gp-s10);
   padding: 0 var(--gp-s10) 0 var(--gp-s18);
 }
-/* Project: group rows 12px in, task rows 32px in, one line each */
 .tl--project .tl-group {
   gap: var(--gp-s4);
   padding: 0 var(--gp-s12) 0 var(--gp-s8);
@@ -145,7 +140,6 @@
   width: 100%;
   color: var(--gp-text);
 }
-/* chevron: the only collapse control */
 .tl-gchev,
 .tl-gbtn,
 .tl-gdiamond,
@@ -169,7 +163,6 @@
 .tl-gchev:hover {
   background: var(--gp-sel);
 }
-/* group name button: diamond (milestone) or square (area) + name, opens the group in the pane */
 .tl-gbtn {
   flex: 1;
   min-width: 0;
@@ -226,12 +219,10 @@
   color: var(--gp-text3);
   transition: transform var(--gp-fast);
 }
-/* the glyph points right (collapsed); open turns it down */
 .tl-chev.is-open {
   transform: rotate(90deg);
 }
 
-/* scroller: the only thing that scrolls horizontally */
 .tl-scroll {
   flex: 1;
   min-width: 0;
@@ -272,7 +263,6 @@
   white-space: nowrap;
 }
 
-/* hairline under the date strip */
 .tl-strip {
   position: absolute;
   top: 0;
@@ -284,7 +274,6 @@
   pointer-events: none;
 }
 
-/* day zoom: each date centred in its own column */
 .tl--day .tl-tick-label {
   left: 0;
   width: var(--tl-day);
@@ -299,7 +288,6 @@
   font-weight: var(--gp-fw-semibold);
 }
 
-/* month zoom: week sub-lines, fainter than the month lines and kept out of the date strip */
 .tl-minor {
   position: absolute;
   top: var(--tl-strip);
@@ -307,7 +295,6 @@
   border-left: 1px solid color-mix(in srgb, var(--gp-grid) 50%, transparent);
 }
 
-/* Today: a line on the left edge of today's column, the word in accent just under the date strip */
 .tl-today-line {
   position: absolute;
   top: var(--tl-strip);
@@ -339,7 +326,6 @@
   right: 0;
 }
 
-/* risk lines run under bars and labels; text always reads on top of them */
 .tl-underlay {
   position: absolute;
   left: 0;
@@ -347,14 +333,12 @@
   pointer-events: none;
 }
 
-/* text on the track sits above the Today line and dependency arrows */
 .tl-bar-label,
 .tl-pct,
 .tl-label-out,
 .tl-gpct {
   z-index: calc(var(--gp-z-timeline) + 1);
 }
-/* free-standing text gets a soft halo in the surface colour so grid and risk lines stop short of the glyphs */
 .tl-label-out,
 .tl-gpct,
 .tl-today-label {
@@ -375,7 +359,6 @@
   overflow: visible;
 }
 
-/* bars */
 .tl-bar {
   --tint: var(--gp-bar-tint);
   --prog: var(--gp-bar-progress);
@@ -403,7 +386,6 @@
   cursor: grabbing;
   z-index: 1;
 }
-/* milestone colour: a solid strip on the left edge, following the bar's radius */
 .tl-bar.is-task::before,
 .tl-bar.is-draft::before {
   content: '';
@@ -485,7 +467,6 @@
 .tl-bar-label {
   flex: 0 1 auto;
 }
-/* bar badges (S4): P1 chip, executor glyph, star */
 .tl-badges {
   position: relative;
   flex: none;
@@ -518,7 +499,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* "40%" inside a task bar, at its right end  */
 .tl-pct {
   position: relative;
   flex: none;
@@ -573,7 +553,6 @@
   pointer-events: none;
 }
 
-/* milestone diamond on a group row */
 .tl-gdiamond {
   position: absolute;
   top: 50%;
@@ -589,7 +568,6 @@
 .tl-gdiamond.is-risk {
   box-shadow: var(--gp-riskRing);
 }
-/* group progress line: track = colour at 22% (28% dark), fill = solid colour for pct% */
 .tl-gline {
   position: absolute;
   top: 50%;
@@ -617,7 +595,6 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* milestone colour in the label column: a small rhombus, like the diamond on the track */
 .tl-gswatch {
   flex: none;
   width: var(--gp-diamondSm);
@@ -627,7 +604,6 @@
   transform: rotate(45deg);
 }
 
-/* host for a timeline that fills its container (Home panel, project tab body) */
 .tl-host {
   position: relative;
   flex: 1;
@@ -655,7 +631,6 @@
 .tl-canvas.is-linking .tl-handle {
   opacity: 1;
 }
-/* hovering the outside label gap should not hide the handle */
 .tl-bar:hover + .tl-label-out + .tl-handle {
   opacity: 1;
 }
@@ -670,7 +645,6 @@
   }
 }
 
-/* empty timeline: a card over the grid with square choices */
 .tl-empty {
   position: absolute;
   inset: 0;

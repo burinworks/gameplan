@@ -15,7 +15,6 @@ export interface HealthTask {
   end: string | null;
 }
 
-/** A finish-to-start link is bad when the prerequisite ends on/after the dependent starts. */
 export function linkIsBad(fromEnd: string | null, toStart: string | null): boolean {
   return fromEnd !== null && toStart !== null && fromEnd >= toStart;
 }
@@ -56,7 +55,6 @@ export function taskProgress(status: TaskStatus, todos: { done: boolean }[]): Pr
   return { pct: done * 100, done, total: 1 };
 }
 
-/** Units: each to-do = 1, a task without to-dos = 1. Cancelled tasks are excluded. */
 export function rollup(tasks: { status: TaskStatus; todos: { done: boolean }[] }[]): Progress {
   let done = 0;
   let total = 0;
@@ -71,11 +69,6 @@ export function rollup(tasks: { status: TaskStatus; todos: { done: boolean }[] }
 
 export type TodoState = 'done' | 'next' | 'locked' | 'open';
 
-/**
- * To-dos are free-order: position means nothing. `locked` = waits for an explicit `after` to-do that
- * is still open; `next` = had to wait and now can go (every `after` is done); `open` = everything else
- * not done.
- */
 export function todoStates(todos: { id: string; done: boolean; ord: number; after: string[] }[]): Record<string, TodoState> {
   const byId = new Map(todos.map((t) => [t.id, t]));
   const out: Record<string, TodoState> = {};
@@ -91,7 +84,6 @@ export function todoStates(todos: { id: string; done: boolean; ord: number; afte
   return out;
 }
 
-/** Earliest dated start → due (or latest end when due is null). */
 export function milestoneSpan(tasks: { start: string | null; end: string | null }[], due: string | null): { start: string | null; end: string | null } {
   const dated = tasks.filter((t) => t.start !== null && t.end !== null);
   const start = dated.length ? dated.map((t) => t.start!).sort()[0]! : null;

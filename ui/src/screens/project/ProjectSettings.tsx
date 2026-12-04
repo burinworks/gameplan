@@ -41,7 +41,6 @@ function SettingRow({ label, id, children }: { label: string; id?: string; child
   );
 }
 
-/** A settings panel; `disabled` (an archived project) turns every control in it off. */
 function SetPanel({ title, className, aside, disabled, children }: { title: string; className?: string; aside?: ReactNode; disabled?: boolean; children: ReactNode }) {
   return (
     <section className={`ps-panel${className ? ` ${className}` : ''}`} aria-label={title}>
@@ -56,7 +55,6 @@ function SetPanel({ title, className, aside, disabled, children }: { title: stri
   );
 }
 
-/** Text field that saves on blur or Enter when the value changed; a refused save restores the server value. */
 function TextSetting({
   label,
   value,
@@ -72,7 +70,6 @@ function TextSetting({
 }) {
   const d = useDraft(value, (v) => {
     const t = v.trim();
-    // Nothing to send: put the server value back.
     if (t === value || (!t && !nullable)) return Promise.reject(new Error('nothing to save'));
     return onSave(t || null);
   });
@@ -83,7 +80,6 @@ function TextSetting({
   );
 }
 
-/** An area name that looks like plain text until hovered or focused, then edits in place. */
 function InlineName({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => Promise<unknown> }) {
   const d = useDraft(value, (v) => {
     const t = v.trim();
@@ -103,10 +99,6 @@ function InlineName({ label, value, onSave }: { label: string; value: string; on
   );
 }
 
-/**
- * One milestone row: colour diamond (opens the picker), name, Start and Due. A refused date (start after due) shows the
- * engine's message under the row; the field keeps the server value.
- */
 function MilestoneRow({ m, onSave }: { m: TreeMilestone; onSave: (patch: Partial<MilestoneBody>) => Promise<unknown> }) {
   const [error, setError] = useState<string | null>(null);
   const save = (patch: Partial<MilestoneBody>) =>
@@ -153,7 +145,6 @@ function MilestoneRow({ m, onSave }: { m: TreeMilestone; onSave: (patch: Partial
   );
 }
 
-/** A colour swatch button that opens the shared 39-colour picker. */
 export function ColourButton({ label, caption, value, onChange }: { label: string; caption: string; value: string; onChange: (hex: string) => void }) {
   return <ColourPicker label={label} caption={caption} value={value} onChange={onChange} />;
 }
@@ -178,10 +169,6 @@ export function ProjectSettings({ slug }: { slug: string }) {
   const save = (patch: ConfigureProjectBody) => configure.mutate({ slug, patch });
   const saveAsync = (patch: ConfigureProjectBody) => configure.mutateAsync({ slug, patch });
 
-  /**
-   * Area edits always start from the server's current list, never the cached one, so a quick second edit or an
-   * agent's change in between can't drop an area. Edits run one after another.
-   */
   const editAreas = (change: (list: AreaDraft[]) => AreaDraft[] | null): Promise<unknown> => {
     const run = queue.current.then(async () => {
       const fresh = await qc.fetchQuery({ queryKey: ['project', slug], queryFn: () => api<ProjectTree>('GET', `/api/projects/${encodeURIComponent(slug)}`), staleTime: 0 });
@@ -236,7 +223,6 @@ export function ProjectSettings({ slug }: { slug: string }) {
     if (from !== null && from !== id) move(from, id);
   };
 
-  /** One Repository value: GitHub owner/repo or URL, or any other repository address. */
   const repoShown = p.github ?? p.repo ?? '';
   const saveRepo = (v: string | null) => {
     const r = repoFields(v ?? '');

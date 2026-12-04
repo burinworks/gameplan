@@ -1,4 +1,3 @@
-/* Archived. The Page frame supplies the header and divider. */
 .ar__body {
   padding: var(--gp-s12) var(--gp-s24);
 }
@@ -8,7 +7,6 @@
   color: var(--gp-text3);
 }
 
-/* 52px rows; the name link covers the whole row, Unarchive sits above it. */
 .ar__row {
   position: relative;
   display: grid;
@@ -80,7 +78,6 @@
   color: var(--gp-text3);
 }
 
-/* Archived project: the read-only banner under the project header. */
 .ar-banner {
   display: flex;
   align-items: center;

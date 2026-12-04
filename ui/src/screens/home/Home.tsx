@@ -23,7 +23,6 @@ const MAX_CHIPS = 4;
 
 type PlanItem = NonNullable<ReturnType<typeof useHome>['data']>['plan'][number];
 
-/** One planned task: number badge, title with the project inline, the resume note, and the "when" pill. */
 function PlanRow({ p, onOpen }: { p: PlanItem; onOpen: () => void }) {
   const changed = useHighlight(p.task.id);
   return (
@@ -75,13 +74,10 @@ export function Home() {
 
   const today = home.data?.today;
   const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
-  // Start on a week boundary, one week before the current one, so every column is a full labelled week.
   const from = today ? addDays(weekStartOf(today, weekStart), -7) : undefined;
   const to = today ? addDays(today, 45) : undefined;
-  // The timeline grows as it scrolls; fetch whatever window it currently covers.
   const [grown, setGrown] = useState<{ from: string; to: string } | null>(null);
   const tl = useTimeline(grown?.from ?? from, grown?.to ?? to);
-  // Keep showing the last rows while a wider window loads, so the bars (and the empty prompt) do not flicker.
   const lastData = useRef<TimelineRows | undefined>(undefined);
   if (tl.data) lastData.current = tl.data;
   const tlData = tl.data ?? lastData.current;

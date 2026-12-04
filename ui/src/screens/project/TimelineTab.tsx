@@ -40,7 +40,6 @@ function saveCollapsed(slug: string, ids: string[]): void {
   try {
     localStorage.setItem(storeKey(slug), JSON.stringify(ids));
   } catch {
-    /* storage unavailable: collapse state lasts for this session only */
   }
 }
 
@@ -60,15 +59,10 @@ export function TimelineTab({
 }: {
   slug: string;
   zoom?: Zoom;
-  /** Filters and bar badges (S4); hidden tasks lose their rows and every link touching them. */
   view?: ProjectView;
-  /** Overrides `view.groupBy`. */
   groupBy?: GroupBy;
-  /** Archived project: no dragging, linking or quick task. */
   readOnly?: boolean;
-  /** Clears the task filters (the quiet "Reset filters" when they hide everything). */
   onResetFilters?: () => void;
-  /** Exposes the timeline's handle (Today, centre on a task) to the header. */
   timelineRef?: Ref<TimelineHandle | null>;
 }) {
   const project = useProject(slug);
@@ -84,7 +78,6 @@ export function TimelineTab({
   const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
   const draft = useDraftBar();
   const [stored, setStored] = useState(() => ({ slug, ids: loadCollapsed(slug) }));
-  // Collapse state belongs to one project: re-read it when the slug changes.
   if (stored.slug !== slug) setStored({ slug, ids: loadCollapsed(slug) });
   const collapsed = stored.slug === slug ? stored.ids : loadCollapsed(slug);
   const now = todayStr();
@@ -108,7 +101,6 @@ export function TimelineTab({
     const milestoneOf = new Map(tree.milestones.map((m) => [m.id, m]));
     const dueOf = (m: (typeof tree.milestones)[number]): string | null => m.due ?? null;
 
-    /** A task bar: its milestone's colour, its area's colour as an end strip, a risk ring when late or past its milestone. */
     const taskRow = (t: TreeTask, group: string, milestoneId: string): TLRow => {
       taskIds.add(t.id);
       const m = milestoneOf.get(milestoneId);
@@ -219,7 +211,6 @@ export function TimelineTab({
         ],
         group: g,
       };
-      // Rows of one group must stay contiguous: insert after the last row of that group.
       let at = -1;
       rows.forEach((r, i) => {
         if (r.group === g) at = i;
@@ -231,7 +222,6 @@ export function TimelineTab({
     const links: TLLink[] = [];
     for (const m of tree.milestones)
       for (const t of m.tasks) {
-        // Links touching a task the filters hide are dropped (before the timeline re-routes collapsed groups).
         if (!taskIds.has(t.id)) continue;
         for (const d of t.dependsOn) if (d.kind !== 'task' || taskIds.has(d.id)) links.push({ fromId: d.id, toId: t.id, bad: d.bad });
       }
@@ -242,11 +232,9 @@ export function TimelineTab({
     const ends = taskBars.map((b) => b.end);
     const from = addDays(starts.length ? starts.reduce(minDate) : now, -7);
     const to = maxDate(addDays(ends.length ? ends.reduce(maxDate) : now, 14), addDays(now, 45));
-    // Start on a week boundary so the first column is a full, labelled week.
     return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: tree.milestones.some((m) => m.tasks.length > 0) || !!draft, filteredOut: taskIds.size === 0 };
   }, [project.data, groupBy, view, collapsed, draft, now, weekStart]);
 
-  // The group pane asks to centre a task: expand its group if it is collapsed, then centre once it is drawn.
   const [pendingCentre, setPendingCentre] = useState<string | null>(null);
   useEffect(
     () =>
@@ -263,7 +251,6 @@ export function TimelineTab({
     setPendingCentre(null);
   }, [pendingCentre, built]);
 
-  // Arriving with a task open (from Home, the menu bar, a link): bring its bar into view once the timeline is drawn.
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current || !built) return;
@@ -337,7 +324,6 @@ export function TimelineTab({
           readOnly
             ? undefined
             : (fromId, toId) => {
-                // Dragging A's end onto B makes B depend on A. Milestones cannot depend on anything.
                 if (!built.taskIds.has(toId)) return;
                 if (built.taskIds.has(fromId)) addDependency.mutate({ fromTaskId: toId, taskId: fromId });
                 else if (built.milestoneIds.has(fromId)) addDependency.mutate({ fromTaskId: toId, milestoneId: fromId });

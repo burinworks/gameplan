@@ -10,7 +10,6 @@ export interface SearchHit {
 
 const TYPE_RANK: Record<SearchHit['type'], number> = { project: 0, milestone: 1, task: 2, todo: 3, attachment: 4, inbox: 5 };
 
-/** Case-insensitive substring search over names, titles and urls; active projects first. */
 export function search(db: DatabaseSync, q: string, limit = 20): SearchHit[] {
   const term = (q ?? '').trim();
   if (!term) return [];

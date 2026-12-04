@@ -1,12 +1,6 @@
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 
-/**
- * Empty state: 20px icon, one-line title, optional one-line hint, at most one primary CTA.
- * Props: title, hint?, icon?, action?: { label, onClick }, overlay? (centred over its positioned parent,
- * e.g. over a timeline grid; the parent must be `position: relative`).
- * Usage: <EmptyState icon="plus" title="No projects yet" action={{ label: 'New project', onClick: openNewProject }} overlay />
- */
 export interface EmptyStateProps {
   title: string;
   hint?: string;

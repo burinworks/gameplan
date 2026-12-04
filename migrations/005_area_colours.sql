@@ -1,5 +1,3 @@
--- Areas without a colour take the palette in order within their project (position = ord, then name),
--- the same slot the UI used to show for them, so nothing visibly changes in the task pane or settings.
 UPDATE areas SET color = CASE (
   SELECT count(*) FROM areas a2
   WHERE a2.project_id = areas.project_id

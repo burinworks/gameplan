@@ -152,7 +152,6 @@ describe('NewProject template cards and areas', () => {
       expect.stringMatching(/^Draft/),
       expect.stringMatching(/^Final/),
     ]);
-    // Milestone diamonds use the palette in order, as the engine assigns them.
     expect((preview.querySelector('.np-preview__diamond') as HTMLElement).style.background).not.toBe('');
     await user.type(screen.getByRole('textbox', { name: 'Areas' }), 'Review{Enter}');
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Q1');
@@ -230,7 +229,6 @@ describe('ProjectSettings', () => {
   it('area edits start from the server list, not the cached one', async () => {
     let calls = 0;
     const fresh = { ...tree, project: { ...tree.project, areas: [...tree.project.areas, { id: 'a3', projectId: 'p1', name: 'Ops', color: null, ord: 2, tasks: 1 }] } };
-    // First read is the page load; every later read sees an area an agent added meanwhile.
     const fn = mockFetch({ '/api/projects/alpha': () => (calls++ === 0 ? tree : fresh), 'PATCH /api/projects/alpha': tree.project });
     mount(<ProjectSettings slug="alpha" />);
     const user = userEvent.setup();

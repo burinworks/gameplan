@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Reads the token values straight from tokens.css, so a token change re-checks the contrast.
 const src = (file: string) => readFileSync(join(process.cwd(), 'ui/src', file), 'utf8');
 const css = src('styles/tokens.css');
 
@@ -38,7 +37,6 @@ const ratio = (a: RGBA, b: RGBA) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** The surfaces a button sits on: the window over the wall (sidebar, headers), the card and the solid panel. */
 function surfaces(t: Record<string, string>): Record<string, RGBA> {
   const wall = parse(t.wall!);
   const win = over(parse(t.win!), wall);
@@ -73,8 +71,6 @@ describe('button tokens', () => {
   });
 });
 
-// The shared button primitives and the local styles that copy them: quiet text, field-weight
-// outlines and medium labels made them hard to see.
 const RULES: [file: string, selectors: string[]][] = [
   ['ui/primitives.css', ['.gp-btn', '.gp-btn--secondary', '.gp-btn--quiet', '.gp-btn--icon', '.gp-sheet__close']],
   ['pane/task-pane.css', ['.gp-tp__edit', '.gp-log__menu', '.gp-todo__menu', '.gp-todo__grip', '.gp-links__act', '.gp-links__add', '.gp-tp__plus']],

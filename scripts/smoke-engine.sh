@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs the single-executable engine on a temp DB and checks it answers, serves the UI and cleans up engine.json.
-# Usage: bash scripts/smoke-engine.sh [path-to-binary]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bin="${1:-src-tauri/binaries/gameplan-engine-aarch64-apple-darwin}"

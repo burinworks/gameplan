@@ -2,9 +2,7 @@ import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from
 import { htmlToMd, mdToHtml } from './markdown';
 
 export interface RichTextProps {
-  /** Accessible name. */
   label: string;
-  /** Markdown text (the engine's description string). */
   value: string;
   onChange: (md: string) => void;
   placeholder?: string;
@@ -15,16 +13,10 @@ export interface RichTextProps {
 
 const exec = (cmd: string, arg?: string) => document.execCommand(cmd, false, arg);
 
-/**
- * Context editor: a contenteditable that grows with its content (at least five lines) and keeps its value as Markdown.
- * Shortcuts: Mod+B bold, Mod+I italic, Mod+K link, Mod+Shift+8 bullet list, "- " at the start of a line starts a list.
- * Pasting always inserts plain text; pasting a URL over a selection makes a link.
- */
 export function RichText({ label, value, onChange, placeholder, onFocus, onBlur, onKeyDown }: RichTextProps) {
   const ref = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
 
-  // Mirror outside changes (a save, an agent edit) into the DOM; our own edits are skipped so the caret stays put.
   useLayoutEffect(() => {
     if (!ref.current || last.current === value) return;
     ref.current.innerHTML = mdToHtml(value);

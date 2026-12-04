@@ -8,7 +8,6 @@ import './archive.css';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-/** Archived projects. A row opens the project read-only; Unarchive brings it back. */
 export function Archived() {
   const ov = useOverview();
   const restore = useRestore();

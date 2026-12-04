@@ -1,4 +1,3 @@
-/* Menu bar popover: 320px, menu material, radius 16. In the app the window itself is vibrant (native), so the panel is clear there. */
 html[data-surface='menubar'],
 html[data-surface='menubar'] body {
   background: transparent;

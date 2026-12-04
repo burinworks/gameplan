@@ -20,7 +20,6 @@ function pill(t: TreeTask): { label: string; tone: Tone } {
   return { label: statusLabel(t.status), tone };
 }
 
-/** Sorted by start date, then end date; undated tasks stay last in both directions. */
 function sorted(tasks: TreeTask[], dir: Dir): TreeTask[] {
   const sign = dir === 'asc' ? 1 : -1;
   const cmp = (x: string | null, y: string | null): number => (x === y ? 0 : x === null ? 2 : y === null ? -2 : x < y ? -sign : sign);
@@ -54,12 +53,10 @@ interface ListGroup {
 
 const NO_AREA = 'no-area';
 
-/** `view` filters the rows and picks milestone or area groups; `readOnly` (archived) drops the New task action. */
 export function ListTab({ slug, view = DEFAULT_VIEW, readOnly = false, onResetFilters }: { slug: string; view?: ProjectView; readOnly?: boolean; onResetFilters?: () => void }) {
   const project = useProject(slug);
   const { openTask, openNewTask } = usePaneNav();
   const [dir, setDir] = useState<Dir>('asc');
-  // Milestones the user opened or closed by hand; the rest follow the default (done ones start closed).
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const now = todayStr();
 

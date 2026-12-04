@@ -1,25 +1,10 @@
 import type { Ref } from 'react';
 import { Icon, type IconName } from './Icon';
 
-/**
- * Single-line text input.
- * Props:
- *  - value, onChange, label (aria-label, required), placeholder, autoFocus, inputRef
- *  - onEnter: called on Enter (not Shift+Enter, not during IME composition)
- *  - variant: 'form' (default; white fill + 1px border, for forms) | 'quiet' (grey `sel` fill, for capture/search)
- *  - compact: 30px high instead of 34px
- *  - icon: leading icon (14px, text3)
- *  - submitHint: text shown at the right edge while the value is non-empty, with a key cap holding the Enter symbol
- *    (e.g. submitHint="Add"). Clicking it calls onSubmit, falling back to onEnter.
- *  - onSubmit: click handler for the submit hint
- * The focus ring is drawn inside the box, so it is never clipped by a scrolling parent.
- * Usage: <Field label="Capture" variant="quiet" icon="inbox" submitHint="Add" value={v} onChange={setV} onEnter={add} />
- */
 export interface FieldProps {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  /** aria-label of the input. */
   label: string;
   onEnter?: () => void;
   autoFocus?: boolean;

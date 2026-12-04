@@ -4,7 +4,6 @@ use gameplan_lib::{commands, engine, windows};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
-/// Passed by the login item: start in the menu bar without showing the window.
 const AT_LOGIN: &str = "--at-login";
 
 fn main() {
@@ -35,7 +34,6 @@ fn main() {
                         eprintln!("gameplan: menu bar popover: {err}");
                     }
                     commands::reconcile(&handle, e.port);
-                    // Started at login → stay in the menu bar; also show the window if there's no menu bar icon to reach it by.
                     let has_tray = handle.tray_by_id(gameplan_lib::tray::TRAY).is_some();
                     if !at_login || !has_tray {
                         windows::show_main(&handle, e.port, None);

@@ -14,7 +14,6 @@ import { useCloseTask } from './Pane';
 import { TaskForm } from './TaskForm';
 import './task-pane.css';
 
-/** Shown instead of the form when the project has no milestone yet: a task always belongs to one. */
 function MilestoneFirst({ slug, tree, onCreated }: { slug: string; tree: ProjectTree | undefined; onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLDivElement>(null);
@@ -52,15 +51,13 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const [loc, navigate] = useLocation();
   const create = useCreateTask();
   const addDep = useAddDependency();
-  const busy = useRef(false); // set synchronously: mutation state lags a keypress behind
+  const busy = useRef(false);
   const triage = useTriage();
   const addNew = useAddNew(slug, tree);
 
   const [title, setTitle] = useState(initialTitle ?? '');
   const [milestone, setMilestone] = useState<string | null>(milestoneId ?? null);
   const [area, setArea] = useState('');
-  // Dates: until the user picks one, Start follows the milestone (its start, never before today; else tomorrow) and End
-  // keeps the chosen length. Never empty.
   const [picked, setPicked] = useState<{ start: string; end: string } | null>(null);
   const [len, setLen] = useState(1);
   const [priority, setPriority] = useState<Priority | null>(null);
@@ -77,7 +74,6 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const end = picked?.end ?? addDays(auto, len - 1);
   const valid = title.trim() !== '' && ms !== '' && end >= start;
 
-  // The timeline shows a draft bar for the dates being chosen.
   const noMilestone = !!tree && tree.milestones.length === 0 && !milestone;
   useEffect(() => {
     setDraftBar(noMilestone ? null : { start, end, milestoneId: ms || undefined });
@@ -85,7 +81,6 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   useEffect(() => () => setDraftBar(null), []);
 
   const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
-  // A milestone dependency on the task's own milestone would be a loop.
   const chosen = deps.filter((d) => !(d.kind === 'milestone' && d.id === ms));
   const targets = depTargets(tree, { milestoneId: ms }, new Set(chosen.map((d) => d.id)));
 

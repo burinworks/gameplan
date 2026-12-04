@@ -16,7 +16,6 @@ export type Overview = ReturnType<typeof overview>;
 export type PublicSettings = ReturnType<typeof publicSettings>;
 export type TemplateInfo = ReturnType<typeof listTemplates>[number];
 
-/** One execution-log entry as the HTTP routes return it (newest first in lists). */
 export interface LogRow {
   id: string;
   text: string;

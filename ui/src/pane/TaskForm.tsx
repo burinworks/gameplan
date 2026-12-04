@@ -11,12 +11,6 @@ import { RichText } from './RichText';
 import { DraftTodos } from './Todos';
 import './task-pane.css';
 
-/**
- * The task form, shared by New task and Edit task: the same header slot, title field, rows (Milestone, Area, Start,
- * End, Length, Priority, Done by, Depends on), Context, To-dos and footer (Cancel + the primary button).
- * It is controlled: the caller owns `values` and decides what Submit does. `body` replaces the fields (New task in a
- * project with no milestone) and hides the primary button.
- */
 export function TaskForm({
   label,
   header,
@@ -43,7 +37,6 @@ export function TaskForm({
   values: TaskFormValues;
   onChange: (patch: Partial<TaskFormValues>) => void;
   depTargets: (DepTarget & { group: string })[];
-  /** Length presets; by default they set End = Start + n − 1. */
   onLength?: (days: number) => void;
   addArea: (name: string) => Promise<string>;
   weekStart: 'mon' | 'sun';
@@ -56,7 +49,6 @@ export function TaskForm({
   datesRequired?: boolean;
 }) {
   const { start, end } = v;
-  // Moving the start moves the whole task (the length is kept); the end only changes the length.
   const moveStart = (s: string) => onChange({ start: s, end: start && end ? addDays(s, lengthDays(start, end) - 1) : end || s });
   const setEnd = (e: string) => onChange({ start: start || e, end: e });
   const pickLength = (n: number) => {

@@ -1,10 +1,8 @@
 import type { Executor, Priority, TaskDetail } from '../api/types';
 
 let seq = 0;
-/** A key for a form row that is not saved yet. */
 export const newKey = (prefix: string) => `${prefix}:${++seq}`;
 
-/** A dependency chip of the task form. `key` is the dependency id for a saved one. */
 export interface FormDep {
   key: string;
   kind: 'task' | 'milestone';
@@ -14,7 +12,6 @@ export interface FormDep {
   bad?: boolean;
 }
 
-/** A context link of the task form. `id` is the attachment id for a saved one. */
 export interface FormLink {
   key: string;
   id?: string;
@@ -22,7 +19,6 @@ export interface FormLink {
   label?: string | null;
 }
 
-/** A to-do of the task form. `id` is set for a saved one (then `key === id`); `after` holds keys. */
 export interface FormTodo {
   key: string;
   id?: string;
@@ -30,7 +26,6 @@ export interface FormTodo {
   after: string[];
 }
 
-/** Everything the task form edits. Create and edit share it. */
 export interface TaskFormValues {
   title: string;
   milestone: string;
@@ -45,7 +40,6 @@ export interface TaskFormValues {
   todos: FormTodo[];
 }
 
-/** The form's starting values for an existing task. */
 export function valuesOf(t: TaskDetail): TaskFormValues {
   return {
     title: t.title,
@@ -71,18 +65,11 @@ export type SaveOp =
   | { kind: 'link+'; key: string; url: string }
   | { kind: 'todo-'; id: string }
   | { kind: 'todo~'; id: string; title: string }
-  /** New to-dos in one request; `after` here only points at other new ones (as keys). */
   | { kind: 'todo+'; items: { key: string; title: string; after: string[] }[] }
-  /** Sets a to-do's `after` (keys: saved ids, or keys of to-dos added by `todo+`). */
   | { kind: 'after'; key: string; after: string[] };
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
-/**
- * What a Save has to send, in order. A field goes out only when the user changed it (`cur` ≠ `init`) and the engine
- * does not have it already (`cur` ≠ `live`), so an agent's change to an untouched field is kept and a retry after a
- * partial failure does not repeat what landed. Empty to-do rows count as removed.
- */
 export function planTaskSave(init: TaskFormValues, cur: TaskFormValues, live: TaskFormValues): SaveOp[] {
   const ops: SaveOp[] = [];
   const changed = <K extends keyof TaskFormValues>(k: K, norm: (v: TaskFormValues[K]) => unknown = (v) => v) => {
@@ -102,7 +89,6 @@ export function planTaskSave(init: TaskFormValues, cur: TaskFormValues, live: Ta
   const span = (v: TaskFormValues) => `${v.start}/${v.end}`;
   if (cur.start && cur.end && span(cur) !== span(init) && span(cur) !== span(live)) ops.push({ kind: 'dates', start: cur.start, end: cur.end });
 
-  // Dependencies, by target.
   for (const d of init.deps) {
     if (cur.deps.some((x) => x.id === d.id)) continue;
     const l = live.deps.find((x) => x.id === d.id);
@@ -110,11 +96,9 @@ export function planTaskSave(init: TaskFormValues, cur: TaskFormValues, live: Ta
   }
   for (const d of cur.deps) if (!init.deps.some((x) => x.id === d.id) && !live.deps.some((x) => x.id === d.id)) ops.push({ kind: 'dep+', target: { kind: d.kind, id: d.id } });
 
-  // Context links: saved ones by id, new ones by address.
   for (const l of init.links) if (l.id && !cur.links.some((x) => x.id === l.id) && live.links.some((x) => x.id === l.id)) ops.push({ kind: 'link-', id: l.id });
   for (const l of cur.links) if (!l.id && !live.links.some((x) => x.url === l.url)) ops.push({ kind: 'link+', key: l.key, url: l.url });
 
-  // To-dos.
   const kept = cur.todos.filter((t) => t.title.trim());
   const keptKeys = new Set(kept.map((t) => t.key));
   const removed = new Set(init.todos.filter((t) => t.id && !keptKeys.has(t.key)).map((t) => t.id!));
@@ -146,7 +130,6 @@ export function planTaskSave(init: TaskFormValues, cur: TaskFormValues, live: Ta
   return ops;
 }
 
-/** True when the form differs from where it started (Save is enabled). */
 export function isDirty(init: TaskFormValues, cur: TaskFormValues): boolean {
   const norm = (v: TaskFormValues) =>
     JSON.stringify({ ...v, title: v.title.trim(), description: v.description.trim() ? v.description : '', deps: v.deps.map((d) => d.id), links: v.links.map((l) => l.id ?? l.url), todos: v.todos.filter((t) => t.title.trim()).map((t) => [t.key, t.title.trim(), t.after]) });

@@ -6,7 +6,6 @@ import { DeleteProject } from '../../sheets/DeleteProject';
 import { Icon, Menu, type MenuItem } from '../../ui';
 import { ArchiveProjectSheet } from './ArchiveProjectSheet';
 
-/** The project title as a menu button with a chevron; it goes inside the page heading. */
 export function TitleMenu({ slug }: { slug: string }) {
   const [, navigate] = useLocation();
   const project = useProject(slug).data?.project;

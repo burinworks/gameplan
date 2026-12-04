@@ -25,7 +25,6 @@ import {
 
 type Row = Record<string, unknown>;
 
-/** End of a milestone used as a prerequisite: its due, else its latest task end. */
 export function milestoneEnd(db: DatabaseSync, milestoneId: string): string | null {
   const m = db.prepare('SELECT due FROM milestones WHERE id = ?').get(milestoneId) as { due: string | null } | undefined;
   if (m?.due) return m.due;
@@ -33,7 +32,6 @@ export function milestoneEnd(db: DatabaseSync, milestoneId: string): string | nu
   return r.e;
 }
 
-/** What a task waits for (unarchived prerequisites only). */
 export function depsOf(db: DatabaseSync, taskId: string): (DepInfo & { id: string; depId: string; kind: 'task' | 'milestone' })[] {
   const rows = db
     .prepare(
@@ -73,9 +71,6 @@ export function depsOf(db: DatabaseSync, taskId: string): (DepInfo & { id: strin
   return out;
 }
 
-// ---------------------------------------------------------------- read models
-
-
 export interface TreeTodo extends Todo {
   state: TodoState;
 }
@@ -109,11 +104,8 @@ export interface TreeTask extends Task {
   context: Attachment[];
   deliverables: Attachment[];
   deliverableCount: number;
-  /** The milestone's colour (task bars take it). */
   milestoneColor: string | null;
-  /** Execution log, newest first. */
   log: TreeLogEntry[];
-  /** The newest log entry. */
   resume: Resume | null;
 }
 
@@ -123,7 +115,6 @@ export interface TreeMilestone extends Milestone {
   health: 'done' | 'late' | 'conflict' | 'on_track';
   missed: boolean;
   atRisk: boolean;
-  /** Finished tasks / all tasks (cancelled excluded) and the rounded percentage. */
   tasksDone: number;
   tasksTotal: number;
   taskPct: number;
@@ -156,7 +147,6 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
   const pid = String(pr.id);
   const areas = (db.prepare('SELECT * FROM areas WHERE project_id = ? ORDER BY ord, name').all(pid) as Row[]).map(toArea);
   const areaById = new Map(areas.map((a) => [a.id, a]));
-  // An archived project shows what was archived with it (same instant), not what was archived earlier.
   const at = (pr.archived_at as string | null) ?? null;
   const milestones = (db.prepare('SELECT * FROM milestones WHERE project_id = ? AND (archived_at IS NULL OR archived_at = ?) ORDER BY ord, rowid').all(pid, at) as Row[]).map(toMilestone);
   const tasks = (
@@ -179,7 +169,6 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
   const attsBy = groupBy(atts, (a) => a.taskId);
   const msById = new Map(milestones.map((m) => [m.id, m]));
 
-  // Health first (blocks need the dependent's start).
   const deps = new Map(tasks.map((t) => [t.id, depsOf(db, t.id)]));
   const treeTasks = new Map<string, TreeTask>();
   for (const t of tasks) {
@@ -263,7 +252,6 @@ function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
   return m;
 }
 
-/** Open dependents waiting for a prerequisite that ends at `end` (null → never bad). */
 function dependentsRows(db: DatabaseSync, where: string, id: string, end: string | null): LinkRef[] {
   const rows = db
     .prepare(
@@ -357,7 +345,6 @@ export interface TodayTask {
   project: string;
   projectName: string;
   color: string | null;
-  /** Colour of the task's milestone. */
   milestoneColor: string | null;
   start: string | null;
   end: string | null;
@@ -370,9 +357,8 @@ export function getDayPlan(db: DatabaseSync, date: string): DayPlanItem[] {
   return (db.prepare('SELECT * FROM day_plan_items WHERE date = ? ORDER BY ord').all(date) as Row[]).map(toDayPlanItem);
 }
 
-/** First day of the week containing `today`. */
 function weekStartOf(today: string, start: 'mon' | 'sun' | string): string {
-  const wd = weekday(today); // Mon = 0 … Sun = 6
+  const wd = weekday(today);
   return addDays(today, start === 'sun' ? -((wd + 1) % 7) : -wd);
 }
 
@@ -403,7 +389,6 @@ export function home(db: DatabaseSync, today: string, settings: Settings) {
   }
   todayTasks.sort((a, b) => a.end.localeCompare(b.end) || a.title.localeCompare(b.title));
 
-  // My plan: today's items whose task is still open and unarchived (any unarchived project).
   const plan: { n: number; task: TodayTask; when: string | null; resume: Resume | null }[] = [];
   for (const it of getDayPlan(db, today)) {
     if (!index.has(it.taskId)) {
@@ -497,7 +482,6 @@ export function home(db: DatabaseSync, today: string, settings: Settings) {
   return { today, todayTasks, atRisk, rescheduled, plan, pickUp, alsoToday, needsReview, doneThisWeek };
 }
 
-/** Untriaged, undismissed items, newest first. */
 export function inbox(db: DatabaseSync): { count: number; items: { id: string; text: string; by: string; at: string }[] } {
   const rows = db.prepare('SELECT * FROM inbox_items WHERE triaged_at IS NULL AND archived_at IS NULL ORDER BY created_at DESC, rowid DESC').all() as Row[];
   return { count: rows.length, items: rows.map((r) => ({ id: String(r.id), text: String(r.text), by: String(r.actor), at: String(r.created_at) })) };
@@ -515,7 +499,6 @@ export function timeline(db: DatabaseSync, today: string, from: string, to: stri
         color: m.color,
         start: m.span.start! < from ? from : m.span.start!,
         end: m.span.end! > to ? to : m.span.end!,
-        /** The milestone's own start date, unclamped (null when not set). `start` above is the bar's clamped start. */
         milestoneStart: m.start,
         taskPct: m.taskPct,
         due: m.due,
@@ -583,7 +566,6 @@ function slugOfTask(db: DatabaseSync, taskId: string, archived = false): string 
   return r.slug;
 }
 
-/** One task with everything the task pane shows, plus its last 10 events. */
 export function taskDetail(db: DatabaseSync, taskId: string, today: string, opts: { archived?: boolean } = {}) {
   const tree = projectTree(db, slugOfTask(db, taskId, opts.archived), today, opts);
   for (const m of tree.milestones) {

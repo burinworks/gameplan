@@ -29,20 +29,15 @@ const host = (url: string | null): string | null => {
 };
 
 interface Described {
-  /** Lowercase verb phrase after the actor ("moved", "added a commit to"). */
   verb: string;
-  /** What the event is about; shown in medium weight. */
   target: string;
-  /** Second line: an icon plus text (dates, commit, plan counts). */
   detail?: { text: string; icon?: GlyphName; mono?: boolean };
-  /** A reason or note, shown with a left rule. */
   note?: string;
   conflicts: string[];
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** One sentence per event kind (actor + verb + target), plus an optional detail line and note. */
 export function describe(e: UpdateRow, now: string): Described {
   const label = e.label ?? '';
   const before = e.before ?? {};

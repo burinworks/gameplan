@@ -5,7 +5,6 @@ import { FitList, FIT_MAX } from '../src/screens/home/FitList';
 
 const items = Array.from({ length: 14 }, (_, i) => ({ id: `t${i + 1}`, title: `Task ${i + 1}` }));
 
-/** jsdom has no layout: give the list a height and every row a height, and let tests fire the resize. */
 function layout(listH: number, rowH = 40) {
   let fire: () => void = () => {};
   vi.stubGlobal(
@@ -51,7 +50,6 @@ describe('FitList', () => {
     const resize = layout(150);
     renderList();
     resize();
-    // 150px: the banner (28) leaves 122 → 3 rows of 40
     expect(screen.getAllByRole('button', { name: /^Task/ })).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'See all 14' })).toBeInTheDocument();
   });

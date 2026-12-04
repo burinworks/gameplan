@@ -44,8 +44,8 @@ describe('migration 002 on a populated v1 database', () => {
           delete r.resume_by;
         }
       }
-      if (t === 'milestones') for (const r of rows) { delete r.color; delete r.start; } // added by migrations 003, 004
-      if (t === 'areas') for (const r of rows) { expect(r.color).toBe('#6E7CF5'); r.color = null; } // backfilled by migration 005
+      if (t === 'milestones') for (const r of rows) { delete r.color; delete r.start; }
+      if (t === 'areas') for (const r of rows) { expect(r.color).toBe('#6E7CF5'); r.color = null; }
       expect(rows).toEqual(before[t]);
     }
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);

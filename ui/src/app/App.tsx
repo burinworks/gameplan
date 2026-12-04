@@ -36,7 +36,6 @@ export function App() {
   const [onProject, params] = useRoute('/p/:slug/*?');
   const slug = onProject ? params.slug : undefined;
   const paneOpen = !!slug && parsePane(search) !== null;
-  // An archived project opens read-only: every read under it asks for the archived copy.
   const archivedView = useArchivedFlag(slug);
   const closePane = useCloseTask();
   const { openNewTask } = usePaneNav();
@@ -48,7 +47,6 @@ export function App() {
     applyTheme({ appearance: (s?.appearance as 'system' | 'light' | 'dark' | undefined) ?? 'system', accent: s?.accent ?? '#2F6BF0' });
   }, [s?.appearance, s?.accent]);
 
-  // The macOS app sends the main window to a path (a menu bar row, Settings…). No-op in a browser.
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 
   useShortcut('mod+k', () => setSearching(true));

@@ -1,5 +1,3 @@
-//! Commands the UI calls through ui/src/shell/native.ts.
-
 use crate::{engine, tray, windows};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -37,7 +35,6 @@ pub fn quit(app: AppHandle) {
 }
 
 pub fn apply_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
-    // A debug build must not register itself to launch at login unless a check asks for it.
     if cfg!(debug_assertions) && std::env::var("GAMEPLAN_LOGIN_ITEM").is_err() {
         return Ok(());
     }
@@ -51,7 +48,6 @@ pub fn apply_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
     res.map_err(|e| e.to_string())
 }
 
-/// What the engine's settings say about the shell. Missing values keep the defaults (both on).
 #[derive(Debug, PartialEq)]
 pub struct ShellSettings {
     pub open_at_login: bool,
@@ -64,13 +60,10 @@ pub fn parse_shell_settings(json: &str) -> ShellSettings {
     ShellSettings { open_at_login: flag("open_at_login"), menu_bar_icon: flag("menu_bar_icon") }
 }
 
-/// What to apply at launch: nothing if the engine didn't answer (never turn back on what the user turned off).
 pub fn reconcile_plan(settings_body: Option<&str>) -> Option<ShellSettings> {
     settings_body.map(parse_shell_settings)
 }
 
-/// On launch: apply open_at_login and menu_bar_icon as saved, so a change made from a browser tab takes effect.
-/// If the settings can't be read, the menu bar icon still appears so the app stays reachable; the login item is left as is.
 pub fn reconcile(app: &AppHandle, port: u16) {
     let Some(s) = reconcile_plan(engine::get_json(port, "/api/settings").as_deref()) else {
         let _ = tray::set_visible(app, true);

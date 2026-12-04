@@ -8,16 +8,11 @@ import { AUTO_ORDER } from '../lib/palette';
 import { Button, DateField, Field, Sheet, TokenField, addDays } from '../ui';
 import './new-project.css';
 
-/** First palette colour not in `used` (case-insensitive), else the next one round-robin. */
 export function nextColour(used: (string | null | undefined)[]): string {
   const taken = new Set(used.filter(Boolean).map((c) => c!.toLowerCase()));
   return (AUTO_ORDER.find((c) => !taken.has(c.hex.toLowerCase())) ?? AUTO_ORDER[used.length % AUTO_ORDER.length]!).hex;
 }
 
-/**
- * One "Repository" value split into the engine's two fields: GitHub `owner/repo` or a github.com URL goes to
- * `github`, anything else (another host, a local path) to `repo`. Empty clears both.
- */
 export function repoFields(value: string): { github: string | null; repo: string | null } {
   const v = value.trim();
   if (!v) return { github: null, repo: null };
@@ -30,7 +25,6 @@ const BLANK = 'blank';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** 16px line glyph per template; unknown templates get a stack. */
 function TemplateGlyph({ id }: { id: string }) {
   const paths: Record<string, ReactNode> = {
     blank: <path d="M12 8v8M8 12h8M5 5h14v14H5z" />,
@@ -78,7 +72,6 @@ export function NewProject({ onClose }: { onClose(): void }) {
   const preview = (tpl?.milestoneOffsets ?? []).map((m, i) => ({ name: m.name, date: fmtDate(addDays(startDate, m.offsetDays), now), color: AUTO_ORDER[i % AUTO_ORDER.length]!.hex }));
   const valid = name.trim().length > 0;
 
-  /** Picking a template prefills its areas and keeps any the user added; going back to Blank drops the template's. */
   const pick = (id: string) => {
     const nextAreas = list.find((t) => t.id === id)?.areas ?? [];
     setAreas((cur) => [...nextAreas, ...cur.filter((a) => !tplAreas.some((t) => same(t, a)) && !nextAreas.some((t) => same(t, a)))]);
@@ -92,7 +85,6 @@ export function NewProject({ onClose }: { onClose(): void }) {
     pick(cards[at]!.id);
     e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus();
   };
-  /** The engine always creates a template's areas, so removing one snaps it back. */
   const changeAreas = (tokens: string[]) => setAreas([...tplAreas, ...tokens.filter((x) => !tplAreas.some((t) => same(t, x)))]);
 
   const submit = () => {

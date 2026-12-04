@@ -4,7 +4,6 @@ export interface SegmentedProps<T extends string> {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
-  /** aria-label of the radiogroup. */
   label: string;
 }
 

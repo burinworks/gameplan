@@ -11,7 +11,6 @@ import { applyTheme } from './theme';
 
 applyTheme({ appearance: 'system', accent: '#2F6BF0' });
 
-// The menu bar popover is its own page: no sidebar, no window chrome, clear background.
 const menubar = location.pathname === paths.menubar;
 if (menubar) document.documentElement.dataset.surface = 'menubar';
 

@@ -4,7 +4,6 @@ import { paths } from '../../app/routes';
 import { Button, Sheet } from '../../ui';
 import './project-settings.css';
 
-/** Confirm sheet for archiving a project. Goes home only once the archive succeeded. */
 export function ArchiveProjectSheet({ project, onClose }: { project: { id: string; name: string }; onClose: () => void }) {
   const [, navigate] = useLocation();
   const archive = useArchive();

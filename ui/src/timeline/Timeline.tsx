@@ -43,22 +43,16 @@ export interface TLBar {
   label: string;
   start: string;
   end: string;
-  /** Fill colour (a task's area colour, else its milestone colour; a milestone's own colour); tinted with color-mix. */
   fill: string;
-  /** Milestone colour, drawn as a solid strip on the left edge of task and draft bars. */
   strip: string;
-  /** 0..100. Task bars show it as "40%" text inside the bar. */
   progress: number;
   risk: boolean;
   diamond?: boolean;
   draggable: boolean;
-  /** Id of a group mark (milestone diamond) this bar ends after; draws a dashed risk line to it. */
   pastMark?: string;
-  /** Badges after the label (S4): a `P1` chip, the executor glyph, a star for important. */
   badges?: { priority?: string; executor?: 'manual' | 'ai' | 'together'; important?: boolean };
 }
 
-/** Rough width of a bar's badges in label characters, so the label-inside check leaves room for them. */
 function badgeChars(b: TLBar['badges']): number {
   if (!b) return 0;
   return (b.priority ? 4 : 0) + (b.executor === 'together' ? 4 : b.executor ? 2 : 0) + (b.important ? 2 : 0);
@@ -106,7 +100,6 @@ export interface TLRow {
   id: string;
   label: string;
   swatch?: string;
-  /** End date text shown under the label. */
   meta?: string;
   dot?: 'risk';
   bars: TLBar[];
@@ -124,20 +117,15 @@ export interface TLGroup {
   kind: 'milestone' | 'area';
   label: string;
   collapsed: boolean;
-  /** Text at the right of the group row: a milestone's due date, or `3 tasks · Dec 26` when collapsed. */
   due?: string;
-  /** The group's progress line in the plane (6px, track = colour at 22%, fill = colour for `pct`%). */
   line?: { start: string; end: string; pct: number; color: string };
-  /** A diamond drawn on the group row at this date (a milestone's due date), with the group's name beside it. */
   mark?: { id: string; date: string; color: string; risk: boolean };
-  /** Colour chip left of the group label (a milestone's colour). */
   swatch?: string;
 }
 
 export interface TimelineProps {
   rows: TLRow[];
   links?: TLLink[];
-  /** The window the timeline opens with; it grows in either direction as the view nears an edge. */
   from: string;
   to: string;
   today: string;
@@ -146,45 +134,31 @@ export interface TimelineProps {
   showWeekends?: boolean;
   groups?: TLGroup[];
   onToggleGroup?: (groupId: string) => void;
-  /** Click on a group's name or its diamond. Without it the name button toggles the group. */
   onOpenGroup?: (groupId: string) => void;
-  /** Group whose name button shows as selected (its pane is open). */
   selectedGroupId?: string;
-  /** Click on a task's name in the label column: the timeline centres the bar first, then calls this with the row id. */
   onFocusTask?: (rowId: string) => void;
   onOpen?: (barId: string) => void;
-  /** Reject to snap the bar back; the message comes from the shared error line, not the timeline. */
   onReschedule?: (barId: string, dates: Dates) => Promise<unknown> | void;
   onLink?: (fromId: string, toId: string) => void;
-  /** Called when the window grows, so a caller that fetches by range can load the new days. */
   onRangeChange?: (from: string, to: string) => void;
-  /** `home` (default) is the all-projects overview; `project` is the single-project layout. */
   variant?: TimelineVariant;
-  /** Overrides the variant's label column width. */
   labelWidth?: number;
-  /** Bar id whose row is highlighted and whose bar gets the selection ring. */
   selectedId?: string;
-  /** Empty-state content laid over the grid (the grid still runs the full height). */
   empty?: ReactNode;
-  /** Scroll Today to about 25% from the left on first render. */
   initialScrollToToday?: boolean;
 }
 
 export interface TimelineHandle {
   scrollToToday: () => void;
-  /** Smoothly scrolls so the bar's centre sits in the middle of the visible plane, and brings its row into view. */
   centreOn: (barId: string) => void;
 }
 
-/** Arrow anchor id of a group row (links into a collapsed group end here). */
 export const groupAnchor = (groupId: string): string => `group:${groupId}`;
 
 const LINK_GAP = LABEL_GAP;
 const LABEL_W: Record<TimelineVariant, number> = { home: 170, project: 236 };
-/** Half the group diamond's diagonal (an 11px square turned 45°). */
 const MARK_R = 8;
 
-/** The group's `NN%` sits this far right of the diamond's centre, or of the line's end for areas. */
 const PCT_GAP = 12;
 
 const minDate = (a: string, b: string): string => (a < b ? a : b);
@@ -223,7 +197,6 @@ function BarView({
   clippedStart: boolean;
   clippedEnd: boolean;
   trackW: number;
-  /** Line within the row (0 = first). */
   lane: number;
   dragging: boolean;
   linkTarget: boolean;
@@ -356,7 +329,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
   const barH = variant === 'project' ? PROJECT_BAR_H : BAR_H;
   const groupH = variant === 'project' ? PROJECT_GROUP_H : HOME_GROUP_H;
 
-  // The window only ever grows: it is the union of what the caller asks for and what scrolling added.
   const [grown, setGrown] = useState({ from: initialFrom, to: initialTo });
   const from = minDate(grown.from, initialFrom);
   const to = maxDate(grown.to, initialTo);
@@ -383,7 +355,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     [overrides],
   );
 
-  // Drop an override once the bar's own dates move on (the write landed or someone else edited it).
   useEffect(() => {
     setOverrides((cur) => {
       let next = cur;
@@ -425,7 +396,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
         p = Promise.reject(e);
       }
       p.catch(() => {
-        // Snap back only; the message is shown by the shared error line (mutation onError).
         setOverrides((cur) => {
           const { [id]: _drop, ...rest } = cur;
           return rest;
@@ -447,7 +417,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     const laneOf = new Map<string, number>();
     let y = 0;
     const emitRow = (row: TLRow) => {
-      // Lanes come from the saved dates so a bar being dragged does not change lines mid-drag.
       const placed = row.bars.flatMap((b) => {
         const g = barGeom(b.start, b.end, from, to, dayW);
         return g ? [{ id: b.id, x: g.x, end: barExtent(g.x, g.w, b.label, pctChars(pctOf(b))) }] : [];
@@ -457,7 +426,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
       out.push({ kind: 'row', row, y, h: count * pitch, lanes: count });
       y += count * pitch;
     };
-    // Rows without a (known) group come first, then each group's header followed by its rows.
     for (const row of rows) if (!row.group || !groupById.has(row.group)) emitRow(row);
     for (const g of groups) {
       out.push({ kind: 'group', group: g, y, h: groupH });
@@ -468,7 +436,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     return { items: out, bodyH: y, laneOf };
   }, [rows, groups, groupById, from, to, dayW, pitch, groupH]);
 
-  /** Where a group's line and diamond sit in the plane (x in px from the first day). */
   const groupGeom = useCallback(
     (g: TLGroup): { line?: { x: number; w: number }; mx?: number } => {
       const lastIdx = dayIndex(from, to);
@@ -480,7 +447,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
       const e = Math.min(lastIdx, dayIndex(from, g.line.end));
       if (e < 0 || s > lastIdx) return { mx };
       const x = s * dayW;
-      // A milestone's line runs into the centre of its diamond.
       const x2 = mx !== undefined && mk!.date === g.line.end ? mx : (e + 1) * dayW;
       return { line: { x, w: Math.max(0, x2 - x) }, mx };
     },
@@ -494,7 +460,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
         const y = it.y + it.h / 2;
         const gg = groupGeom(it.group);
         if (it.group.mark && gg.mx !== undefined) m.set(it.group.mark.id, { x: gg.mx, w: 0, y });
-        // Links into a collapsed group end at the line's start; links out of it leave from the diamond / line end.
         if (gg.line) m.set(groupAnchor(it.group.id), { x: gg.line.x, w: Math.max(gg.line.w, (gg.mx ?? 0) - gg.line.x), y });
         else if (gg.mx !== undefined) m.set(groupAnchor(it.group.id), { x: gg.mx, w: 0, y });
         continue;
@@ -508,7 +473,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     return m;
   }, [items, laneOf, effective, from, to, dayW, pitch, groupGeom]);
 
-  // Links touching tasks of a collapsed group are re-routed to that group's row (duplicates merge, self-links drop).
   const shownLinks = useMemo(() => {
     const groupOf = new Map<string, string>();
     for (const r of rows) if (r.group && groupById.has(r.group)) for (const b of r.bars) groupOf.set(b.id, r.group);
@@ -516,7 +480,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     return collapsed.size ? collapseLinks(links, groupOf, collapsed, groupAnchor) : links;
   }, [rows, links, groups, groupById]);
 
-  // Dashed risk lines: from the end of each visible bar that runs past its milestone, up to that diamond.
   const riskLines = useMemo(() => {
     const out: { id: string; d: string }[] = [];
     for (const it of items) {
@@ -538,7 +501,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     if (!selectedId) return undefined;
     return rows.find((r) => r.bars.some((b) => b.id === selectedId))?.id;
   }, [rows, selectedId]);
-  // Month zoom days are too narrow for weekend bands to read as anything but noise.
   const weekends = useMemo(() => (showWeekends && zoom !== 'month' ? weekendCols(from, to, dayW) : []), [showWeekends, zoom, from, to, dayW]);
   const tIdx = dayIndex(from, today);
   const showToday = tIdx >= 0 && tIdx <= last;
@@ -559,7 +521,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
       const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
       else el.scrollLeft = left;
-      // Vertical: the label column and the plane scroll together in .tl-main.
       const main = mainRef.current;
       if (main && main.clientHeight > 0) {
         const top = HEADER_H + p.y - pitch / 2;
@@ -575,22 +536,17 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
   useLayoutEffect(() => {
     if (initialScrollToToday) scrollToToday();
     if (scroller.current) setLeftIdx(Math.max(0, Math.floor(scroller.current.scrollLeft / dayW)));
-    // first render only
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // When days are added on the left, move the scroll position by the same width so the view stays put.
   const prevFrom = useRef(from);
   useLayoutEffect(() => {
     const prev = prevFrom.current;
     prevFrom.current = from;
     const el = scroller.current;
     if (el && from < prev) el.scrollLeft += dayIndex(from, prev) * dayW;
-    // The label names the month at the left edge, so it follows every programmatic scroll too.
     if (el) setLeftIdx(Math.max(0, Math.floor(el.scrollLeft / dayW)));
   }, [from, dayW]);
 
-  // Grow the window whenever the view comes within one screen of either edge (or the canvas is narrower than the view).
   const growIfNeeded = useCallback(() => {
     const el = scroller.current;
     if (!el || el.clientWidth <= 0) return;
@@ -622,8 +578,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
 
   useEffect(() => {
     if (from !== initialFrom || to !== initialTo) onRangeChange?.(from, to);
-    // report only real growth
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to]);
 
   const canLinkAny = !!onLink;
@@ -686,7 +640,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                         onClick={() => {
                           const barId = it.row.bars[0]?.id;
                           onFocusTask?.(it.row.id);
-                          // Centre after the pane has opened (it narrows the plane).
                           if (barId) requestAnimationFrame(() => centreOn(barId));
                         }}
                       >
@@ -750,7 +703,6 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                   const mk = g.mark;
                   const gg = groupGeom(g);
                   const pct = g.line ? Math.round(Math.min(100, Math.max(0, g.line.pct))) : undefined;
-                  // NN% sits 12px right of the diamond (milestones) or of the line's end (areas).
                   const pctX = gg.mx !== undefined ? gg.mx + PCT_GAP : gg.line ? gg.line.x + gg.line.w + PCT_GAP - 4 : undefined;
                   return (
                     <div key={`g:${g.id}`} className="tl-trackrow is-group" style={{ top: HEADER_H + it.y, height: it.h }}>

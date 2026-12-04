@@ -14,7 +14,6 @@ export interface ArrowLink {
 
 const CHEVRON = 7;
 
-/** Dependency arrows, drawn in plane coordinates (x from the first day, y from the first row). */
 export function Arrows({
   links,
   pos,
@@ -30,14 +29,10 @@ export function Arrows({
   pos: Map<string, ArrowPos>;
   width: number;
   height: number;
-  /** Row pitch, for routing a link between bars on the same line. */
   pitch?: number;
-  /** Bar height, for links that enter a bar's top or bottom edge. */
   barH?: number;
   pending?: { fromId: string; x: number; y: number; target: string | null } | null;
-  /** Dashed risk lines (precomputed paths) from a bar that runs past its milestone to the diamond. */
   risks?: { id: string; d: string }[];
-  /** The selected task: arrows touching it use `arrow`, the rest `arrowDim`. Unset → every arrow uses `arrow`. */
   focusId?: string;
 }) {
   const from = pending ? pos.get(pending.fromId) : undefined;

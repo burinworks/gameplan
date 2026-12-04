@@ -8,7 +8,7 @@ import { Store } from '../src/domain/store.js';
 import { expectCode, YOU } from './helpers.js';
 
 const AI = { actor: 'ai:codex' };
-const TODAY = '2026-11-27'; // a Friday
+const TODAY = '2026-11-27';
 
 function world() {
   let now = '2026-11-27T08:00:00.000Z';
@@ -62,7 +62,7 @@ describe('day plan', () => {
     const w = world();
     const a = w.mk('A');
     w.store.planDay(YOU, '2026-11-28', [{ taskId: a }]);
-    w.setNow('2026-11-27T22:30:00.000Z'); // already the 28th in Jerusalem
+    w.setNow('2026-11-27T22:30:00.000Z');
     expect(w.h().plan.map((p) => p.task.title)).toEqual(['A']);
   });
 
@@ -115,9 +115,9 @@ describe('home lists', () => {
   it('doneThisWeek counts from the week start and drops reverted completions', () => {
     const w = world();
     const [old, mon, fri, rev] = [w.mk('Old'), w.mk('Mon'), w.mk('Fri'), w.mk('Rev')];
-    w.setNow('2026-11-22T10:00:00.000Z'); // Sunday
+    w.setNow('2026-11-22T10:00:00.000Z');
     w.store.updateTask(YOU, old, { status: 'done' });
-    w.setNow('2026-11-22T22:30:00.000Z'); // Monday 00:30 in Jerusalem
+    w.setNow('2026-11-22T22:30:00.000Z');
     w.store.updateTask(YOU, mon, { status: 'done' });
     w.setNow('2026-11-27T07:00:00.000Z');
     w.store.updateTask(AI, fri, { status: 'done' });

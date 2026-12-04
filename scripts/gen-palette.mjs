@@ -1,6 +1,3 @@
-// Generates ui/src/lib/palette.ts: node scripts/gen-palette.mjs > ui/src/lib/palette.ts
-// 12 hues x 3 rows in OKLCH, chroma reduced in 0.005 steps until inside sRGB, plus White / Grey / Black.
-
 const HUES = [
   ['red', 25],
   ['orange', 55],

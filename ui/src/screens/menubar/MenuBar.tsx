@@ -9,10 +9,6 @@ import './menubar.css';
 
 const MAX_PLAN = 3;
 
-/**
- * The menu bar popover (route /menubar, its own small window in the app): capture to Inbox, today's plan,
- * Needs review, and the way into the main window. Enter in the field captures and keeps the popover open.
- */
 export function MenuBar() {
   const home = useHome();
   const field = useRef<HTMLInputElement>(null);
@@ -21,7 +17,6 @@ export function MenuBar() {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
-  // The popover window is reused: each time it shows, start in the field.
   useEffect(() => {
     field.current?.focus();
     const onFocus = () => field.current?.focus();
@@ -29,7 +24,6 @@ export function MenuBar() {
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
-  // The window is as tall as the content.
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -59,7 +53,6 @@ export function MenuBar() {
     void native.hidePopover();
   };
 
-  /** ↑↓ walk the field and every row; Esc hides the popover. Enter on a row is the button's own click. */
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();

@@ -5,7 +5,6 @@ import { paths } from '../../app/routes';
 import { DeleteProject } from '../../sheets/DeleteProject';
 import { ArchiveProjectSheet } from './ArchiveProjectSheet';
 
-/** Project settings › Danger zone: Archive (or Unarchive) and a guarded Delete. */
 export function DangerZone({ project, archived }: { project: { id: string; slug: string; name: string }; archived: boolean }) {
   const [, navigate] = useLocation();
   const restore = useRestore();

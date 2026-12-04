@@ -1,9 +1,8 @@
 .home {
-  padding: var(--gp-s24) var(--gp-s32) var(--gp-s20); /* moves to <Page> when this screen adopts it */
+  padding: var(--gp-s24) var(--gp-s32) var(--gp-s20);
   display: flex;
   flex-direction: column;
   gap: var(--gp-s14);
-  /* Home never scrolls: it is exactly the card's height and its lists show what fits (FitList). */
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -31,7 +30,6 @@
   grid-template-rows: minmax(0, 1fr);
   gap: var(--gp-s14);
   align-items: stretch;
-  /* The panels and the timeline split the height 3 : 2 (a fixed share, so a list's room never depends on its rows). */
   flex: 3 1 0;
   min-height: 0;
 }
@@ -43,7 +41,6 @@
   min-width: 0;
   min-height: 0;
 }
-/* My plan is as tall as its rows and Pick up takes the rest; alone, My plan fills the column */
 .home__main > .gp-panel {
   flex: none;
   min-height: 0;
@@ -51,7 +48,6 @@
   flex-direction: column;
   overflow: hidden;
 }
-/* side panels with rows share the column; empty ones keep their one line */
 .home__main > .gp-panel:only-child,
 .home__main > .home__pick {
   flex: 1 1 0;
@@ -67,7 +63,6 @@
   overflow: hidden;
 }
 
-/* a list that shows what fits, then "See all N" */
 .home-fit {
   flex: 1 1 0;
   min-height: 0;
@@ -111,7 +106,6 @@
   margin: 0;
 }
 
-/* plan rows */
 .home__plan {
   display: flex;
   align-items: flex-start;
@@ -188,7 +182,6 @@
   color: var(--gp-text2);
 }
 
-/* pick up: 8px swatch, trailing "Codex · 2h" */
 .home__pick .gp-swatch {
   align-self: flex-start;
   margin: calc(var(--gp-s4) + 1px) calc(var(--gp-s6) + 1px) 0;
@@ -234,7 +227,6 @@
   color: var(--gp-text3);
 }
 
-/* done this week: one strip, title + count + chips inline */
 .home__done {
   flex: none;
   display: flex;
@@ -288,7 +280,6 @@
   overflow: hidden;
 }
 
-/* plan picker */
 .home-pick {
   margin: 0;
   padding: 0;

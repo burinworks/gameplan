@@ -1,4 +1,3 @@
-/* Create-a-milestone popover: a fixed layer on <body>, like the date calendar. */
 .gp-mp {
   position: fixed;
   z-index: var(--gp-z-menu);

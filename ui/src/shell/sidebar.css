@@ -7,7 +7,6 @@
   gap: var(--gp-s2);
   padding: var(--gp-s16) var(--gp-s10);
 }
-/* Tauri: reserve the traffic-light gap. */
 html[data-shell='tauri'] .gp-sidebar {
   padding-top: calc(var(--gp-s16) + var(--gp-s22));
 }

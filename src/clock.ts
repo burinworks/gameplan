@@ -1,12 +1,9 @@
 export interface Clock {
-  /** ISO instant (UTC). */
   now(): string;
-  /** Local calendar date YYYY-MM-DD in the given IANA time zone. */
   today(tz: string): string;
 }
 
 function localDate(instant: Date, tz: string): string {
-  // en-CA formats as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
 }
 
@@ -45,12 +42,10 @@ export function addDays(d: string, n: number): string {
   return fromUtc(toUtc(d) + n * DAY_MS);
 }
 
-/** b − a in whole days. */
 export function diffDays(a: string, b: string): number {
   return Math.round((toUtc(b) - toUtc(a)) / DAY_MS);
 }
 
-/** Monday = 0 … Sunday = 6. */
 export function weekday(d: string): number {
   return (new Date(toUtc(d)).getUTCDay() + 6) % 7;
 }

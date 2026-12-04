@@ -27,18 +27,13 @@ import type {
   UpdateRow,
 } from './types';
 
-// ---------- errors as toasts ----------
-
-/** Shows an error toast (null closes the error toasts: a later request went through). */
 export function setErrorLine(message: string | null): void {
   if (message) toast({ kind: 'error', message });
   else clearErrorToasts();
 }
-/** The newest error toast's text, or null. */
 export const useErrorLine = (): string | null => useLatestError();
 const onError = (e: Error) => setErrorLine(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e.message }));
 const mut = { onError, onSuccess: () => setErrorLine(null) };
-/** For a caller that shows the refusal in place: skips the shared error line. */
 export interface InlineErrorOpt {
   inlineError?: boolean;
 }
@@ -56,13 +51,10 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-// ---------- reads ----------
-
 export const useHome = () =>
   useQuery({
     queryKey: ['home'],
     queryFn: () => api<Home>('GET', '/api/home'),
-    // While the engine is unreachable, keep probing so the UI recovers on its own.
     refetchInterval: (q) => (q.state.error instanceof ApiError && q.state.error.code === 'network' ? 3000 : false),
   });
 
@@ -82,14 +74,9 @@ export type ProjectStatusFilter = 'active' | 'done' | 'dropped' | 'all';
 export const useProjects = (status: ProjectStatusFilter = 'active') =>
   useQuery({ queryKey: ['projects', status], queryFn: () => api<ProjectListItem[]>('GET', `/api/projects?status=${status}`) });
 
-/**
- * True while the open project is archived (read-only view). The App sets it from `?archived=1` or the overview;
- * `useProject` / `useTask` read the archived copy by default inside it, so every screen and the pane follow.
- */
 export const ArchivedView = createContext(false);
 export const useArchivedView = (): boolean => useContext(ArchivedView);
 
-/** `{ archived: true }` reads an archived project (read-only) instead of failing with 404. Defaults to `ArchivedView`. */
 export const useProject = (slug: string | undefined, opts: { archived?: boolean } = {}) => {
   const inArchived = useContext(ArchivedView);
   const archived = opts.archived ?? inArchived;
@@ -110,7 +97,6 @@ export const useTask = (id: string | undefined, opts: { archived?: boolean } = {
   });
 };
 
-/** Live entries of a task's execution log, newest first. (`useTask(id).data.log` carries the same list.) */
 export const useTaskLog = (id: string | undefined) =>
   useQuery({ queryKey: ['task', id, 'log'], queryFn: () => api<LogRow[]>('GET', `/api/tasks/${encodeURIComponent(id!)}/log`), enabled: !!id });
 
@@ -148,7 +134,6 @@ export const useSearch = (q: string) =>
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<PublicSettings>('GET', '/api/settings') });
 
-/** `port` is the one actually listening; `configuredPort` is the saved setting (applies after a restart). */
 export const useInfo = () =>
   useQuery({ queryKey: ['info'], queryFn: () => api<{ dbPath: string | null; version: string | null; port: number; configuredPort: number }>('GET', '/api/info') });
 
@@ -157,9 +142,7 @@ export interface McpConnect {
   token: string;
   snippets: { claudeCode: string; codex: string; cursor: string; geminiCli: string; claudeDesktop: string; chatgpt: string; other: string };
 }
-/** Endpoint, token and ready-to-copy connection snippets (token included). Creates the token if missing. */
 export const useMcpConnect = () => useQuery({ queryKey: ['mcpConnect'], queryFn: () => api<McpConnect>('GET', '/api/mcp/connect') });
-/** New token; the result is the fresh connect info. Connected agents must re-copy the command. */
 export const useRotateToken = () => useMutation({ mutationFn: () => api<McpConnect>('POST', '/api/mcp/token/rotate'), ...mut });
 
 export const useInbox = () =>
@@ -186,9 +169,6 @@ export const useDayPlan = (date: string) =>
 
 export const useBackup = () =>
   useQuery({ queryKey: ['backup'], queryFn: () => api<{ last: { file: string; at: string } | null }>('GET', '/api/backup') });
-
-// ---------- writes ----------
-// onSettled invalidates nothing: live sync (SSE) refreshes queries. onError sets the shared error line.
 
 export interface CreateProjectBody {
   name: string;
@@ -221,12 +201,10 @@ export const useConfigureProject = () =>
 
 export interface MilestoneBody {
   name: string;
-  /** First day; must be on or before `due` (engine: "Start must be on or before the due date"). */
   start?: string | null;
   due?: string | null;
   status?: 'planned' | 'active' | 'done';
   description?: string | null;
-  /** `#RRGGBB`; omitted on create → the engine picks the next unused palette colour. */
   color?: string;
 }
 export const useCreateMilestone = (o?: InlineErrorOpt) =>
@@ -259,7 +237,6 @@ export const useUpdateTask = () =>
     ...mut,
   });
 
-/** Always sends cascade:false. */
 export const useReschedule = () =>
   useMutation({
     mutationFn: (v: { id: string; start: string; end: string; reason?: string }) =>
@@ -339,7 +316,6 @@ export const useAddDependency = () =>
   });
 export const useRemoveDependency = () => useMutation({ mutationFn: (id: string) => api<{ ok: true }>('DELETE', `/api/dependencies/${encodeURIComponent(id)}`), ...mut });
 
-/** Hard delete, you only: `confirm` must equal the project's name exactly. */
 export const useDeleteProject = (o?: InlineErrorOpt) =>
   useMutation({ mutationFn: (v: { slug: string; confirm: string }) => api<{ ok: true }>('DELETE', `/api/projects/${encodeURIComponent(v.slug)}`, { confirm: v.confirm }), ...mutFor(o) });
 

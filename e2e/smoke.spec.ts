@@ -21,7 +21,6 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/${name}-${scheme}.png`, animations: 'disabled' });
 }
 
-/** Console errors and uncaught exceptions seen by the page. */
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (m) => {
@@ -33,10 +32,8 @@ function watchErrors(page: Page): string[] {
 
 const task = async (engine: Seeded, id: string) => (await (await fetch(`${engine.baseURL}/api/tasks/${id}`)).json()) as { title: string; status: string; start: string; end: string };
 
-/** Streamable HTTP MCP call as a named client: initialize, then tools/call. */
 async function mcpCall(baseURL: string, name: string, args: Record<string, unknown>): Promise<void> {
   const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
-  // The engine creates the MCP token at startup; the connect route hands it out.
   const { token } = (await (await fetch(`${baseURL}/api/mcp/connect`)).json()) as { token: string };
   headers.authorization = `Bearer ${token}`;
   const post = (body: unknown, extra: Record<string, string> = {}) => fetch(`${baseURL}/mcp`, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
@@ -120,7 +117,6 @@ test.describe('smoke', () => {
     await expect.poll(async () => (await task(engine, dragTask)).start).toBe(shifted(before.start, 2));
     expect((await task(engine, dragTask)).end).toBe(shifted(before.end, 2));
 
-    // reopen the task in the app (no reload: the undo stack lives in the page): the pane shows the moved dates
     await bar.click();
     const pane = page.getByLabel('Task', { exact: true });
     await expect(pane).toBeVisible();
@@ -191,7 +187,6 @@ test.describe('smoke', () => {
     await page.waitForLoadState('networkidle');
     await shot(page, 'timeline-expanded');
 
-    // (a) collapse: the line and the diamond stay, the task rows go
     const group = page.locator(`[data-group="${milestoneId}"]`);
     await group.getByRole('button', { name: `Collapse ${milestoneName}` }).click();
     await expect(bar).toHaveCount(0);
@@ -201,7 +196,6 @@ test.describe('smoke', () => {
     await group.getByRole('button', { name: `Expand ${milestoneName}` }).click();
     await expect(bar).toBeVisible();
 
-    // (b) quick task from the milestone menu: a 7-day bar
     await group.getByRole('button', { name: milestoneName, exact: true }).click();
     const quick = page.getByRole('region', { name: 'Quick task' });
     await expect(quick).toBeVisible();
@@ -218,7 +212,6 @@ test.describe('smoke', () => {
     await expect(page.locator(`[data-bar="${q.id}"]`)).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // (c) a task label opens the pane and the bar sits in the middle third of the plane
     await page.locator('[data-row-label]', { hasText: 'Interview notes' }).click();
     const pane = page.getByLabel('Task', { exact: true });
     await expect(pane).toBeVisible();
@@ -234,7 +227,6 @@ test.describe('smoke', () => {
       .toBe(true);
     await page.keyboard.press('Escape');
 
-    // (d) Filters P1: only the P1 bar remains
     await page.getByRole('button', { name: /^Filters/ }).click();
     const pop = page.getByRole('dialog', { name: 'Filters' });
     await pop.getByRole('button', { name: 'P1', exact: true }).click();
@@ -254,7 +246,6 @@ test.describe('smoke', () => {
     const list = Array.isArray(scratch) ? scratch : scratch.projects;
     const scratchSlug = list.find((p) => p.name === 'Scratch project')!.slug;
 
-    // (e) archive from the project menu, find it on the Archived page, open it read-only, unarchive
     await page.goto(`${engine.baseURL}/p/${old.slug}/timeline`);
     await page.getByRole('button', { name: 'Old archive' }).first().click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
@@ -269,13 +260,11 @@ test.describe('smoke', () => {
     await expect(banner).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Old archive' }).first()).toBeVisible();
 
-    // settings: Danger zone and a milestone colour picker
     await page.goto(`${engine.baseURL}/p/${old.slug}/settings`);
     const danger = page.getByLabel('Danger zone');
     await expect(danger).toBeVisible();
     await shot(page, 'danger-zone');
 
-    // (f) delete the scratch project through the sheet
     await page.goto(`${engine.baseURL}/p/${scratchSlug}/settings`);
     await page.getByLabel('Danger zone').getByRole('button', { name: 'Delete…' }).click();
     const sheet = page.getByRole('dialog');
@@ -319,7 +308,6 @@ test.describe('smoke', () => {
       links: [{ url: 'https://example.com/methods' }],
     });
 
-    // New task, filled in the same way
     await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?new=task&milestone=${milestoneId}`);
     const create = page.getByRole('region', { name: 'New task' });
     await create.getByRole('textbox', { name: 'Title' }).fill('Write the methods section');
@@ -336,7 +324,6 @@ test.describe('smoke', () => {
     await shot(page, 'edit-form-new');
     await create.getByRole('button', { name: 'Cancel' }).click();
 
-    // Edit: the same form, filled in with the task
     await page.goto(`${engine.baseURL}/p/${projectSlug}/timeline?task=${made.id}`);
     await page.getByLabel('Task', { exact: true }).getByRole('button', { name: 'Edit task' }).click();
     const form = page.getByRole('region', { name: 'Edit task' });
@@ -378,7 +365,6 @@ test.describe('smoke', () => {
     await expect(pane.getByText(/Waits for/)).toHaveCount(0);
     await shot(page, 'todos-stages');
 
-    // Drag "Plan the figures" (block 2) into the last block, next to "Write the draft".
     const plan = pane.locator('[data-todo]', { hasText: 'Plan the figures' });
     const draft = pane.locator('[data-todo]', { hasText: 'Write the draft' });
     const a = (await plan.locator('.gp-todo__title').boundingBox())!;

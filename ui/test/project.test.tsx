@@ -258,7 +258,6 @@ describe('List tab', () => {
         .getAllByRole('button')
         .filter((b) => b.classList.contains('pl-title'))
         .map((b) => b.textContent);
-    // Alpha rows start: spec -6, release -10, review +5.
     expect(titles()).toEqual(['Signed npm release', 'Draft the spec', 'Review the API']);
     fireEvent.click(screen.getByRole('button', { name: 'Dates' }));
     expect(titles()).toEqual(['Review the API', 'Draft the spec', 'Signed npm release']);

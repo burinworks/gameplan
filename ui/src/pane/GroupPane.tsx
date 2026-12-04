@@ -11,7 +11,6 @@ import { addDays } from './dates';
 import { useCloseTask, usePaneNav } from './Pane';
 import './group-pane.css';
 
-/** The "No area" bucket of area grouping (same id as the timeline's). */
 export const NO_AREA = 'no-area';
 
 export interface GroupInfo {
@@ -19,10 +18,8 @@ export interface GroupInfo {
   id: string;
   name: string;
   color: string;
-  /** Dates line: milestone start (or its tasks' start) → due (or its tasks' end); an area's task span. */
   start: string | null;
   end: string | null;
-  /** The milestone's own start, for the quick-task default (`max(start, today)`). */
   milestoneStart?: string | null;
   due?: string | null;
   done: number;
@@ -62,10 +59,6 @@ function Marker({ kind, color, size }: { kind: 'milestone' | 'area'; color: stri
   return <span className={`gp-gp__mark gp-gp__mark--${kind} gp-gp__mark--${size}`} style={{ background: color }} aria-hidden="true" />;
 }
 
-/**
- * A milestone or an area in the right-hand pane: dates and progress, its tasks (a click centres and opens one)
- * and a quick-task form that creates a placeholder task after a chosen task.
- */
 export function GroupPane({
   group,
   tasks,
@@ -81,9 +74,7 @@ export function GroupPane({
 }: {
   group: GroupInfo;
   tasks: TreeTask[];
-  /** Swatch colour of a task row (its area colour, else its milestone colour). */
   colourOf: (t: TreeTask) => string;
-  /** Open milestones an area's quick task can go to (first = default). */
   milestones?: { id: string; name: string; color: string; start: string | null }[];
   today?: string;
   weekStart?: 'mon' | 'sun';
@@ -96,9 +87,8 @@ export function GroupPane({
   const label = group.kind === 'milestone' ? 'Milestone' : 'Area';
   const [editing, setEditing] = useState<null | { name: string; start: string; due: string; color: string }>(null);
 
-  // Quick task
   const [title, setTitle] = useState('');
-  const [depChoice, setDepChoice] = useState<string | null>(null); // null = default (the task ending last)
+  const [depChoice, setDepChoice] = useState<string | null>(null);
   const [len, setLen] = useState<Len>('1');
   const [msChoice, setMsChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -122,7 +112,6 @@ export function GroupPane({
       await onQuickTask(body);
       setTitle('');
     } catch {
-      /* the shared error line shows the message; keep the title for another try */
     } finally {
       setBusy(false);
       input.current?.focus();
@@ -137,7 +126,6 @@ export function GroupPane({
       await onEdit({ name, start: editing.start || null, due: editing.due || null, color: editing.color });
       setEditing(null);
     } catch {
-      /* stays in edit mode; the error line says why */
     }
   };
 
@@ -298,7 +286,6 @@ function groupOf(tree: ProjectTree, kind: 'milestone' | 'area', id: string): { i
   };
 }
 
-/** Pane entry for `?milestone=<id>` / `?area=<id>`: loads the project tree and wires the group pane to the app. */
 export function GroupPaneRoute({ slug, kind, id }: { slug: string; kind: 'milestone' | 'area'; id: string }) {
   const tree = useProject(slug).data;
   const settings = useSettings();

@@ -2,17 +2,6 @@ import { useState, type KeyboardEvent } from 'react';
 
 const PALETTE_SIZE = 8;
 
-/**
- * Token input: type a name and press Enter (or comma) to make a coloured token with an × button;
- * Backspace on an empty input removes the last token. No suggestions list. Duplicates (case-insensitive) are ignored.
- * Props:
- *  - tokens: string[], onChange(tokens)
- *  - label: aria-label of the input (required); placeholder?
- *  - colorFor?(token, index) => CSS colour; defaults to the project palette (--gp-p1..p8) by index
- *  - autoFocus?
- * Each token's remove button is labelled `Remove {token}`.
- * Usage: <TokenField label="Areas" tokens={areas} onChange={setAreas} placeholder="Add an area…" />
- */
 export interface TokenFieldProps {
   tokens: string[];
   onChange: (tokens: string[]) => void;
@@ -20,7 +9,6 @@ export interface TokenFieldProps {
   placeholder?: string;
   colorFor?: (token: string, index: number) => string;
   autoFocus?: boolean;
-  /** Tokens for which this returns false render without the × and can't be removed. */
   removable?: (token: string) => boolean;
 }
 

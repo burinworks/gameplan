@@ -9,7 +9,6 @@ function stale(ev: EventRow, what: string): never {
   throw new GameplanError('conflict', `cannot revert: ${ev.entity} "${ev.label ?? ev.entityId}" ${what} changed since — nothing was reverted`);
 }
 
-/** Current comparable snapshot of an entity (or null when it no longer exists). */
 function snapshot(store: Store, ev: EventRow): Record<string, unknown> | null {
   try {
     switch (ev.entity) {
@@ -37,7 +36,6 @@ function snapshot(store: Store, ev: EventRow): Record<string, unknown> | null {
   }
 }
 
-/** Every key of `after` that the snapshot knows must still hold. */
 function expectAfter(store: Store, ev: EventRow, keys?: string[]): Record<string, unknown> {
   const snap = snapshot(store, ev);
   if (!snap) stale(ev, 'was deleted or');
@@ -158,7 +156,7 @@ function undo(store: Store, c: WCtx, ev: EventRow): void {
       return;
     }
     case 'planned':
-      return; // its children are in the same batch
+      return;
     case 'reordered': {
       const entity = ev.entity as ReorderEntity;
       const ids = after.ids as string[];
@@ -178,11 +176,6 @@ function undo(store: Store, c: WCtx, ev: EventRow): void {
   }
 }
 
-/**
- * Reverts the event's whole batch, newest first, by applying inverse changes. Each entity must
- * still look like the event left it, else `conflict` and nothing is written. Writes one `reverted`
- * event per reverted event, in a new batch.
- */
 export function revert(store: Store, ctx: Ctx, eventId: string): { reverted: number; batchId: string } {
   const row = store.q('SELECT * FROM events WHERE id = ?').get(eventId) as Record<string, unknown> | undefined;
   if (!row) throw new GameplanError('not_found', `event ${eventId} not found`);
@@ -195,7 +188,6 @@ export function revert(store: Store, ctx: Ctx, eventId: string): { reverted: num
       .filter((e) => !NOT_REVERTIBLE.has(e.kind));
     const done = store.q("SELECT 1 FROM events WHERE kind = 'reverted' AND json_extract(after_json, '$.revertOf') IN (SELECT id FROM events WHERE batch_id = ?) LIMIT 1").get(target.batchId);
     if (done) throw new GameplanError('conflict', 'this change was already reverted');
-    // An archived project is read-only; undoing its own archive/restore is the way out.
     if (!batch.some((e) => e.entity === 'project' && (e.kind === 'archived' || e.kind === 'restored')))
       for (const pid of new Set(batch.map((e) => e.projectId).filter((x): x is string => x !== null))) store.assertProjectWritable(pid);
     for (const ev of batch) {

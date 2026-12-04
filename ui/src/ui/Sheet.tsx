@@ -11,11 +11,6 @@ export interface SheetProps {
   footer: ReactNode;
 }
 
-/**
- * Centered modal: focus trap, Esc closes, scrim click closes, × button (aria-label "Close") closes.
- * Props: title, onClose, children (body, padded 12/24/20, scrolls), footer (buttons; Cancel = secondary, action = primary).
- * Initial focus goes to the first input in the body, else the first control in the body, else the footer.
- */
 export function Sheet({ title, onClose, children, footer }: SheetProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();

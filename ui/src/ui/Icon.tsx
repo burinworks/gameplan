@@ -28,7 +28,6 @@ const PATHS: Record<IconName, string> = {
   alert: 'M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 100-17zM12 8v4.5M12 16h.01',
 };
 
-/** 24-grid line icon, currentColor, decorative (aria-hidden). */
 export function Icon({ name, size = 16 }: { name: IconName; size?: 10 | 11 | 12 | 14 | 16 | 20 }) {
   return (
     <svg

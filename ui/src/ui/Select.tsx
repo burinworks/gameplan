@@ -2,21 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
 
-/**
- * Dropdown select (replaces native <select>). A 30px button showing the current option, opening a Menu.
- * Props:
- *  - value, onChange(value)
- *  - options: { value, label, swatch? (CSS colour, 8px square), diamond? (CSS colour, 7px diamond), disabled? }[]
- *  - label: aria-label; the trigger's accessible name is "{label}: {current label}"
- *  - placeholder?: shown when value matches no option
- *  - align?: 'start' (default) | 'end'
- *  - onAdd?: adds a last item "Add new…"; choosing it turns the field into a name input. Enter calls onAdd(name);
- *    when it resolves to a value, that value is selected. Escape (or leaving it empty) cancels.
- *  - addPlaceholder?: placeholder of that name input (default "Name")
- *  - addPopover?: instead of onAdd's inline name input, "Add new…" renders this node (a popover the caller owns,
- *    anchored to the trigger). It gets the trigger element, close(), and select(value) which selects and closes.
- * Usage: <Select label="Status" value={s} onChange={setS} options={[{ value: 'todo', label: 'To do' }]} />
- */
 export interface SelectOption {
   value: string;
   label: string;
@@ -77,7 +62,7 @@ function AddInput({ label, placeholder, onDone, onAdd }: { label: string; placeh
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
           e.preventDefault();
-          e.stopPropagation(); // not a form "create" shortcut
+          e.stopPropagation();
           void commit();
         } else if (e.key === 'Escape') {
           e.preventDefault();

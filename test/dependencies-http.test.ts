@@ -41,7 +41,6 @@ describe('dependencies over HTTP', () => {
     expect((await call('DELETE', `/api/dependencies/${ab.id}`)).status).toBe(200);
     expect((await call('DELETE', `/api/dependencies/${am.id}`)).status).toBe(200);
     expect((await detail(a)).dependsOn).toEqual([]);
-    // "A after B" → change my mind: "B after A".
     expect((await call('POST', `/api/tasks/${a}/dependencies`, { taskId: b })).status).toBe(201);
     const rm = (await detail(a)).dependsOn[0].depId;
     await call('DELETE', `/api/dependencies/${rm}`);

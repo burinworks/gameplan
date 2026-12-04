@@ -7,7 +7,6 @@ type Mode = 'move' | 'start' | 'end';
 
 const EDGE_PX = 6;
 
-/** Edge zone width: 6px, shrinking on narrow bars so the move zone is at least half the bar. */
 export const edgeZone = (barW: number): number => Math.min(EDGE_PX, Math.floor(barW / 4));
 const MOVE_THRESHOLD_PX = 3;
 
@@ -19,15 +18,11 @@ export interface DragBarInfo {
 
 export interface UseBarDragOpts {
   dayW: number;
-  /** Current effective dates of a bar (including optimistic overrides). */
   find: (id: string) => DragBarInfo | undefined;
-  /** Optimistic preview while dragging; `null` clears it. */
   onPreview: (id: string, dates: Dates | null) => void;
-  /** Called once on release (or on a key move) when the dates changed. */
   onCommit: (id: string, dates: Dates) => void;
   onOpen?: (id: string) => void;
   onLink?: (fromId: string, toId: string) => void;
-  /** Top-left of the plane the link line is drawn in, in client px. */
   origin: () => { left: number; top: number };
 }
 
@@ -140,7 +135,6 @@ export function useBarDrag(opts: UseBarDragOpts) {
     o.current.onCommit(id, next);
   }, []);
 
-  /** Click is swallowed when it follows a drag. */
   const barClick = useCallback((id: string) => {
     if (suppressClick.current) return;
     o.current.onOpen?.(id);

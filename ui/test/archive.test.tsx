@@ -25,7 +25,6 @@ const alpha = {
   milestones: [milestone({ id: 'm1', name: 'M1 · Core', start: '2026-11-20', due: '2026-12-01' }), milestone({ id: 'm2', name: 'M2 · Launch', color: '#D9892B', due: '2026-12-12' })],
 };
 const oldTree = { ...tree, project: { ...tree.project, id: 'p3', slug: 'old', name: 'Old', status: 'done', archivedAt: '2026-11-10T09:00:00.000Z' }, milestones: [] };
-/** The archived project reads only with `?archived=1`, like the engine. */
 const oldRoute = ({ url }: { url: string }) => (url.includes('archived=1') ? oldTree : Response.json({ error: { code: 'not_found', message: 'Project not found' } }, { status: 404 }));
 
 function mount(ui: ReactNode, path = '/', searchPath = '') {

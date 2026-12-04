@@ -4,22 +4,6 @@ import { today as todayLocal } from '../app/today';
 import { fmtDayDate } from '../lib/format';
 import { Icon } from './Icon';
 
-/**
- * Date input with a real calendar. Value is YYYY-MM-DD ('' only when not `required`).
- * Shows "Fri, Dec 4" (year added when it differs from today's), −/+ buttons step one day, and clicking the
- * value opens a month calendar (popover, or always visible with `inlineCalendar`). The popover lives in a fixed layer on
- * document.body: it is never clipped by a scrolling pane, stays inside the window (flips above the field when there is
- * no room below, slides left at the right edge) and follows the field when an ancestor scrolls.
- * Props:
- *  - value, onChange(value: string)
- *  - label: aria-label of the group (required), e.g. "Due"
- *  - required?: never produces ''; an empty value is shown as today until changed
- *  - min?: earliest selectable day (YYYY-MM-DD)
- *  - weekStart?: 'mon' (default) | 'sun', first weekday column
- *  - inlineCalendar?: render the calendar below the field instead of a popover
- *  - today?: override today's date (tests)
- * Usage: <DateField label="Due" value={due} onChange={setDue} required weekStart="mon" />
- */
 export interface DateFieldProps {
   value: string;
   onChange: (v: string) => void;
@@ -45,7 +29,6 @@ const ms = (d: string) => {
   const [y, m, day] = d.split('-').map(Number);
   return Date.UTC(y!, m! - 1, day!);
 };
-/** Add whole days to a YYYY-MM-DD date. */
 export function addDays(d: string, n: number): string {
   return iso(ms(d) + n * DAY_MS);
 }
@@ -131,8 +114,6 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
 
-  // Place the popover under the field, inside the window: flip above when there is no room below, keep the right
-  // edge on screen. Runs again when an ancestor (the pane) scrolls or the window resizes.
   const place = () => {
     const b = btn.current;
     if (!b) return;
@@ -150,7 +131,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   };
   useLayoutEffect(() => {
     if (open) place();
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const again = () => place();
@@ -160,7 +141,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
       window.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
     };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
-/** The single-executable engine has no migrations folder: its build inlines them here (file name → SQL). */
 declare const __GAMEPLAN_MIGRATIONS__: Record<string, string> | undefined;
 
 function migrationFiles(): Array<{ f: string; sql: () => string }> {
@@ -14,7 +13,6 @@ function migrationFiles(): Array<{ f: string; sql: () => string }> {
 }
 
 function migrationsDir(): string {
-  // Works from src/db (tsx) and dist/src/db (compiled): walk up to the package root.
   let dir = dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 5; i++) {
     try {
@@ -44,7 +42,6 @@ function migrate(db: DatabaseSync): void {
     .sort((a, b) => a.n - b.n);
   for (const { f, n, sql: read } of files) {
     const sql = read();
-    // Table rebuilds need FKs off; the pragma is a no-op inside a transaction, so it goes around it.
     const fkOff = sql.split('\n', 1)[0]!.trim() === '-- gameplan: foreign_keys=off';
     if (fkOff) db.exec('PRAGMA foreign_keys = OFF');
     try {

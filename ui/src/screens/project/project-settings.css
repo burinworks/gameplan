@@ -1,7 +1,6 @@
-/* Project settings: two columns of panels inside <Page>. Grid widths are token multiples. */
 .ps-cols {
-  --ps-label: calc(var(--gp-s22) * 5); /* 110 */
-  --ps-rowH: calc(var(--gp-s18) * 2); /* 36: list rows */
+  --ps-label: calc(var(--gp-s22) * 5);
+  --ps-rowH: calc(var(--gp-s18) * 2);
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--gp-s16);
@@ -109,7 +108,6 @@
   cursor: default;
 }
 
-/* An archived project's panels: the fieldset only carries `disabled`, it adds no box. */
 .ps-fieldset {
   display: contents;
   margin: 0;
@@ -121,7 +119,6 @@
   opacity: 0.6;
 }
 
-/* Milestones: header Name / Start / Due, then rows of colour diamond, name, start, due. */
 .ps-ms {
   --ps-msCols: var(--gp-s28) minmax(0, 1fr) calc(var(--gp-s28) * 4) calc(var(--gp-s28) * 4);
   display: flex;
@@ -147,7 +144,6 @@
 .ps-ms__item.is-done .ps-ms__name {
   color: var(--gp-text3);
 }
-/* The colour button: 22px with the milestone diamond inside; accent ring while its picker is open. */
 .ps-ms__colour .gp-cp__btn {
   width: var(--gp-s22);
   height: var(--gp-s22);
@@ -194,7 +190,6 @@
 .ps-ms__date {
   min-width: 0;
 }
-/* The settings table has no room for the −/+ steppers; the calendar sets the day. */
 .ps-ms__date .gp-date__step {
   display: none;
 }
@@ -212,7 +207,6 @@
   color: var(--gp-risk);
 }
 
-/* Danger zone: hairline outline, risk title, two rows. */
 .ps-danger {
   display: flex;
   flex-direction: column;
@@ -246,7 +240,6 @@
   min-width: 0;
 }
 
-/* Milestone and area rows share one shape: swatch, name, meta, count. */
 .ps-area {
   display: flex;
   align-items: center;
@@ -268,7 +261,6 @@
   color: var(--gp-text3);
 }
 
-/* Areas */
 .ps-areas {
   display: flex;
   flex-direction: column;
@@ -297,7 +289,6 @@
   opacity: 0;
   transition: opacity var(--gp-fast);
 }
-/* The handle waits in the panel gutter and shows on hover or keyboard focus. */
 .ps-area:hover .ps-area__handle,
 .ps-area__handle:focus-visible,
 .ps-area.is-over .ps-area__handle {

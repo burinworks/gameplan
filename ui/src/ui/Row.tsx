@@ -5,15 +5,12 @@ import { Swatch } from './Swatch';
 export interface RowProps {
   title: string;
   meta?: string;
-  /** Project colour; renders the swatch left of the title. */
   swatch?: string | null;
   trailing?: ReactNode;
   onClick?: () => void;
-  /** Entity id: the row fades `.is-changed` when an agent changes it. */
   highlightId?: string;
 }
 
-/** Two-line row: title 13/500 + meta 12 text2, both ellipsised, full text in `title`. */
 export function Row({ title, meta, swatch, trailing, onClick, highlightId }: RowProps) {
   const changed = useHighlight(highlightId ?? '');
   const key = (e: KeyboardEvent) => {

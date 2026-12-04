@@ -91,7 +91,6 @@ describe('review flow', () => {
     store.reviewTask(YOU, t.id, { decision: 'accept' });
     revert(store, YOU, lastEvent(db, 'review_accepted')!.id);
     expect(store.task(t.id).status).toBe('review');
-    // An agent reverting a send-back-to-doing from done must not land on done.
     store.reviewTask(YOU, t.id, { decision: 'accept' });
     store.updateTask(YOU, t.id, { status: 'doing' });
     revert(store, AI, lastEvent(db, 'status_changed')!.id);

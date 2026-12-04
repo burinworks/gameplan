@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-/**
- * Local edit buffer for a server-backed field. While focused, server changes don't overwrite the
- * value. Takes primitives (compared with Object.is). Saves only after the user edited: blur or Enter (not Shift+Enter) saves if changed; Esc restores the server value.
- */
 export function useDraft<T>(server: T, save: (v: T) => void | Promise<unknown>) {
   const [value, setValue] = useState<T>(server);
   const valueRef = useRef(value);
   const serverRef = useRef(server);
   const saveRef = useRef(save);
   const focused = useRef(false);
-  const dirty = useRef(false); // the user typed since the last save/restore
-  const pending = useRef(false); // saved, server hasn't caught up yet
+  const dirty = useRef(false);
+  const pending = useRef(false);
   serverRef.current = server;
   saveRef.current = save;
 
@@ -39,7 +35,6 @@ export function useDraft<T>(server: T, save: (v: T) => void | Promise<unknown>) 
       pending.current = true;
       const out = saveRef.current(valueRef.current);
       if (out && typeof (out as Promise<unknown>).then === 'function') {
-        // A refused write must not look saved: restore the server value.
         (out as Promise<unknown>).catch(() => {
           pending.current = false;
           dirty.current = false;

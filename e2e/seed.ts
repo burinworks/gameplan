@@ -7,7 +7,6 @@ import { join, resolve } from 'node:path';
 export interface Seeded {
   baseURL: string;
   stop(): Promise<void>;
-  /** Ids the flows need. */
   ids: { reviewTask: string; dragTask: string; lateTask: string; planTasks: string[]; projectSlug: string; p1Task: string; todoId: string; milestoneId: string; milestoneName: string };
 }
 
@@ -37,14 +36,12 @@ async function waitUp(base: string, child: ChildProcess, log: () => string): Pro
     try {
       if ((await fetch(`${base}/api/home`)).ok) return;
     } catch {
-      /* not listening yet */
     }
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`engine did not start: ${log()}`);
 }
 
-/** Starts the built engine on a free port with a temp DB, seeds it through the HTTP API. */
 export async function startSeeded(): Promise<Seeded> {
   const dir = mkdtempSync(join(tmpdir(), 'gameplan-e2e-'));
   const port = await freePort();
@@ -92,7 +89,6 @@ export async function startSeeded(): Promise<Seeded> {
     const late = await task(launch.milestones[0]!.id, { title: 'Book the venue', start: dayOffset(-9), end: dayOffset(-2), executor: 'manual', status: 'todo' });
     const second = await task(launch.milestones[1]!.id, { title: 'Write the press note', start: dayOffset(0), end: dayOffset(5), executor: 'together' });
 
-    // a P1 task (filters) and a to-do on the drag task (live rename)
     await call('PATCH', `/api/tasks/${draft.id}`, { priority: 'p1' });
     const todos = await call<{ id: string }[]>('POST', `/api/tasks/${drag.id}/todos`, [{ title: 'Call the editor' }]);
 

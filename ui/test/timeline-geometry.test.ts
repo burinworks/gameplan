@@ -68,7 +68,6 @@ describe('timeline geometry', () => {
     const t = monthTicks('2026-11-16', '2027-02-10', 6, '2026-11-27');
     expect(t.map((x) => x.label)).toEqual(['Dec', 'Jan 2027', 'Feb 2027']);
     expect(t[0]?.x).toBe(15 * 6);
-    // labels are at least a month apart: never closer than 28 days
     for (let i = 1; i < t.length; i++) expect(t[i]!.x - t[i - 1]!.x).toBeGreaterThanOrEqual(28 * 6);
     expect(ticksFor('month', '2026-11-16', '2027-02-10', 6, 'mon', '2026-11-27')).toEqual(t);
   });
@@ -76,7 +75,7 @@ describe('timeline geometry', () => {
   it('month zoom draws week sub-lines that skip month starts', () => {
     const m = minorLines('2026-11-30', '2027-03-08', 6, 'mon');
     expect(m[0]).toBe(0);
-    expect(m).not.toContain(dayIndex('2026-11-30', '2027-02-01') * 6); // Feb 1 2027 is a Monday and a month line
+    expect(m).not.toContain(dayIndex('2026-11-30', '2027-02-01') * 6);
   });
 
   it('labels never overlap at any zoom', () => {
@@ -86,7 +85,6 @@ describe('timeline geometry', () => {
         const dw = dayWidth(zoom, variant);
         const t = ticksFor(zoom, '2026-11-02', '2027-03-01', dw, 'mon', today);
         for (let i = 1; i < t.length; i++) {
-          // 11px Inter label (about 5.9px per character), 6px inset, 4px clear space
           const w = 6 + t[i - 1]!.label.length * 5.9 + 4;
           expect(t[i]!.x - t[i - 1]!.x, `${zoom}/${variant} ${t[i - 1]!.label} → ${t[i]!.label}`).toBeGreaterThanOrEqual(w);
         }

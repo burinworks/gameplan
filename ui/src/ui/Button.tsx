@@ -3,7 +3,6 @@ import { Icon, type IconName } from './Icon';
 
 export interface ButtonProps {
   variant: 'primary' | 'secondary' | 'quiet' | 'icon';
-  /** Visible text; for the icon variant it is the aria-label (required). */
   label?: string;
   icon?: IconName;
   onClick?: (e: MouseEvent<HTMLButtonElement>) => void;

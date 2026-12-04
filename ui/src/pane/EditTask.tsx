@@ -12,11 +12,6 @@ import { TaskForm } from './TaskForm';
 
 const enc = encodeURIComponent;
 
-/**
- * Edit task: the New task form, filled in with the task. Nothing is written until Save, which sends only what
- * changed (one task PATCH, a reschedule without cascade, then dependency, link and to-do writes). A refusal shows
- * in the form, which stays open; a retry skips the writes that already landed. Esc or Cancel leaves without saving.
- */
 export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: string; onDone: () => void }) {
   const tree = useProject(slug).data;
   const settings = useSettings();
@@ -26,13 +21,11 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
   const [init] = useState(() => valuesOf(task));
   const [values, setValues] = useState<TaskFormValues>(init);
   const busy = useRef(false);
-  /** Writes that landed (by op), and ids the engine gave to new to-dos (by form key): a retry repeats neither. */
   const landed = useRef(new Set<string>());
   const idOf = useRef(new Map<string, string>());
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
-  // Esc cancels (controls that use an Escape themselves stop or prevent it first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;

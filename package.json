@@ -10,6 +10,8 @@
     "start": "node dist/src/server/main.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p ui/tsconfig.json --noEmit",
+    "lint:comments": "node scripts/lint-comments.mjs",
+    "lint": "npm run typecheck && npm run lint:comments",
     "build": "tsc -p tsconfig.build.json && vite build --config ui/vite.config.ts",
     "dev:ui": "vite --config ui/vite.config.ts",
     "e2e": "playwright test",

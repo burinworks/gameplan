@@ -1,4 +1,3 @@
-/** Small line glyphs this screen needs that the shared Icon set doesn't have (24-grid, currentColor, decorative). */
 type Size = 10 | 12 | 13;
 
 const PATHS = {

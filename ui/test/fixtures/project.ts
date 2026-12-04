@@ -1,7 +1,6 @@
 import type { ProjectTree, TreeMilestone, TreeTask, UpdateRow } from '../../src/api/types';
 import { today } from '../../src/app/today';
 
-/** Date `n` days from today as YYYY-MM-DD. */
 export function day(n: number): string {
   const [y = 0, m = 1, d = 1] = today().split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);

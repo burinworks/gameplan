@@ -2,10 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { getSettings } from '../domain/settings.js';
 import type { Store } from '../domain/store.js';
 
-/** 32 random bytes, base64url. */
 export const newToken = (): string => randomBytes(32).toString('base64url');
 
-/** The MCP token always exists: creates one when none is set. Returns it. */
 export function ensureMcpToken(store: Store): string {
   const cur = getSettings(store.db).mcp_token;
   if (cur) return cur;
@@ -20,7 +18,6 @@ export interface ConnectInfo {
   snippets: { claudeCode: string; codex: string; cursor: string; geminiCli: string; claudeDesktop: string; chatgpt: string; other: string };
 }
 
-/** Ready-to-copy connection snippets: each carries the endpoint and the token in its client's own header syntax. */
 export function connectInfo(endpoint: string, token: string): ConnectInfo {
   const header = `Authorization: Bearer ${token}`;
   const json = (v: unknown): string => JSON.stringify(v, null, 2);

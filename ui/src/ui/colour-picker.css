@@ -1,4 +1,3 @@
-/* Colour swatch button and its 13 x 3 palette popover. */
 .gp-cp__btn {
   flex: none;
   position: relative;
@@ -11,7 +10,6 @@
   cursor: pointer;
   transition: transform var(--gp-fast);
 }
-/* Larger hit area than the visible square. */
 .gp-cp__btn::after {
   content: '';
   position: absolute;

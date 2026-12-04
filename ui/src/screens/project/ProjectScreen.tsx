@@ -23,15 +23,11 @@ const TABS: { value: ProjectTab; label: string }[] = [
 type Zoom = 'day' | 'week' | 'month';
 type TimelineZoom = NonNullable<Parameters<typeof TimelineTab>[0]['zoom']>;
 
-/**
- * `readOnly` (an archived project): no `+`, no Today (S14), and the timeline turns off dragging, linking and quick tasks.
- */
 export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { slug: string; tab: ProjectTab; readOnly?: boolean }) {
   const [, navigate] = useLocation();
   const search = useSearch();
   const { openNewTask, openNewMilestone } = usePaneNav();
   const project = useProject(slug);
-  // Archived: read-only (no + menu, banner under the header).
   const archived = useArchivedView();
   const readOnly = readOnlyProp || archived;
   const [zoom, setZoom] = useState<Zoom>('week');
@@ -59,8 +55,6 @@ export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { s
     />
   );
 
-  // Header, right side (S1). Timeline: Filters · Today · Day/Week/Month · +. List: +. Updates: its actor filter.
-  // Kept as one block; `+` and Today are left out for a read-only (archived) project.
   const actions =
     tab === 'updates' ? (
       <Segmented

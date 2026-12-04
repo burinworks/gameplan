@@ -1,7 +1,3 @@
-/**
- * "Centre this task on the timeline" requests from outside the timeline (the group pane's task rows).
- * The project timeline subscribes; when it isn't mounted (List tab) a request is simply dropped.
- */
 type Listener = (taskId: string) => void;
 const listeners = new Set<Listener>();
 

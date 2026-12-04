@@ -15,11 +15,10 @@ type ESCtor = new (url: string) => ESLike;
 export interface LiveOptions {
   url?: string;
   debounceMs?: number;
-  /** Injected for tests. */
   EventSource?: ESCtor;
 }
 
-const HIGHLIGHT_MS = 1200; // --gp-highlight
+const HIGHLIGHT_MS = 1200;
 
 function store<S>(initial: S) {
   let state = initial;
@@ -40,7 +39,6 @@ function store<S>(initial: S) {
 const highlights = store<ReadonlySet<string>>(new Set());
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** The engine is down only while `/api/home` fails with a network error (not on a bare SSE blip). */
 export function useEngineUp(): boolean {
   const q = useHome();
   return !(q.isError && q.error instanceof ApiError && q.error.code === 'network');
@@ -48,7 +46,6 @@ export function useEngineUp(): boolean {
 export const useHighlight = (entityId: string): boolean =>
   useSyncExternalStore(highlights.subscribe, () => highlights.get().has(entityId));
 
-/** Briefly highlights an entity (e.g. a bar the user just created); the stream does this for others' changes. */
 export const highlight = (id: string): void => flash(id);
 
 function flash(id: string) {
@@ -66,11 +63,9 @@ function flash(id: string) {
 }
 
 const stack: string[] = [];
-/** Every event seen on the stream (any actor), newest last, so a caller can find its own. */
 const recent: EventRow[] = [];
 const waiters = new Set<() => void>();
 let lastBatch: string | null = null;
-/** Kinds the engine's revert accepts for one of your own changes (see src/domain/revert.ts); events that only the Inbox undo or nothing can reverse stay off the stack. */
 const STACKABLE = new Set([
   'dates_changed',
   'status_changed',
@@ -112,7 +107,6 @@ export const undoStack = {
   },
   pop: (): string | undefined => stack.pop(),
   size: (): number => stack.length,
-  /** Finds the newest seen event matching `match`, drops it from the undo stack and returns its id. */
   take(match: (e: EventRow) => boolean): string | undefined {
     for (let i = recent.length - 1; i >= 0; i--) {
       const e = recent[i]!;
@@ -124,7 +118,6 @@ export const undoStack = {
     }
     return undefined;
   },
-  /** Like `take`, but waits up to `ms` for a matching event to arrive. */
   waitFor(match: (e: EventRow) => boolean, ms = 2000): Promise<string | undefined> {
     const now = undoStack.take(match);
     if (now || ms <= 0) return Promise.resolve(now);
@@ -178,7 +171,6 @@ export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
         if (e.actor !== 'you') flash(e.entityId);
         undoStack.push(e);
       } catch {
-        /* malformed event: still refresh below */
       }
       clearTimeout(timer);
       timer = setTimeout(() => void qc.invalidateQueries(), debounceMs);
@@ -192,10 +184,8 @@ export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
     });
     cur.addEventListener('error', () => {
       hadError = true;
-      // Probe the engine; the down bar follows /api/home, not the stream.
       void qc.invalidateQueries({ queryKey: ['home'] });
       if (cur.readyState === 2 && !stopped) {
-        // The browser gave up on this stream (e.g. a proxy 502): reopen it ourselves.
         cur.close();
         clearTimeout(retryTimer);
         retryTimer = setTimeout(connect, BACKOFF[Math.min(attempt++, BACKOFF.length - 1)]);
