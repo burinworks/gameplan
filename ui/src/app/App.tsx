@@ -14,6 +14,7 @@ import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
 import { onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
+import { TopBar } from '../shell/TopBar';
 import { applyTheme } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
@@ -74,6 +75,8 @@ export function App() {
       <Toaster />
       <div className="gp-app">
         <Sidebar onSearch={() => setSearching(true)} onNewProject={() => setNewProject(true)} />
+        <div className="gp-content">
+        <TopBar />
         <div className="gp-card">
           <main className="gp-main">
             <ArchivedView.Provider value={archivedView}>
@@ -103,6 +106,7 @@ export function App() {
               <Pane slug={slug} readOnly={archivedView} />
             </ArchivedView.Provider>
           )}
+        </div>
         </div>
       </div>
       {searching && <SearchPalette onClose={() => setSearching(false)} />}

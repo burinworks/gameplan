@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation } from 'wouter';
-import { useCapture, useInbox, useProjects, useRevert, useSearch, useTriage, type TriageTarget } from '../../api/hooks';
+import { useInbox, useProjects, useRevert, useSearch, useTriage, type TriageTarget } from '../../api/hooks';
 import { undoStack } from '../../api/live';
 import { paths } from '../../app/routes';
 import { useShortcut } from '../../app/shortcuts';
 import { fmtActorAt } from '../../lib/format';
+import { useCaptureField } from '../../lib/useCaptureField';
 import { Button, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
 import './inbox.css';
 
@@ -107,11 +108,10 @@ export function Inbox() {
   const qc = useQueryClient();
   const [, navigate] = useLocation();
   const inbox = useInbox();
-  const capture = useCapture();
+  const capture = useCaptureField();
   const triage = useTriage();
   const revert = useRevert();
   const captureRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState('');
   const [open, setOpen] = useState<OpenMenu>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -121,17 +121,6 @@ export function Inbox() {
   const now = new Date();
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['inbox'] });
-
-  const submit = () => {
-    const t = text.trim();
-    if (!t) return;
-    capture.mutate(t, {
-      onSuccess: () => {
-        setText('');
-        refresh();
-      },
-    });
-  };
 
   const doTriage = (id: string, to: TriageTarget, message: string) => {
     setOpen(null);
@@ -191,9 +180,9 @@ export function Inbox() {
     <Page title="Inbox" count={items.length} roomy label="Inbox" className="gp-inbox" bodyClassName="gp-inbox__page">
       <div className="gp-inbox__capture">
         <Field
-          value={text}
-          onChange={setText}
-          onEnter={submit}
+          value={capture.text}
+          onChange={capture.setText}
+          onEnter={() => void capture.submit()}
           label="Capture"
           icon="inbox"
           submitHint="Add"

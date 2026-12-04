@@ -10,11 +10,18 @@
   min-height: 0;
   width: 100%;
 }
-.gp-card {
+.gp-content {
   flex: 1;
   min-width: 0;
   display: flex;
-  margin: var(--gp-s8) var(--gp-s8) var(--gp-s8) 0;
+  flex-direction: column;
+}
+.gp-card {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  margin: 0 var(--gp-s8) var(--gp-s8) 0;
   border-radius: var(--gp-r12);
   overflow: hidden;
   background: var(--gp-card);

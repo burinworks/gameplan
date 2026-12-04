@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { api, ApiError } from '../../api/client';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useHome } from '../../api/hooks';
 import { paths } from '../../app/routes';
+import { useCaptureField } from '../../lib/useCaptureField';
 import { native } from '../../shell/native';
 import { Field } from '../../ui/Field';
 import '../../ui/primitives.css';
@@ -13,9 +13,7 @@ export function MenuBar() {
   const home = useHome();
   const field = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const cap = useCaptureField({ toastErrors: false });
 
   useEffect(() => {
     field.current?.focus();
@@ -32,21 +30,7 @@ export function MenuBar() {
     return () => ro.disconnect();
   }, []);
 
-  const capture = async () => {
-    const t = text.trim();
-    if (!t || sending) return;
-    setSending(true);
-    setError(null);
-    try {
-      await api('POST', '/api/inbox', { text: t });
-      setText('');
-    } catch (e) {
-      setError(e instanceof ApiError && e.code !== 'network' ? e.message : "Couldn't reach Gameplan. Your text is still here.");
-    } finally {
-      setSending(false);
-      field.current?.focus();
-    }
-  };
+  const capture = () => cap.submit().finally(() => field.current?.focus());
 
   const open = (path?: string) => {
     void native.openMain(path);
@@ -82,14 +66,14 @@ export function MenuBar() {
           placeholder="Capture to Inbox…"
           icon="inbox"
           submitHint="Add"
-          value={text}
+          value={cap.text}
           autoFocus
-          onChange={setText}
+          onChange={cap.setText}
           onEnter={() => void capture()}
         />
-        {error && (
+        {cap.error && (
           <p className="gp-mb__error" role="alert">
-            {error}
+            {cap.error}
           </p>
         )}
       </div>
