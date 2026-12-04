@@ -24,6 +24,22 @@ body {
   background: var(--gp-wall);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.gp-selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img,
+a {
+  -webkit-user-drag: none;
 }
 
 .num {

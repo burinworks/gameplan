@@ -171,7 +171,6 @@
   font-size: var(--gp-fs-mono);
   line-height: var(--gp-lh-meta);
   color: var(--gp-text);
-  user-select: text;
 }
 .gp-set__copy,
 .gp-set__btn {

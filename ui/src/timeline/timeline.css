@@ -371,7 +371,6 @@
   display: flex;
   align-items: center;
   overflow: visible;
-  user-select: none;
   touch-action: none;
   cursor: default;
   transition: box-shadow var(--gp-fast);
