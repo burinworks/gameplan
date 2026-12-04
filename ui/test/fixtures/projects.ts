@@ -16,7 +16,6 @@ export const templates = [
 ];
 
 const base = { milestones: [], nextMilestone: null, progress: { pct: 0, done: 0, total: 0 }, atRisk: 0, status: 'active' };
-/** Existing projects use the first two palette colours. */
 export const projectList = [
   { ...base, slug: 'alpha', name: 'Alpha', color: '#6E7CF5' },
   { ...base, slug: 'beta', name: 'Beta', color: '#D9892B' },

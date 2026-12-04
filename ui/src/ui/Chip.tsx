@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 export interface ChipProps {
   children: ReactNode;
   tone?: 'neutral' | 'ok' | 'risk' | 'review' | 'accent';
-  /** Status pill: a 6px dot in the tone colour before the label; the label keeps the text colour. */
   dot?: boolean;
 }
 

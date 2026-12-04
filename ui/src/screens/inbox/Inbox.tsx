@@ -11,7 +11,6 @@ import './inbox.css';
 
 type OpenMenu = { id: string; kind: 'task' | 'todo' } | null;
 
-/** Inline popover: a menu of `menuitem` buttons, optionally with a search field on top. */
 function Popover({
   label,
   onClose,
@@ -33,7 +32,6 @@ function Popover({
     };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -185,7 +183,6 @@ export function Inbox() {
   useShortcut('t', () => selId && selIndex >= 0 && setOpen({ id: selId, kind: 'task' }), { when: () => idle() && selIndex >= 0 });
   useShortcut('d', () => selId && doTriage(selId, { as: 'dismiss' }, 'Dismissed'), { when: () => idle() && selIndex >= 0 });
 
-  // Keep the selection on a real row after a row leaves.
   useEffect(() => {
     if (selId && selIndex < 0) setSelId(null);
   }, [selId, selIndex]);

@@ -19,7 +19,6 @@ import './task-pane.css';
 type Tab = 'details' | 'todos' | 'log';
 
 function reviewInfo(t: TaskDetail): { by: string; at: string } {
-  // Newest first: the event that put the task into review (a status change, or the task created in review).
   const e = t.events.find((x) => (x.after as { status?: string } | null)?.status === 'review');
   return { by: e?.actor ?? 'Agent', at: e?.at ?? t.updatedAt };
 }
@@ -74,7 +73,6 @@ function TaskBody({ task, slug, readOnly, onArchived, tab, setTab, onEdit }: { t
   const onEditRef = useRef(onEdit);
   onEditRef.current = onEdit;
 
-  // `e` opens the edit form (focus outside a field), from any tab.
   useEffect(() => {
     if (readOnly) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -235,11 +233,6 @@ function TaskBody({ task, slug, readOnly, onArchived, tab, setTab, onEdit }: { t
   );
 }
 
-/**
- * The task pane. Opens read-only (status chip, star, tabs, Blocks, Deliverables); the pencil (or `e`) swaps it for the
- * edit form, the same form as New task. `readOnly` (an archived project): reads with `?archived=1`, no Edit, and
- * to-dos, log and deliverables stay as they are.
- */
 export function TaskPane({ taskId, slug, readOnly = false }: { taskId: string; slug: string; readOnly?: boolean }) {
   const q = useTask(taskId, readOnly ? { archived: true } : {});
   const restore = useRestore();
@@ -255,7 +248,6 @@ export function TaskPane({ taskId, slug, readOnly = false }: { taskId: string; s
     <section className="gp-tp" aria-label="Task">
       {q.data ? (
         <TaskBody task={q.data} slug={slug} readOnly={readOnly} tab={tab} setTab={setTab} onEdit={() => setEditing(true)} onArchived={() => {
-            // The pane closes at once; the toast's Undo restores the task and opens it again.
             toast({
               message: 'Task archived',
               action: {

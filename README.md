@@ -128,3 +128,7 @@ npm run typecheck
 ```
 
 Schema changes go in a new `migrations/NNN_name.sql`; never edit an applied one.
+
+## No comments
+
+Source files carry no comments. Decisions live in ADRs and workarounds in issues, in the project's documentation. `npm run lint:comments` fails when a file has more comments than `comments-baseline.json` allows, and the baseline only goes down (`npm run lint:comments -- --update`). The `/delete-comment` skill (`.claude/skills/delete-comment`) sorts and removes comments.

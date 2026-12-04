@@ -1,8 +1,5 @@
--- Milestone colours and the per-task execution log (replaces the single resume note).
-
 ALTER TABLE milestones ADD COLUMN color TEXT;
 
--- Existing milestones take the palette in order within their project.
 UPDATE milestones SET color = CASE (
   SELECT count(*) FROM milestones m2
   WHERE m2.project_id = milestones.project_id
@@ -29,7 +26,6 @@ CREATE TABLE task_log (
 );
 CREATE INDEX task_log_task ON task_log(task_id, created_at);
 
--- One entry from each existing resume note.
 INSERT INTO task_log(id, task_id, text, actor, created_at)
   SELECT 'lg_' || id, id, resume_note, COALESCE(resume_by, 'you'), COALESCE(resume_at, updated_at)
   FROM tasks WHERE resume_note IS NOT NULL AND trim(resume_note) <> '';

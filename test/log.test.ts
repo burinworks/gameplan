@@ -78,7 +78,6 @@ describe('execution log', () => {
     expect(store.logEntry(e.id).deletedAt).toBeNull();
     revert(store, YOU, last('log_added'));
     expect(store.logEntry(e.id, { deleted: true }).deletedAt).not.toBeNull();
-    // changed since
     const f = store.addLogEntry(YOU, t.id, 'f');
     const addEv = last('log_added');
     store.editLogEntry(YOU, f.id, 'g');

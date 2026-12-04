@@ -1,5 +1,3 @@
-// Renders src-tauri/icons/src/*.svg to PNGs with Playwright's Chromium, then lets `tauri icon` make the app icon set.
-// Run after changing an icon SVG: node scripts/make-icons.mjs
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

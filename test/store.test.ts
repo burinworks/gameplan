@@ -199,7 +199,7 @@ describe('archive / restore', () => {
     const { store, msId } = base();
     const t1 = store.createTask(YOU, msId, { title: 'a' });
     const t2 = store.createTask(YOU, msId, { title: 'b' });
-    store.archive(YOU, 'task', t2.id); // archived separately, must stay archived
+    store.archive(YOU, 'task', t2.id);
     store.archive(YOU, 'milestone', msId);
     const archived = (id: string) => (store.db.prepare('SELECT archived_at FROM tasks WHERE id = ?').get(id) as { archived_at: string | null }).archived_at !== null;
     expect(archived(t1.id)).toBe(true);

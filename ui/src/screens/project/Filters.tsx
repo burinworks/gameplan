@@ -20,7 +20,6 @@ export const DEFAULT_VIEW: ProjectView = {
   show: { priority: false, executor: false, important: true },
 };
 
-/** What both resets apply: the counted filters only; Group by and Show on bars stay. */
 export const CLEARED_FILTERS = { priority: [], executor: [], importantOnly: false } satisfies Partial<ProjectView>;
 
 const PRIORITIES: { value: Priority; label: string }[] = [
@@ -36,7 +35,6 @@ const EXECUTORS: { value: Executor; label: string }[] = [
 
 const viewKey = (slug: string): string => `gameplan.view.${slug}`;
 
-/** Reads a stored view, keeping only well-formed fields; anything else falls back to the default. */
 function loadView(slug: string): ProjectView {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(viewKey(slug)) ?? 'null');
@@ -61,7 +59,6 @@ function loadView(slug: string): ProjectView {
   }
 }
 
-/** The project's view (group by, filters, bar badges), kept per project in localStorage. Works without storage. */
 export function useProjectView(slug: string): [ProjectView, (patch: Partial<ProjectView>) => void] {
   const [state, setState] = useState(() => ({ slug, view: loadView(slug) }));
   const view = state.slug === slug ? state.view : loadView(slug);
@@ -74,7 +71,6 @@ export function useProjectView(slug: string): [ProjectView, (patch: Partial<Proj
         try {
           localStorage.setItem(viewKey(slug), JSON.stringify(next));
         } catch {
-          /* storage unavailable: the view lasts for this session only */
         }
         return { slug, view: next };
       });
@@ -84,7 +80,6 @@ export function useProjectView(slug: string): [ProjectView, (patch: Partial<Proj
   return [view, patch];
 }
 
-/** Whether a task passes the view's filters. Empty lists mean "all". */
 export function matchesView(t: TreeTask, v: ProjectView): boolean {
   if (v.priority.length && !v.priority.includes(t.priority)) return false;
   if (v.executor.length && !v.executor.includes(t.executor)) return false;
@@ -92,7 +87,6 @@ export function matchesView(t: TreeTask, v: ProjectView): boolean {
   return true;
 }
 
-/** Number of active filters (priority, done by, important only); group by and bar badges don't count. */
 export const activeFilters = (v: ProjectView): number => (v.priority.length ? 1 : 0) + (v.executor.length ? 1 : 0) + (v.importantOnly ? 1 : 0);
 
 function FilterGlyph() {
@@ -124,7 +118,6 @@ function Chips<T extends string>({ options, value, onChange }: { options: { valu
   );
 }
 
-/** Secondary "Filters" button (with an accent count when filters are active) and its 340px popover (S4). */
 export function Filters({ view, onChange }: { view: ProjectView; onChange: (patch: Partial<ProjectView>) => void }) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -143,14 +136,11 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
 
   useLayoutEffect(() => {
     if (open) pop.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
-    // focus once when opened
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      // Menus and other popovers live in their own layers; only a click on the page closes this one.
       if (!pop.current?.contains(t) && !btn.current?.contains(t)) setPos(null);
     };
     window.addEventListener('mousedown', down);

@@ -9,7 +9,6 @@ export interface DraftBar {
 let current: DraftBar | null = null;
 const subs = new Set<() => void>();
 
-/** NewTask sets the draft dates; TimelineTab renders them as a `kind: 'draft'` bar. null clears. */
 export function setDraftBar(v: DraftBar | null): void {
   current = v;
   subs.forEach((f) => f());
@@ -32,7 +31,6 @@ export interface DraftMilestone {
 let milestone: DraftMilestone | null = null;
 const msSubs = new Set<() => void>();
 
-/** NewMilestone sets the milestone being drawn (name + due); TimelineTab may render it as a selected group row. null clears. */
 export function setDraftMilestone(v: DraftMilestone | null): void {
   milestone = v;
   msSubs.forEach((f) => f());

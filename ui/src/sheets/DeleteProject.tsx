@@ -6,10 +6,6 @@ import { paths } from '../app/routes';
 import { Button, Field, Sheet } from '../ui';
 import './delete-project.css';
 
-/**
- * Guarded delete: "Delete project" stays disabled until the field equals the project name exactly (case-sensitive).
- * Goes Home once the engine confirms.
- */
 export function DeleteProject({ project, onClose }: { project: { slug: string; name: string }; onClose: () => void }) {
   const [, navigate] = useLocation();
   const qc = useQueryClient();

@@ -26,14 +26,10 @@ export interface AppDeps {
   db: DatabaseSync;
   clock: Clock;
   backups?: Backups;
-  /** Mounts extra routes (e.g. /mcp) before the 404 handler. */
   extend?: (app: Hono) => void;
-  /** Directory holding the built UI (index.html + assets). Served for non-API GETs when set. */
   uiDir?: string;
-  /** Absolute path of the database file the engine runs on; shown in Settings. */
   dbPath?: string;
   version?: string;
-  /** Port actually listening (main.ts); defaults to the `port` setting. */
   port?: number;
 }
 
@@ -65,7 +61,6 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const today = () => store.today();
 
-  // DNS-rebinding and cross-site guard. /mcp has its own token check and is reachable through tunnels.
   app.use('*', async (c, next) => {
     if (c.req.path === '/mcp' || c.req.path.startsWith('/mcp/')) return next();
     const host = c.req.header('host') ?? new URL(c.req.url).host;
@@ -84,7 +79,6 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ error: { code: 'internal', message: err.message } }, 500);
   });
 
-  // ---------- reads ----------
   app.get('/api/home', (c) => c.json(home(db, today(), getSettings(db))));
   app.get('/api/timeline', (c) => {
     const t = today();
@@ -98,7 +92,6 @@ export function createApp(deps: AppDeps): Hono {
     if (status !== 'all' && !PROJECT_STATUS.includes(status as ProjectStatus)) throw new GameplanError('invalid', `status must be one of all, ${PROJECT_STATUS.join(', ')}`);
     return c.json(listProjects(db, today(), status as ProjectStatus | 'all'));
   });
-  // `?archived=1` reads an archived project (read-only) instead of 404.
   const archivedFlag = (c: Context): { archived: boolean } => ({ archived: ['1', 'true'].includes(c.req.query('archived') ?? '') });
   app.get('/api/projects/:slug', (c) => c.json(projectTree(db, c.req.param('slug'), today(), archivedFlag(c))));
   app.get('/api/milestones/:id', (c) => c.json(milestoneDetail(db, c.req.param('id'), today(), archivedFlag(c))));
@@ -178,7 +171,6 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/api/backup', (c) => c.json({ last: deps.backups?.last() ?? null }));
 
-  // ---------- writes ----------
   app.post('/api/projects', async (c) => c.json(store.createProject(YOU, await body(c)), 201));
   app.patch('/api/projects/:slug', async (c) => c.json(store.configureProject(YOU, c.req.param('slug'), await body(c))));
   app.delete('/api/projects/:slug', async (c) => {
@@ -250,7 +242,6 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body<{ fromTaskId: string; taskId?: string; milestoneId?: string }>(c);
     return c.json(addDep(b.fromTaskId, b), 201);
   });
-  /** "This task depends on …": a task and/or a milestone's completion. Same result as POST /api/dependencies. */
   app.post('/api/tasks/:id/dependencies', async (c) => c.json(addDep(c.req.param('id'), await body(c)), 201));
   app.delete('/api/dependencies/:id', (c) => {
     store.removeDependency(YOU, c.req.param('id'));
@@ -273,9 +264,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ last: deps.backups.now() });
   });
 
-  // ---------- live events ----------
   app.get('/events', (c) => {
-    // Subscribe before the stream starts so nothing between request and first read is lost.
     const queue: EventRow[] = [];
     let wake: (() => void) | null = null;
     const off = store.onChange((e) => {
@@ -317,8 +306,6 @@ export function createApp(deps: AppDeps): Hono {
   if (deps.uiDir) {
     const root = deps.uiDir;
     const skip = (p: string) => p.startsWith('/api') || p.startsWith('/events') || p.startsWith('/mcp');
-    // Assets carry a content hash, so they never change; the page names them, so it must be fetched fresh or an
-    // updated app keeps showing the old UI from the web view's cache.
     const files = serveStatic({ root });
     app.get('*', async (c, next) => {
       if (skip(c.req.path)) return next();

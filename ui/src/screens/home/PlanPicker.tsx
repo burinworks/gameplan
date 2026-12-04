@@ -5,7 +5,6 @@ import './home.css';
 
 const MAX = 3;
 
-/** Pick up to three open tasks for today, each with an optional "when" in the user's own words. */
 export function PlanPicker({ onClose }: { onClose(): void }) {
   const home = useHome();
   const plan = usePlanDay();

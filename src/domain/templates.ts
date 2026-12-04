@@ -1,14 +1,10 @@
-/** Built-in project templates. Offsets are calendar days from the project's start date. */
 export interface TemplateTask {
-  /** Index into the template's milestones. */
   milestone: number;
   title: string;
   area: string;
   startOffset: number;
-  /** Inclusive length: end = start + days − 1. */
   days: number;
   todos: string[];
-  /** Indices of earlier tasks in the template that must finish first. */
   after?: number[];
 }
 
@@ -111,9 +107,7 @@ export interface TemplateSummary {
   name: string;
   milestones: number;
   tasks: number;
-  /** Area names the template creates. */
   areas: string[];
-  /** Milestone names with their due offset in days from the start date. */
   milestoneOffsets: { name: string; offsetDays: number }[];
 }
 

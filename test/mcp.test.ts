@@ -29,7 +29,6 @@ async function connect(name = 'codex') {
     try {
       data = JSON.parse(text);
     } catch {
-      /* plain text */
     }
     return { isError: r.isError === true, text, data };
   };

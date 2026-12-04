@@ -184,7 +184,6 @@ describe('Timeline', () => {
     const a = bar({ id: 'a', kind: 'milestone', label: 'Outline', start: '2026-11-20', end: '2026-11-21' });
     const b = bar({ id: 'b', kind: 'milestone', label: 'Draft', start: '2026-11-23', end: '2026-11-24' });
     setup([{ id: 'r', label: 'R', bars: [b, a] }]);
-    // a's outside label runs past b's start, so b goes on a second line
     const row = el('a').parentElement as HTMLElement;
     expect(row).toBe(el('b').parentElement);
     expect(row.style.height).toBe(`${2 * ROW_PITCH}px`);
@@ -382,7 +381,6 @@ describe('Timeline', () => {
     expect(canvas.dataset.from! < FROM).toBe(true);
     expect(canvas.dataset.to! > TO).toBe(true);
     expect(onRangeChange).toHaveBeenCalledWith(canvas.dataset.from, canvas.dataset.to);
-    // the view does not jump: the added days on the left are added to the scroll position
     expect(sc.scrollLeft).toBe(dayIndex(canvas.dataset.from!, FROM) * DAY_W.week);
   });
 });

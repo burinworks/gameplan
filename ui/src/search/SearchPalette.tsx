@@ -49,7 +49,6 @@ export function SearchPalette({ onClose }: { onClose(): void }) {
     onClose();
     if (hit.type === 'inbox') navigate(paths.inbox);
     else if (hit.type === 'task') openTask(hit.project, hit.id);
-    // The engine gives no task id for to-dos and links, and no way to scroll to a milestone: open the project.
     else navigate(paths.project(hit.project, 'list'));
   };
 

@@ -4,16 +4,13 @@ import { GameplanError, type Ctx, type TaskInput } from './types.js';
 export type PlanTask = TaskInput & {
   key: string;
   todos?: { title: string; after?: number[] }[];
-  /** Keys of tasks in this plan, or ids of existing tasks (any project). */
   dependsOn?: string[];
   links?: { url: string; title?: string }[];
 };
 
 export interface PlanInput {
-  /** Sets the milestone's start first, so undated plan tasks start there. */
   milestoneStart?: string | null;
   tasks: PlanTask[];
-  /** Milestone or task ids the whole milestone waits for: linked from every plan task without in-plan prerequisites. */
   milestoneDependsOn?: string[];
 }
 
@@ -23,7 +20,6 @@ export interface PlanResult {
   dependencies: number;
 }
 
-/** Plans a whole milestone in one transaction and one batch. Any error → nothing written. */
 export function planMilestone(store: Store, ctx: Ctx, milestoneId: string, plan: PlanInput): PlanResult {
   if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length === 0) throw new GameplanError('invalid', 'a plan needs at least one task');
   const keys = new Set<string>();

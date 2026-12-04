@@ -27,7 +27,6 @@ function Line() {
   return <output data-testid="line">{useErrorLine()}</output>;
 }
 
-/** The filter lives in the project header; this stands in for it. */
 function Harness() {
   const [actor, setActor] = useState<Actor>('all');
   return (

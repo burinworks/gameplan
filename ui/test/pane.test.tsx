@@ -416,7 +416,7 @@ describe('TaskPane', () => {
     await edit();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add dependency' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Add dependency' }));
-    expect(screen.queryByRole('menuitem', { name: 'Beta done' })).toBeNull(); // its own milestone: a loop
+    expect(screen.queryByRole('menuitem', { name: 'Beta done' })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Launch done' }));
     save();
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/dependencies')).toEqual([{ fromTaskId: 't1', milestoneId: 'm2' }]));
@@ -682,8 +682,8 @@ describe('NewTask', () => {
   it('moving Start keeps the length; End only changes the end', async () => {
     const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" />, routes);
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ship it' } });
-    fireEvent.click(grp('End').getByRole('button', { name: 'Next day' })); // two days long
-    fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' })); // both move
+    fireEvent.click(grp('End').getByRole('button', { name: 'Next day' }));
+    fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
     fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/milestones/m1/tasks')).toEqual([{ title: 'Ship it', start: addDays(tomorrow(), 1), end: addDays(tomorrow(), 2) }]));
   });
@@ -830,7 +830,7 @@ describe('Milestone popover (New task)', () => {
     expect(el.parentElement).toBe(document.body);
     expect(pop.getByRole('textbox', { name: 'Milestone name' })).toHaveFocus();
     fireEvent.click(pop.getByRole('button', { name: 'Milestone colour' }));
-    expect(within(screen.getByRole('dialog', { name: 'Milestone colour' })).getByRole('radio', { name: 'Current colour' })).toBeChecked(); // next free auto colour (Teal)
+    expect(within(screen.getByRole('dialog', { name: 'Milestone colour' })).getByRole('radio', { name: 'Current colour' })).toBeChecked();
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Milestone colour' }), { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'New milestone' })).toBeInTheDocument();
     expect(pop.getByRole('radio', { name: 'Planned' })).toBeChecked();
@@ -920,7 +920,7 @@ describe('NewMilestone', () => {
     const { fetchMock: f } = mount(<NewMilestone slug="acme" />, { '/api/projects/acme': projectTree(), 'POST /api/projects/acme/milestones': { id: 'mNew' } });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Docs' } });
     const expected = addDays('2026-12-01', 14) < tomorrow() ? tomorrow() : addDays('2026-12-01', 14);
-    expect(screen.queryByRole('grid')).toBeNull(); // a popover, not an inline calendar
+    expect(screen.queryByRole('grid')).toBeNull();
     const value = grp('Due').getByRole('button', { expanded: false });
     await waitFor(() => expect(value.textContent).not.toBe(''));
     fireEvent.click(value);
@@ -1237,11 +1237,11 @@ describe('NewTask length and milestone start', () => {
       await waitFor(() => expect(grp('Start').getByRole('button', { name: /Dec 1\b/ })).toBeInTheDocument());
       fireEvent.click(screen.getByRole('button', { name: 'Milestone: Beta' }));
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'Launch' }));
-      expect(grp('Start').getByRole('button', { name: /Nov 30\b/ })).toBeInTheDocument(); // no start: tomorrow
+      expect(grp('Start').getByRole('button', { name: /Nov 30\b/ })).toBeInTheDocument();
       fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
       fireEvent.click(screen.getByRole('button', { name: 'Milestone: Launch' }));
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'Beta' }));
-      expect(grp('Start').getByRole('button', { name: /Dec 1\b/ })).toBeInTheDocument(); // picked Dec 1: kept
+      expect(grp('Start').getByRole('button', { name: /Dec 1\b/ })).toBeInTheDocument();
       fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
       fireEvent.click(screen.getByRole('button', { name: 'Milestone: Beta' }));
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'Launch' }));

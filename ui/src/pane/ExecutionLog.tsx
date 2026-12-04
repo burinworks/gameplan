@@ -6,18 +6,15 @@ import { Menu, Undo } from '../ui';
 import { Icon } from '../ui/Icon';
 
 export const LOG_MAX = 2000;
-/** "You · 7m" reads as "You · 7m ago". */
 const withAgo = (s: string) => (/\d+[mhd]$/.test(s) ? `${s} ago` : s);
 export const LOG_PLACEHOLDER = 'Where did you stop?';
 
-/** Grows a textarea to its content. */
 const fit = (el: HTMLTextAreaElement | null) => {
   if (!el) return;
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
 };
 
-/** A multi-line text box: Enter submits, Shift+Enter breaks the line. With onCancel (editing): Escape cancels, leaving saves. */
 function LogInput({ initial = '', label, placeholder, onSubmit, onCancel, autoFocus }: { initial?: string; label: string; placeholder?: string; onSubmit: (text: string) => void; onCancel?: () => void; autoFocus?: boolean }) {
   const [text, setText] = useState(initial);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -69,17 +66,12 @@ function LogInput({ initial = '', label, placeholder, onSubmit, onCancel, autoFo
   );
 }
 
-/**
- * The execution log tab: an input on top (Enter adds an entry), then the entries newest first. Each entry has a
- * "…" menu: Edit (inline, Enter saves) and Delete (an Undo line for a few seconds; the entry is deleted when it expires).
- */
 export function ExecutionLog({ taskId, log, readOnly = false }: { taskId: string; log: TreeLogEntry[]; readOnly?: boolean }) {
   const add = useAddLog();
   const edit = useEditLog();
   const del = useDeleteLog();
   const [editing, setEditing] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
-  // A deleted entry hides at once; its Undo toast outlives the pane and deletes it when it expires.
 
   const now = new Date();
   return (

@@ -86,9 +86,7 @@ describe('Home empty states', () => {
     expect(container.querySelectorAll('.tl-tick').length).toBeGreaterThan(3);
     expect(container.querySelector('.tl-today-line')).not.toBeNull();
     expect(container.querySelector('.tl-weekend')).not.toBeNull();
-    // the canvas is sized to the container, not to the (empty) rows
     expect((container.querySelector('.tl-canvas') as HTMLElement).style.minHeight).toBe(`${HEADER_H}px`);
-    // the prompt sits on its own card with a square choice
     expect(container.querySelector('[data-timeline-empty] .tl-empty-card')).not.toBeNull();
     expect(container.querySelector('.tl-empty-choice .tl-empty-vis')).not.toBeNull();
   });

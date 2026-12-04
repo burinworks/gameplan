@@ -19,7 +19,6 @@ export interface Move {
   to: { start: string; end: string };
 }
 
-/** Conflict reasons of one task, prefixed with its title unless it is `self`. */
 function conflictsOf(store: Store, taskId: string, today: string): string[] {
   const t = store.task(taskId, { archived: true });
   if (t.archivedAt) return [];
@@ -32,10 +31,6 @@ function dependentsOf(store: Store, taskId: string): string[] {
   return (store.q('SELECT from_task_id FROM dependencies WHERE to_task_id = ? ORDER BY rowid').all(taskId) as { from_task_id: string }[]).map((r) => r.from_task_id);
 }
 
-/**
- * Moves a task. With `cascade` and a later end, open dated dependents shift by the same delta
- * (BFS; done/cancelled/undated/archived ones stay put but are traversed). One batch.
- */
 export function rescheduleTask(store: Store, ctx: Ctx, taskId: string, input: RescheduleInput): { moved: Move[]; conflicts: string[] } {
   const reason = input.reason ?? ctx.reason;
   assertAgentAllowed(store.settings(), ctx.actor, 'move_dates', reason);
@@ -48,7 +43,6 @@ export function rescheduleTask(store: Store, ctx: Ctx, taskId: string, input: Re
     const today = store.today();
     const delta = root.end ? diffDays(root.end, input.end) : 0;
 
-    // Tasks whose health can change: the root, everything we might move, and their direct dependents.
     const plan: { id: string; to: { start: string; end: string } }[] = [{ id: root.id, to: { start: input.start, end: input.end } }];
     if (input.cascade && delta > 0) {
       const seen = new Set([root.id]);

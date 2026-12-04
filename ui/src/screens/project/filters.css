@@ -1,4 +1,3 @@
-/* Header buttons on the Timeline / List tabs (S1): 30px, filled, no border */
 .pj-hbtn.gp-btn--secondary {
   height: var(--gp-rowSm);
   padding: 0 var(--gp-s10);
@@ -29,7 +28,6 @@
   background: var(--gp-accent);
 }
 
-/* Filters popover (S4): 340px under the button */
 .pj-filters {
   position: fixed;
   z-index: var(--gp-z-menu);

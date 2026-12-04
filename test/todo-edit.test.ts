@@ -27,7 +27,6 @@ async function harness() {
     try {
       data = JSON.parse(text);
     } catch {
-      /* plain */
     }
     return { isError: r.isError === true, text, data };
   };

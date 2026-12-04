@@ -1,5 +1,3 @@
-/* Primitives. Token values only (docs/ui/ui-tokens.md). */
-
 .gp-sr {
   position: absolute;
   width: 1px;
@@ -16,7 +14,6 @@
   flex: none;
 }
 
-/* ---------- buttons ---------- */
 .gp-btn {
   display: inline-flex;
   align-items: center;
@@ -85,7 +82,6 @@
   background: var(--gp-accentHover);
 }
 
-/* ---------- segmented ---------- */
 .gp-seg {
   display: inline-flex;
   gap: var(--gp-s2);
@@ -112,7 +108,6 @@
   font-weight: var(--gp-fw-medium);
 }
 
-/* ---------- toggle ---------- */
 .gp-toggle {
   position: relative;
   flex: none;
@@ -143,7 +138,6 @@
   transform: translateX(var(--gp-s14));
 }
 
-/* ---------- field ---------- */
 .gp-field {
   display: block;
 }
@@ -221,7 +215,6 @@
   color: var(--gp-text2);
 }
 
-/* ---------- token field ---------- */
 .gp-tokens {
   display: flex;
   flex-wrap: wrap;
@@ -294,7 +287,6 @@
   color: var(--gp-text3);
 }
 
-/* ---------- chip, swatch, count ---------- */
 .gp-chip {
   display: inline-flex;
   align-items: center;
@@ -368,7 +360,6 @@
   color: var(--gp-ok);
 }
 
-/* ---------- checkbox ---------- */
 .gp-check {
   flex: none;
   display: inline-flex;
@@ -395,7 +386,6 @@
   cursor: default;
 }
 
-/* ---------- panel ---------- */
 .gp-panel {
   padding: var(--gp-s12) var(--gp-s8);
   border-radius: var(--gp-r12);
@@ -409,7 +399,6 @@
   font-weight: var(--gp-fw-semibold);
 }
 
-/* ---------- two-line row ---------- */
 .gp-rowitem {
   display: flex;
   align-items: center;
@@ -471,7 +460,6 @@
   }
 }
 
-/* ---------- sheet ---------- */
 .gp-scrim {
   position: fixed;
   inset: 0;
@@ -551,7 +539,6 @@
   }
 }
 
-/* ---------- menu ---------- */
 .gp-menu {
   position: fixed;
   z-index: var(--gp-z-menu);
@@ -597,8 +584,6 @@
   color: var(--gp-risk);
 }
 
-/* ---------- undo ---------- */
-/* ---------- toasts ---------- */
 .gp-toasts {
   position: fixed;
   left: 50%;
@@ -696,7 +681,6 @@
   }
 }
 
-/* ---------- select ---------- */
 .gp-select {
   display: flex;
   align-items: center;
@@ -745,7 +729,6 @@
   transform: rotate(45deg);
 }
 
-/* ---------- date field ---------- */
 .gp-date {
   display: flex;
   flex-direction: column;
@@ -887,7 +870,6 @@
   cursor: default;
 }
 
-/* ---------- empty state ---------- */
 .gp-empty {
   display: flex;
   align-items: center;
@@ -932,7 +914,6 @@
   margin-top: var(--gp-s6);
 }
 
-/* ---------- page frame ---------- */
 .gp-page {
   flex: 1;
   min-height: 0;

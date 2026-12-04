@@ -1,7 +1,6 @@
 .pj {
   font-family: var(--gp-font);
 }
-/* the page body hosts one tab panel that fills it */
 .pj-page {
   display: flex;
   flex-direction: column;
@@ -17,7 +16,6 @@
   flex: 1;
 }
 
-/* title: a menu button with a chevron */
 .pj-title {
   display: inline-flex;
   align-items: center;
@@ -26,7 +24,7 @@
   max-width: 100%;
   height: var(--gp-rowSm);
   position: relative;
-  left: calc(-1 * var(--gp-s6)); /* align the label with the page edge; a negative margin would shrink the title */
+  left: calc(-1 * var(--gp-s6));
   padding: 0 var(--gp-s6);
   border: 0;
   border-radius: var(--gp-r8);
@@ -60,7 +58,6 @@
   color: var(--gp-text3);
 }
 
-/* the "+" menu */
 .pj-add {
   flex: none;
   width: var(--gp-rowSm);
@@ -84,7 +81,6 @@
   box-shadow: var(--gp-focus);
 }
 
-/* list: a table laid out on a shared grid (rows are grids, cells are items) */
 .pl {
   --pl-cols: 2.4fr 0.9fr 1.2fr 1.1fr 0.9fr 0.6fr 0.7fr;
   --pl-pad: var(--gp-s12);
@@ -153,7 +149,6 @@
   transform: rotate(180deg);
 }
 
-/* group (milestone) row */
 .pl-group {
   display: flex;
   height: calc(var(--gp-s28) + var(--gp-s12));
@@ -218,7 +213,6 @@
   background: var(--gp-track);
 }
 
-/* task row */
 .pl-row {
   height: calc(var(--gp-s32) + var(--gp-s12));
   border-radius: var(--gp-r8);
@@ -326,7 +320,6 @@
   display: block;
 }
 
-/* filters hide every task: a quiet line above the groups */
 .pj-nomatch {
   display: flex;
   align-items: center;

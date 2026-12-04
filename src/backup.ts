@@ -8,7 +8,6 @@ import { exportJson } from './export.js';
 const FILE_RE = /^gameplan-\d{4}-\d{2}-\d{2}\.json$/;
 const EVERY_MS = 6 * 60 * 60 * 1000;
 
-/** Writes `gameplan-<local date>.json` (= exportJson). Skips when today's file exists unless `force`. */
 export function snapshot(db: DatabaseSync, dir: string, clock: Clock, force = false): string {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `gameplan-${clock.today(getSettings(db).time_zone)}.json`);
@@ -26,7 +25,6 @@ function backupFiles(dir: string): string[] {
     .sort();
 }
 
-/** Keeps the `keep` newest snapshots; other files are left alone. */
 export function rotate(dir: string, keep = 30): void {
   const files = backupFiles(dir);
   for (const f of files.slice(0, Math.max(0, files.length - keep))) unlinkSync(join(dir, f));
@@ -38,7 +36,6 @@ export function lastBackup(dir: string): { file: string; at: string } | null {
   return { file: f, at: statSync(join(dir, f)).mtime.toISOString() };
 }
 
-/** Snapshot now and every 6 h; returns a stop function. Errors are logged, never thrown. */
 export function startBackups(db: DatabaseSync, dir: string, clock: Clock, keep = 30): () => void {
   const run = () => {
     try {

@@ -8,7 +8,6 @@ import { setDraftMilestone } from './draftBar';
 import { useCloseTask } from './Pane';
 import './task-pane.css';
 
-/** The engine's message for a start after the due date, shown as soon as the dates disagree. */
 export const START_AFTER_DUE = 'Start must be on or before the due date';
 
 export function NewMilestone({ slug }: { slug: string }) {
@@ -16,7 +15,7 @@ export function NewMilestone({ slug }: { slug: string }) {
   const create = useCreateMilestone();
   const tree = useProject(slug).data;
   const settings = useSettings();
-  const busy = useRef(false); // set synchronously: mutation state lags a keypress behind
+  const busy = useRef(false);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [status, setStatus] = useState<'planned' | 'active'>('planned');
@@ -24,7 +23,6 @@ export function NewMilestone({ slug }: { slug: string }) {
   const [start, setStart] = useState('');
   const [error, setError] = useState('');
 
-  // Never empty: two weeks after the last milestone's due date (at the earliest, tomorrow).
   const suggested = useMemo(() => {
     const tomorrow = addDays(today(), 1);
     const last = (tree?.milestones ?? [])
@@ -40,7 +38,6 @@ export function NewMilestone({ slug }: { slug: string }) {
   const valid = name.trim() !== '' && !badStart;
   const startError = badStart ? START_AFTER_DUE : error;
 
-  // The timeline may draw the milestone while the pane is open.
   useEffect(() => {
     setDraftMilestone({ name: name.trim(), due });
   }, [name, due]);

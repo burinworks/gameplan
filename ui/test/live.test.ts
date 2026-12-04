@@ -53,7 +53,6 @@ let stop: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
   while (undoStack.pop()) {
-    /* drain */
   }
   qc = new QueryClient();
   spy = vi.spyOn(qc, 'invalidateQueries');

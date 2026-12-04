@@ -46,7 +46,6 @@ export type EventKind =
   | 'project_deleted'
   | 'reverted';
 
-/** Who is writing and why. `actor` is `you` (HTTP/UI) or `ai:<client>` (MCP). */
 export type Ctx = { actor: string; reason?: string; batchId?: string };
 
 export type ErrorCode = 'not_found' | 'invalid' | 'conflict' | 'forbidden';
@@ -94,12 +93,10 @@ export interface Milestone {
   id: string;
   projectId: string;
   name: string;
-  /** Optional first day; tasks created without dates start here (never before today). */
   start: string | null;
   due: string | null;
   status: MilestoneStatus;
   description: string | null;
-  /** Hex colour from the milestone palette. */
   color: string | null;
   ord: number;
   archivedAt: string | null;
@@ -128,7 +125,6 @@ export interface Task {
   resumeBy: string | null;
 }
 
-/** One execution-log entry on a task. */
 export interface LogEntry {
   id: string;
   taskId: string;
@@ -207,7 +203,6 @@ export interface EventRow {
 export interface TaskInput {
   title: string;
   description?: string | null;
-  /** Area name within the task's project. */
   area?: string | null;
   start?: string | null;
   end?: string | null;
@@ -215,13 +210,11 @@ export interface TaskInput {
   executor?: Executor;
   important?: boolean;
   labels?: string[];
-  /** An agent asking for `done` lands on `review` while agents_need_review is on. */
   status?: TaskStatus;
 }
 
 export interface TodoInput {
   title: string;
-  /** Indices into the same call's list of to-dos that must be done first. Omitted → none (to-dos are free-order). */
   after?: number[];
 }
 
@@ -230,8 +223,6 @@ export interface LinkInput {
   title?: string;
   kind?: AttachmentKind;
 }
-
-// ---- row mappers ----
 
 type Row = Record<string, unknown>;
 const s = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));

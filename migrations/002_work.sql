@@ -1,6 +1,4 @@
 -- gameplan: foreign_keys=off
--- Review status, "together" executor, resume notes, ticket attachments, day plan, inbox.
--- SQLite can't alter CHECK constraints, so projects, tasks and attachments are rebuilt.
 
 CREATE TABLE projects_new (
   id TEXT PRIMARY KEY,

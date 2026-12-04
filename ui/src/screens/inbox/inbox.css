@@ -1,4 +1,3 @@
-/* Inbox: Page frame supplies the header and the divider; the body holds capture + list. */
 .gp-inbox__page {
   display: flex;
   flex-direction: column;

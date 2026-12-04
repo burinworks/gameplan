@@ -16,7 +16,6 @@ import { resolveUiDir } from './ui-dir.js';
 
 const dbPath = process.env.GAMEPLAN_DB ?? join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
 const backupDir = join(dirname(dbPath), 'backups');
-/** Set by the single-executable build (scripts/build-engine.mjs); undefined under tsx or tsc output. */
 declare const __GAMEPLAN_VERSION__: string | undefined;
 const bundled = typeof __GAMEPLAN_VERSION__ !== 'undefined';
 const version = bundled
@@ -33,7 +32,6 @@ const version = bundled
       }
     })();
 
-// The binary has no file-relative layout: it serves the UI only from GAMEPLAN_UI (the app passes its bundled copy).
 const uiDir = bundled
   ? process.env.GAMEPLAN_UI
     ? resolveUiDir('/', process.env.GAMEPLAN_UI)

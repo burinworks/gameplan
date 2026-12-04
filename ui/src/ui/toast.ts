@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const TOAST_MS = 6000; // --gp-undo
-/** At most this many toasts show at once; a newer one pushes the oldest out (which counts as it expiring). */
+export const TOAST_MS = 6000;
 export const TOAST_MAX = 3;
 
 export type ToastKind = 'error' | 'info' | 'success';
@@ -9,10 +8,8 @@ export type ToastKind = 'error' | 'info' | 'success';
 export interface ToastInput {
   message: string;
   kind?: ToastKind;
-  /** One button on the toast, e.g. Undo. Pressing it closes the toast without calling onExpire. */
   action?: { label: string; onClick: () => void };
   duration?: number;
-  /** Called once when the toast goes away without its action: timed out, closed with ×, or pushed out. */
   onExpire?: () => void;
 }
 
@@ -49,7 +46,6 @@ function arm(e: Entry, ms: number) {
   if (!paused) e.timer = setTimeout(() => dismissToast(e.id), ms);
 }
 
-/** Shows a toast and returns its id. An error or notice already showing with the same text is not repeated; its clock restarts. */
 export function toast(input: ToastInput): number {
   const kind = input.kind ?? 'info';
   const duration = input.duration ?? TOAST_MS;
@@ -77,22 +73,18 @@ function remove(id: number): Entry | undefined {
   return e;
 }
 
-/** Closes a toast as if it timed out: its onExpire runs. */
 export function dismissToast(id: number): void {
   remove(id)?.onExpire?.();
 }
 
-/** Presses a toast's action: the toast closes and onExpire does not run. */
 export function actOnToast(id: number): void {
   remove(id)?.action?.onClick();
 }
 
-/** Closes every error toast (a later request went through). */
 export function clearErrorToasts(): void {
   for (const e of entries.filter((x) => x.kind === 'error')) dismissToast(e.id);
 }
 
-/** Hovering the stack holds every clock; leaving starts them again with the time they had left. */
 export function pauseToasts(): void {
   if (paused) return;
   paused = true;
@@ -108,7 +100,6 @@ export function resumeToasts(): void {
   for (const e of entries) arm(e, e.left);
 }
 
-/** Drops every toast without calling anything (tests). */
 export function resetToasts(): void {
   for (const e of entries) clearTimeout(e.timer);
   entries = [];
@@ -122,6 +113,5 @@ function subscribe(f: () => void) {
 }
 export const useToasts = (): Toast[] => useSyncExternalStore(subscribe, () => snapshot);
 
-/** The newest error toast's text, or null. */
 export const latestError = (): string | null => [...snapshot].reverse().find((t) => t.kind === 'error')?.message ?? null;
 export const useLatestError = (): string | null => useSyncExternalStore(subscribe, latestError);

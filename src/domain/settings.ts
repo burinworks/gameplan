@@ -15,9 +15,7 @@ export const DEFAULTS = {
   agents_need_review: true,
   agents_can_archive: false,
   agents_can_create_projects: true,
-  /** Port the engine listens on (restart to apply). GAMEPLAN_PORT overrides it. */
   port: 4747,
-  /** /mcp requires `Authorization: Bearer <token>`; created automatically at startup. Never returned over HTTP. Formerly optional: when set, /mcp requires `Authorization: Bearer <token>`. Never returned over HTTP. */
   mcp_token: null as string | null,
 };
 
@@ -37,13 +35,11 @@ export function getSettings(db: DatabaseSync): Settings {
     try {
       out[r.key] = JSON.parse(r.value_json);
     } catch {
-      /* keep default */
     }
   }
   return out as Settings;
 }
 
-/** Validates a patch; throws `invalid` naming the offending key. */
 export function validateSettingsPatch(patch: Record<string, unknown>): SettingsPatch {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) throw new GameplanError('invalid', 'settings patch must be an object');
   for (const [key, value] of Object.entries(patch)) {
@@ -67,13 +63,11 @@ export function validateSettingsPatch(patch: Record<string, unknown>): SettingsP
   return patch as SettingsPatch;
 }
 
-/** Settings safe to send over HTTP: the MCP token becomes `mcp_token_set`. */
 export function publicSettings(s: Settings): Omit<Settings, 'mcp_token'> & { mcp_token_set: boolean } {
   const { mcp_token, ...rest } = s;
   return { ...rest, mcp_token_set: mcp_token !== null };
 }
 
-/** Agent policy. `you` is never restricted. */
 export function assertAgentAllowed(settings: Settings, actor: string, action: AgentAction, reason?: string): void {
   if (!isAgent(actor)) return;
   if (action === 'archive' && !settings.agents_can_archive)

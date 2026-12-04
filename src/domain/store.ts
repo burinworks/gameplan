@@ -52,7 +52,6 @@ import {
   type TodoInput,
 } from './types.js';
 
-/** Ctx inside a write: the batch is always known. */
 export type WCtx = Ctx & { batchId: string };
 
 export interface CreateProjectInput {
@@ -64,9 +63,7 @@ export interface CreateProjectInput {
   github?: string | null;
   areas?: { name: string; color?: string | null }[];
   firstMilestone?: { name: string; due?: string | null };
-  /** Built-in template: areas, milestones, dated tasks and to-dos. `firstMilestone` is ignored with one. */
   template?: Template['id'];
-  /** Template start date (default today). */
   startDate?: string;
 }
 
@@ -85,12 +82,10 @@ export interface ConfigureProjectInput {
 
 export interface MilestoneInput {
   name: string;
-  /** First day; must be on or before `due` when both are set. */
   start?: string | null;
   due?: string | null;
   status?: MilestoneStatus;
   description?: string | null;
-  /** `#RRGGBB`. Omitted on create → the next unused palette colour in the project. */
   color?: string;
 }
 
@@ -111,7 +106,6 @@ export interface AttachInput {
   state?: string | null;
 }
 
-/** Domain-level task fields that can be patched (event before/after use these keys). */
 export type TaskFields = Partial<{
   title: string;
   description: string | null;
@@ -140,13 +134,8 @@ export type ProjectFields = Partial<{
   labels: string[];
 }>;
 
-/** Milestone colours, handed out in order within a project. */
 export const MILESTONE_PALETTE = ['#6E7CF5', '#D9892B', '#3FA796', '#B66AD0', '#7A8B99', '#E07A5F', '#4E9BD6', '#9AA24A'];
 
-/**
- * Fills the gaps of a list of colours (null = none yet) with the first palette colour no other entry
- * uses, in list order, the way milestones get theirs. Past eight, the palette wraps.
- */
 export function autoColours(colours: (string | null)[]): string[] {
   const used = colours.filter((c): c is string => !!c).map((c) => hexColor(c).toLowerCase());
   return colours.map((c) => {
@@ -243,7 +232,6 @@ export function checkSpan(start: string | null, end: string | null): void {
   if (start !== null && end !== null && start > end) throw new GameplanError('invalid', `start (${start}) must be on or before end (${end})`);
 }
 
-/** Infers attachment kind/ref/title from the url. */
 export function inferAttachment(url: string): { kind: AttachmentKind; ref: string | null; title: string } {
   const commit = /github\.com\/[^/]+\/[^/]+\/commit\/([0-9a-f]{7,40})/i.exec(url);
   if (commit) {
@@ -275,8 +263,6 @@ export class Store {
     readonly clock: Clock,
   ) {}
 
-  // ---------- infrastructure ----------
-
   onChange(fn: (e: EventRow) => void): () => void {
     this.listeners.add(fn);
     return () => {
@@ -284,7 +270,6 @@ export class Store {
     };
   }
 
-  /** Runs fn in one transaction (nested calls join the outer one). Listeners fire after commit. */
   tx<T>(fn: () => T): T {
     if (this.depth > 0) {
       this.depth++;
@@ -315,13 +300,11 @@ export class Store {
         try {
           l(e);
         } catch {
-          /* a listener must never break a write */
         }
       }
     return result;
   }
 
-  /** One public write: one transaction, one batch. */
   write<T>(ctx: Ctx, fn: (c: WCtx) => T): T {
     return this.tx(() => {
       if (!this.batch) this.batch = ctx.batchId ?? newId('bat');
@@ -337,7 +320,6 @@ export class Store {
     return this.clock.today(this.settings().time_zone);
   }
 
-  /** Agents never reach `done` while agents_need_review is on: they land on `review`. */
   routeStatus(c: Ctx, next: TaskStatus): TaskStatus {
     return next === 'done' && isAgent(c.actor) && this.settings().agents_need_review ? 'review' : next;
   }
@@ -351,7 +333,6 @@ export class Store {
     return st;
   }
 
-  /** Runs low-level writes without recording their natural events (revert records its own). */
   quietly<T>(fn: () => T): T {
     this.silent++;
     try {
@@ -393,13 +374,10 @@ export class Store {
     return row;
   }
 
-  /** Merges extra fields into an event's `after` (same transaction, before listeners fire). */
   amendEventAfter(ev: EventRow, extra: Record<string, unknown>): void {
     ev.after = { ...(ev.after ?? {}), ...extra };
     this.q('UPDATE events SET after_json = ? WHERE id = ?').run(JSON.stringify(ev.after), ev.id);
   }
-
-  // ---------- getters (throw not_found) ----------
 
   project(slug: string, opts: { archived?: boolean } = {}): Project {
     const r = this.q('SELECT * FROM projects WHERE slug = ?').get(slug) as Record<string, unknown> | undefined;
@@ -430,7 +408,6 @@ export class Store {
     return { ...toTask(r), resumeNote: latest?.text ?? null, resumeAt: latest?.createdAt ?? null, resumeBy: latest?.actor ?? null };
   }
 
-  /** Live (not deleted) log entries of a task, newest first. */
   logOf(taskId: string): LogEntry[] {
     return (this.q('SELECT * FROM task_log WHERE task_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC').all(taskId) as Record<string, unknown>[]).map(toLogEntry);
   }
@@ -475,9 +452,6 @@ export class Store {
     return r.project_id;
   }
 
-  // ---------- archived projects are read-only ----------
-
-  /** Every write inside a project calls this first; only restoring the project itself is allowed. */
   assertProjectWritable(projectId: string): void {
     const r = this.q('SELECT archived_at FROM projects WHERE id = ?').get(projectId) as { archived_at: string | null } | undefined;
     if (r?.archived_at) throw new GameplanError('conflict', 'Project is archived — unarchive it first');
@@ -515,8 +489,6 @@ export class Store {
     return hit.id;
   }
 
-  // ---------- settings ----------
-
   setSettings(ctx: Ctx, patch: SettingsPatch): Settings {
     if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'Agents may not change app settings.');
     const p = validateSettingsPatch(patch as Record<string, unknown>);
@@ -526,7 +498,6 @@ export class Store {
       const after: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(p)) {
         if (same(cur[k as keyof Settings], v)) continue;
-        // The token itself never goes into the event log.
         const shown = (x: unknown): unknown => (k === 'mcp_token' ? (x === null ? null : '(set)') : x);
         before[k] = shown(cur[k as keyof Settings]);
         after[k] = shown(v);
@@ -536,8 +507,6 @@ export class Store {
       return this.settings();
     });
   }
-
-  // ---------- projects ----------
 
   createProject(ctx: Ctx, input: CreateProjectInput): Project {
     assertAgentAllowed(this.settings(), ctx.actor, 'create_project');
@@ -591,7 +560,6 @@ export class Store {
     });
   }
 
-  /** Milestones (due = start + offset) and their dated tasks, one `planned` event per milestone. */
   private applyTemplate(c: WCtx, slug: string, tpl: Template, startDate: string): void {
     const ids: string[] = [];
     tpl.milestones.forEach((ms, mi) => {
@@ -628,7 +596,6 @@ export class Store {
     });
   }
 
-  /** Low-level project patch: writes `status_changed` and/or `updated` events. */
   patchProject(c: WCtx, id: string, fields: ProjectFields): void {
     const p = this.projectById(id, { archived: true });
     const before: Record<string, unknown> = {};
@@ -668,13 +635,11 @@ export class Store {
       if (users.length)
         throw new GameplanError('invalid', `area "${a.name}" is used by ${users.length} task(s): ${users.map((u) => `"${u.title}"`).join(', ')} — move them first`);
     }
-    // Temporarily rename to avoid UNIQUE(project_id, name) clashes while swapping names.
     for (const a of current) this.q('UPDATE areas SET name = ? WHERE id = ?').run(`\u0000${a.id}`, a.id);
     for (const a of removed) {
       this.q('UPDATE tasks SET area_id = NULL WHERE area_id = ?').run(a.id);
       this.q('DELETE FROM areas WHERE id = ?').run(a.id);
     }
-    // Every area ends up with a colour: one sent or kept wins, the rest take the next unused palette colour.
     const colours = autoColours(list.map((a) => (a.id && a.color === undefined ? byId.get(a.id)!.color : (a.color ?? null))));
     list.forEach((a, i) => {
       const name = a.name.trim();
@@ -688,8 +653,6 @@ export class Store {
       this.record(c, { entity: 'project', entityId: projectId, projectId, label: p.name, kind: 'updated', before: { areas: before }, after: { areas: after } });
     }
   }
-
-  // ---------- milestones ----------
 
   createMilestone(ctx: Ctx, slug: string, input: MilestoneInput): Milestone {
     return this.write(ctx, (c) => {
@@ -720,7 +683,6 @@ export class Store {
     });
   }
 
-  /** First palette colour no live milestone of the project uses; past eight, the palette wraps. */
   private nextMilestoneColor(projectId: string): string {
     const used = (this.q('SELECT color FROM milestones WHERE project_id = ? AND archived_at IS NULL').all(projectId) as { color: string | null }[]).map((r) => (r.color ?? '').toLowerCase());
     const free = MILESTONE_PALETTE.find((c) => !used.includes(c.toLowerCase()));
@@ -763,8 +725,6 @@ export class Store {
     }
     if (Object.keys(after).length) this.record(c, { entity: 'milestone', entityId: id, projectId: m.projectId, label, kind: 'updated', before, after });
   }
-
-  // ---------- tasks ----------
 
   createTask(ctx: Ctx, milestoneId: string, input: CreateTaskInput): Task {
     return this.write(ctx, (c) => {
@@ -846,10 +806,6 @@ export class Store {
     });
   }
 
-  /**
-   * Low-level task patch (no policy). Emits `dates_changed`, `status_changed` and `updated` events
-   * with only the changed fields in before/after.
-   */
   patchTask(c: WCtx, id: string, fields: TaskFields, extra: { datesReason?: string | null; datesAfterExtra?: Record<string, unknown> } = {}): EventRow[] {
     const t = this.task(id, { archived: true });
     const projectId = this.projectIdOfTask(id);
@@ -864,7 +820,6 @@ export class Store {
     const nextStart = 'start' in after ? (after.start as string | null) : t.start;
     const nextEnd = 'end' in after ? (after.end as string | null) : t.end;
     checkSpan(nextStart, nextEnd);
-    // One UPDATE so the start/end CHECK sees both columns at once.
     const keys = Object.keys(after) as (keyof TaskFields)[];
     this.db
       .prepare(`UPDATE tasks SET ${keys.map((k) => `${TASK_COLS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
@@ -898,9 +853,6 @@ export class Store {
     return out;
   }
 
-  // ---------- review ----------
-
-  /** You accept (→ done) or send back (→ doing, note becomes the resume note) a task in review. */
   reviewTask(ctx: Ctx, id: string, input: { decision: 'accept' | 'send_back'; note?: string | null }): Task {
     if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'only you can review AI work — an agent may not accept or send back a task');
     const decision = oneOf('decision', input.decision, ['accept', 'send_back'] as const);
@@ -927,9 +879,6 @@ export class Store {
     });
   }
 
-  // ---------- execution log ----------
-
-  /** Appends an entry to the task's execution log (newest entry = what Home shows). */
   addLogEntry(ctx: Ctx, taskId: string, textIn: string): LogEntry {
     const text = checkLogText(textIn);
     return this.write(ctx, (c) => {
@@ -938,7 +887,6 @@ export class Store {
     });
   }
 
-  /** Low-level: insert + `log_added`. */
   insertLog(c: WCtx, taskId: string, text: string): LogEntry {
     const t = this.task(taskId, { archived: true });
     const id = newId('lg');
@@ -981,7 +929,6 @@ export class Store {
     });
   }
 
-  /** Soft delete: the row stays (for revert and history). */
   deleteLogEntry(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
       const e = this.logEntry(id);
@@ -1001,7 +948,6 @@ export class Store {
     });
   }
 
-  /** Low-level (revert): put the row back the way the event found it. */
   applyLog(id: string, fields: { text?: string; editedAt?: string | null; deletedAt?: string | null }): void {
     const e = this.logEntry(id, { deleted: true });
     this.q('UPDATE task_log SET text = ?, edited_at = ?, deleted_at = ? WHERE id = ?').run(
@@ -1012,10 +958,6 @@ export class Store {
     );
   }
 
-  /**
-   * Kept for the HTTP `PUT .../resume` and the MCP `set_resume_note`: appends a log entry.
-   * Empty text (or null) does nothing.
-   */
   setResumeNote(ctx: Ctx, taskId: string, note: string | null): Task {
     if (note !== null && typeof note !== 'string') throw new GameplanError('invalid', 'note must be a string');
     const n = note === null ? null : note.trim() || null;
@@ -1028,13 +970,10 @@ export class Store {
     });
   }
 
-  // ---------- day plan ----------
-
   dayPlan(date: string): DayPlanItem[] {
     return (this.q('SELECT * FROM day_plan_items WHERE date = ? ORDER BY ord').all(date) as Record<string, unknown>[]).map(toDayPlanItem);
   }
 
-  /** Replaces the date's plan: ≤ 3 open tasks in order, each with an optional `when` (≤ 40 chars). */
   planDay(ctx: Ctx, date: string, items: { taskId: string; when?: string | null }[]): DayPlanItem[] {
     if (!isDate(date)) throw new GameplanError('invalid', `date must be a valid YYYY-MM-DD date (got ${JSON.stringify(date)})`);
     if (!Array.isArray(items)) throw new GameplanError('invalid', 'items must be an array');
@@ -1061,13 +1000,10 @@ export class Store {
     });
   }
 
-  /** Low-level: replace a date's items (no checks, no event). */
   applyDayPlan(date: string, items: { taskId: string; when: string | null }[]): void {
     this.q('DELETE FROM day_plan_items WHERE date = ?').run(date);
     items.forEach((it, i) => this.q('INSERT INTO day_plan_items(date, task_id, ord, when_text) VALUES (?,?,?,?)').run(date, it.taskId, i, it.when));
   }
-
-  // ---------- inbox ----------
 
   inboxItem(id: string): InboxItem {
     const r = this.q('SELECT * FROM inbox_items WHERE id = ?').get(id) as Record<string, unknown> | undefined;
@@ -1075,7 +1011,6 @@ export class Store {
     return toInboxItem(r);
   }
 
-  /** Loose text for later (1–500 chars). */
   capture(ctx: Ctx, text: string): InboxItem {
     if (typeof text !== 'string' || !text.trim()) throw new GameplanError('invalid', 'text is required');
     const t = text.trim();
@@ -1088,7 +1023,6 @@ export class Store {
     });
   }
 
-  /** Turns an inbox item into a task or a to-do, or dismisses it — one batch. Already handled → `conflict`. */
   triageInbox(ctx: Ctx, id: string, to: TriageTarget): { item: InboxItem; created?: { entity: 'task' | 'todo'; id: string } } {
     return this.write(ctx, (c) => {
       const item = this.inboxItem(id);
@@ -1124,9 +1058,6 @@ export class Store {
     });
   }
 
-  // ---------- to-dos ----------
-
-  /** A new open to-do reopens a task that was done or in review (`reopen: false` for creation, where the status is the caller's). */
   addTodos(ctx: Ctx, taskId: string, items: TodoInput[], opts: { reopen?: boolean } = {}): Todo[] {
     return this.write(ctx, (c) => {
       this.guardTask(taskId);
@@ -1134,7 +1065,6 @@ export class Store {
       const projectId = this.projectIdOfTask(taskId);
       if (!Array.isArray(items) || !items.length) throw new GameplanError('invalid', 'to-dos must be a non-empty array');
       const ids = items.map(() => newId('td'));
-      // To-dos are free-order: one waits for another only when `after` says so.
       const afters = items.map((it, i) => {
         if (it.after === undefined) return [];
         if (!Array.isArray(it.after)) throw new GameplanError('invalid', 'to-do after must be an array of indices');
@@ -1208,10 +1138,6 @@ export class Store {
     });
   }
 
-  /**
-   * Soft-deletes a to-do (archive) and drops it from its siblings' `after`. Removing the last open
-   * to-do of a `doing` task finishes the task the way ticking it would.
-   */
   removeTodo(ctx: Ctx, id: string): void {
     this.write(ctx, (c) => {
       this.guardTodo(id);
@@ -1230,7 +1156,6 @@ export class Store {
     });
   }
 
-  /** Low-level tick/untick (no task status side effects). */
   applyTodoDone(c: WCtx, id: string, done: boolean): void {
     const td = this.todo(id, { archived: true });
     const doneAt = done ? this.clock.now() : null;
@@ -1265,8 +1190,6 @@ export class Store {
     };
     for (const t of todos) visit(t.id);
   }
-
-  // ---------- reorder ----------
 
   reorder(ctx: Ctx, entity: ReorderEntity, ids: string[]): void {
     const spec: Record<ReorderEntity, { table: string; parent: string | null }> = {
@@ -1313,7 +1236,6 @@ export class Store {
     return r.project_id;
   }
 
-  /** Low-level: set ord by list (for revert). */
   applyOrder(entity: ReorderEntity, ids: string[]): void {
     const table = { project: 'projects', milestone: 'milestones', task: 'tasks', todo: 'todos', area: 'areas' }[entity];
     ids.forEach((id, i) => this.q(`UPDATE ${table} SET ord = ? WHERE id = ?`).run(i, id));
@@ -1332,8 +1254,6 @@ export class Store {
     const t = this.task(parent, { archived: true });
     return { projectId: this.projectIdOfTask(t.id), label: t.title };
   }
-
-  // ---------- dependencies ----------
 
   addDependency(ctx: Ctx, fromTaskId: string, target: DependencyTarget): Dependency {
     return this.write(ctx, (c) => {
@@ -1387,10 +1307,6 @@ export class Store {
     });
   }
 
-  /**
-   * Would adding edge t:fromTaskId → target close a cycle? Nodes are tasks (`t:`) and milestones (`m:`);
-   * a milestone waits for each of its tasks. Returns the cycle as labels, or null.
-   */
   private findCycle(fromTaskId: string, target: string): string[] | null {
     const goal = `t:${fromTaskId}`;
     const edges = (node: string): string[] => {
@@ -1428,8 +1344,6 @@ export class Store {
     if (node.startsWith('m:')) return (this.q('SELECT name FROM milestones WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? id;
     return (this.q('SELECT title FROM tasks WHERE id = ?').get(id) as { title: string } | undefined)?.title ?? id;
   }
-
-  // ---------- attachments ----------
 
   attach(ctx: Ctx, taskId: string, input: AttachInput): Attachment {
     return this.write(ctx, (c) => {
@@ -1509,7 +1423,6 @@ export class Store {
     });
   }
 
-  /** Edit an attachment's title and/or url. A new url re-runs the kind/ref inference. */
   updateAttachment(ctx: Ctx, id: string, patch: { title?: string | null; url?: string }): Attachment {
     return this.write(ctx, (c) => {
       const a0 = this.attachment(id, { archived: true });
@@ -1526,7 +1439,6 @@ export class Store {
         next.url = url;
         next.kind = inferred.kind;
         next.ref = inferred.ref;
-        // An automatic title follows the url; one the user wrote stays.
         if (patch.title === undefined && (a.title === null || a.title === old.title)) next.title = inferred.title;
       }
       if (patch.title !== undefined && patch.title !== null && typeof patch.title !== 'string') throw new GameplanError('invalid', 'title must be a string or null');
@@ -1539,12 +1451,6 @@ export class Store {
     });
   }
 
-  // ---------- delete project ----------
-
-  /**
-   * Hard delete, `you` only. Needs the project's exact name as confirmation. Removes everything under it
-   * (and dependencies other projects had on it); leaves one `project_deleted` event that cannot be reverted.
-   */
   deleteProject(ctx: Ctx, slug: string, confirm: string): void {
     if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'Only you can delete a project.');
     this.write(ctx, (c) => {
@@ -1567,8 +1473,6 @@ export class Store {
       this.record(c, { entity: 'project', entityId: p.id, projectId: null, label: p.name, kind: 'project_deleted' });
     });
   }
-
-  // ---------- archive / restore ----------
 
   archive(ctx: Ctx, entity: ArchivableEntity, id: string): void {
     assertAgentAllowed(this.settings(), ctx.actor, 'archive');
@@ -1595,7 +1499,6 @@ export class Store {
     });
   }
 
-  /** Restores the entity and the children archived in the same batch. */
   restore(ctx: Ctx, entity: ArchivableEntity, id: string): void {
     if (entity === 'project' && isAgent(ctx.actor) && !this.settings().agents_can_archive) throw new GameplanError('forbidden', 'Only you can unarchive a project');
     this.write(ctx, (c) => {

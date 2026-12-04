@@ -15,7 +15,6 @@ function host(url: string): string {
   }
 }
 
-/** Accepts "github.com/o/r" as well as full URLs. */
 export const normaliseUrl = (v: string) => (/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`);
 
 const sha = (a: Attachment) => (a.ref ?? a.url.split('/').pop() ?? a.url).slice(0, 7);
@@ -28,7 +27,6 @@ function labelOf(a: Attachment): string {
   return a.title && a.title !== a.url ? a.title : host(a.url);
 }
 
-/** The second line of a row: `PR #41 · merged`, `a3f9c21 · Codex`, `File · You`. */
 function metaOf(a: Attachment): string {
   const by = a.actor ? fmtActor(a.actor) : null;
   const parts: string[] = [];
@@ -46,7 +44,6 @@ function metaOf(a: Attachment): string {
   return parts.join(' · ');
 }
 
-/** Chip list (Context links shown read-only). */
 export function LinkChips({ items }: { items: Attachment[] }) {
   return (
     <ul className="gp-links gp-links--chips">
@@ -62,7 +59,6 @@ export function LinkChips({ items }: { items: Attachment[] }) {
   );
 }
 
-/** Inline edit: title (focused) and URL. Enter saves, Esc cancels. */
 function EditLink({ a, onDone }: { a: Attachment; onDone: () => void }) {
   const update = useUpdateAttachment();
   const [title, setTitle] = useState(a.title ?? '');
@@ -92,10 +88,6 @@ function EditLink({ a, onDone }: { a: Attachment; onDone: () => void }) {
   );
 }
 
-/**
- * Attachment rows: kind icon, title, meta line. With `editable`, each row shows Edit and Remove on hover or focus;
- * Remove hides the row and shows an Undo toast ("<noun> removed"); it detaches when the toast expires.
- */
 export function Links({ items, editable, noun = 'Link', label }: { items: Attachment[]; editable?: boolean; noun?: string; label?: string }) {
   const detach = useDetach();
   const [editing, setEditing] = useState<string | null>(null);
@@ -147,7 +139,6 @@ export function Links({ items, editable, noun = 'Link', label }: { items: Attach
   );
 }
 
-/** An always-visible field that attaches what is pasted on Enter (Deliverables). */
 export function AddLinkField({ taskId, role, placeholder }: { taskId: string; role: 'context' | 'deliverable'; placeholder: string }) {
   const attach = useAttach();
   const [url, setUrl] = useState('');
@@ -178,7 +169,6 @@ export function AddLinkField({ taskId, role, placeholder }: { taskId: string; ro
   );
 }
 
-/** Links of the task form (not saved yet): the same chips, removable by key. */
 export function DraftLinks({ items, onRemove }: { items: { key: string; url: string; label?: string | null }[]; onRemove: (key: string) => void }) {
   return (
     <ul className="gp-links gp-links--chips">
@@ -200,7 +190,6 @@ export function DraftLinks({ items, onRemove }: { items: { key: string; url: str
   );
 }
 
-/** A "+ Link" chip that turns into an address input; Enter adds. */
 export function AddLink({ onAdd }: { onAdd: (url: string) => void }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');

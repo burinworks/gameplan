@@ -6,16 +6,10 @@ import './colour-picker.css';
 export interface ColourPickerProps {
   value: string;
   onChange: (hex: string) => void;
-  /** Accessible name of the swatch button and of the popover. */
   label: string;
-  /** Visible heading in the popover, e.g. "Milestone colour". */
   caption?: string;
 }
 
-/**
- * A colour swatch button that opens a 13 x 3 palette popover (fixed layer, never clipped).
- * A colour outside the palette shows as an extra "Current colour" swatch before the grid.
- */
 export function ColourPicker({ value, onChange, label, caption }: ColourPickerProps) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);

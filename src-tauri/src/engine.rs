@@ -1,5 +1,3 @@
-//! Runs and supervises the app's own engine. Never uses or stops someone else's.
-
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -18,13 +16,10 @@ const STDERR_TAIL: usize = 20;
 const FAILURE_WINDOW: Duration = Duration::from_secs(120);
 const LAUNCHD_LABEL: &str = "dev.gameplan.server";
 
-/// The engine's "I'm listening" line, or None for any other output.
 pub fn parse_ready(line: &str) -> Option<RuntimeInfo> {
     serde_json::from_str(line.trim_end().strip_prefix(READY)?).ok()
 }
 
-/// How long to wait before the next restart, given how many times the engine stopped in the last 2 minutes.
-/// 1, 2, 4, 8, 16, 30… seconds; None (give up) once that reaches 5.
 pub fn next_backoff(failures: u32) -> Option<Duration> {
     if failures >= 5 {
         return None;
@@ -33,7 +28,6 @@ pub fn next_backoff(failures: u32) -> Option<Duration> {
     Some(Duration::from_secs(secs.min(30)))
 }
 
-/// The "engine keeps stopping" alert: the first lines of what it printed (a short reason, not a stack trace) and where the full log is.
 pub fn keeps_stopping(stderr_tail: &str) -> String {
     let reason: Vec<&str> = stderr_tail
         .lines()
@@ -65,9 +59,6 @@ pub fn conflict_message(other: &RuntimeInfo, launchd: bool) -> String {
     m
 }
 
-/// The engine's "port is already in use" message as the dialog text; None for any other failure.
-/// Settings can't be reached while the app can't start, so the way out is freeing the port (or, for a custom port,
-/// starting once on the default one).
 pub fn port_error(stderr_tail: &str, port: u16) -> Option<String> {
     stderr_tail.contains("the port is already in use").then(|| {
         let mut m = format!("Gameplan can't start: port {port} is in use by another app. Quit the app using it, then open Gameplan again.");
@@ -79,8 +70,6 @@ pub fn port_error(stderr_tail: &str, port: u16) -> Option<String> {
         m
     })
 }
-
-// ---- effectful part -------------------------------------------------------------------------------------------
 
 use crate::windows;
 use std::collections::VecDeque;
@@ -101,7 +90,6 @@ pub struct EngineHandle {
     pub pid: u32,
 }
 
-/// Shared supervisor state, kept in Tauri's managed state.
 #[derive(Default)]
 pub struct Engine {
     inner: Mutex<State>,
@@ -125,7 +113,6 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/".into()))
 }
 
-/// The DB the engine will use: GAMEPLAN_DB (dev/test), else the standard place.
 fn db_path() -> PathBuf {
     std::env::var("GAMEPLAN_DB")
         .map(PathBuf::from)
@@ -159,7 +146,6 @@ fn pid_alive(pid: u32) -> bool {
         .unwrap_or(false)
 }
 
-/// GET `path` from an engine on this port; the body, if it answers 200 within the timeout.
 fn get(port: u16, path: &str, timeout: Duration) -> Option<String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let mut s = TcpStream::connect_timeout(&addr, timeout).ok()?;
@@ -173,12 +159,10 @@ fn get(port: u16, path: &str, timeout: Duration) -> Option<String> {
     Some(body.to_string())
 }
 
-/// A JSON body from the app's engine (settings at launch, …).
 pub fn get_json(port: u16, path: &str) -> Option<String> {
     get(port, path, Duration::from_secs(2))
 }
 
-/// GET /api/info from an engine on this port, if one answers within the timeout.
 fn engine_info(port: u16, timeout: Duration) -> Option<RuntimeInfo> {
     let v: serde_json::Value = serde_json::from_str(&get(port, "/api/info", timeout)?).ok()?;
     Some(RuntimeInfo {
@@ -201,7 +185,6 @@ fn launchd_agent_loaded() -> bool {
         .unwrap_or(false)
 }
 
-/// Another engine on the same data, or None. A stale engine.json (dead pid, or a pid that doesn't answer) is not one.
 fn find_conflict() -> Option<String> {
     if let Some(other) = std::fs::read_to_string(runtime_file())
         .ok()
@@ -228,7 +211,6 @@ fn find_conflict() -> Option<String> {
     None
 }
 
-/// Shows a native alert and quits the app when it is closed.
 pub fn fatal(app: &AppHandle, message: &str) {
     append_log(&format!("[shell] fatal: {message}"));
     let handle = app.clone();
@@ -259,7 +241,6 @@ fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), Stri
         let engine = app.state::<Engine>();
         let mut st = engine.inner.lock().unwrap();
         if st.quitting {
-            // ⌘Q landed while this restart was starting: don't leave an engine nobody will stop.
             drop(st);
             let _ = child.kill();
             return Ok(());
@@ -361,12 +342,10 @@ fn on_exit(app: &AppHandle, pid: u32, tail: String, ready: Option<mpsc::Sender<R
     }
 }
 
-/// The port the engine will try first (only used to word a port error before the engine has told us its port).
 fn requested_port() -> u16 {
     std::env::var("GAMEPLAN_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4747)
 }
 
-/// Refuses to run next to another engine; otherwise starts the app's own and waits for its ready line.
 pub fn start(app: &AppHandle) -> Result<EngineHandle, String> {
     if let Some(msg) = find_conflict() {
         return Err(msg);
@@ -383,7 +362,6 @@ pub fn start(app: &AppHandle) -> Result<EngineHandle, String> {
     }
 }
 
-/// Stops the app's engine: SIGTERM, up to 5s to finish (it removes engine.json), then kill.
 pub fn stop(app: &AppHandle) {
     let engine = app.state::<Engine>();
     let child = {

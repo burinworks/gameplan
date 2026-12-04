@@ -1,8 +1,3 @@
-/**
- * Tiny Markdown subset for the Context editor: **bold**, *italic*, [text](url), "- " bullet lists, one line per paragraph.
- * The stored value is always plain Markdown text, so agents and exports read it as ordinary text.
- */
-
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const SAFE_URL = /^(https?:|mailto:|\/|#)/i;
@@ -50,7 +45,6 @@ function walkInline(n: Node): string {
   return inner;
 }
 
-/** Serialises the editor's DOM back to Markdown. */
 export function htmlToMd(root: HTMLElement): string {
   const lines: string[] = [];
   let run = '';

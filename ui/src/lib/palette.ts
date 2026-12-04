@@ -5,7 +5,6 @@ export interface PaletteColour {
   hex: string;
 }
 
-/** 3 rows (lighter, normal, darker) x 13 columns (12 hues, then White / Grey / Black). */
 export const PALETTE_GRID: PaletteColour[][] = [
   [
     { name: 'Light red', hex: '#FFBFB8' },
@@ -54,7 +53,6 @@ export const PALETTE_GRID: PaletteColour[][] = [
   ],
 ];
 
-/** Auto-assign order for new milestones and areas (same hexes the engine hands out). */
 export const AUTO_ORDER: readonly PaletteColour[] = [
   { name: 'Indigo', hex: '#6E7CF5' },
   { name: 'Amber', hex: '#D9892B' },

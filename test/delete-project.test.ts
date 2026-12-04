@@ -64,7 +64,6 @@ describe('delete project', () => {
     expect((await w.http('GET', '/api/timeline')).status).toBe(200);
     expect((await w.http('GET', '/api/updates')).status).toBe(200);
     expect(w.db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
-    // Beta's day plan row stays.
     expect(w.store.dayPlan('2026-11-29').map((x) => x.taskId)).toEqual([w.b.id]);
   });
 

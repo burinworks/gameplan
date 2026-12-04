@@ -16,7 +16,6 @@ export interface ToolDeps {
   store: Store;
   db: DatabaseSync;
   clock: Clock;
-  /** `ai:<client name>` of the caller. */
   actor: () => string;
 }
 
@@ -53,8 +52,6 @@ const taskFields = {
 };
 const entity = z.enum(['project', 'milestone', 'task', 'todo']);
 
-// ---------- compact shapes ----------
-
 const compactTask = (t: TreeTask, full: boolean) => ({
   id: t.id,
   title: t.title,
@@ -90,8 +87,6 @@ const compactMilestone = (m: TreeMilestone, depth: 'milestones' | 'tasks' | 'ful
   ...(depth === 'milestones' ? { tasks_count: m.tasks.length } : { tasks: m.tasks.map((t) => compactTask(t, depth === 'full')) }),
 });
 
-// ---------- registration ----------
-
 export function registerTools(server: McpServer, deps: ToolDeps): void {
   const { store, db } = deps;
   const ctx = (reason?: string): Ctx => ({ actor: deps.actor(), ...(reason ? { reason } : {}) });
@@ -118,7 +113,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     }) as never);
   };
 
-  // ----- reads -----
   tool('list_projects', 'List projects (default: active) with progress, at-risk count and next milestone.', { status: z.enum([...PROJECT_STATUS, 'all']).optional() }, (a) =>
     listProjects(db, today(), a.status ?? 'active').map((p) => ({
       slug: p.slug,
@@ -215,7 +209,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
 
   tool('search', 'Search projects, milestones, tasks, to-dos, attachments and inbox items by text.', { q: z.string().min(1) }, (a) => search(db, a.q));
 
-  // ----- projects & milestones -----
   tool(
     'create_project',
     'Create a project with optional areas and a first milestone, or from a template (see list_templates) with a start date.',
@@ -317,7 +310,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       }),
   );
 
-  // ----- tasks -----
   tool(
     'create_task',
     'Create one task in a milestone, optionally with to-dos, prerequisites (after = task ids) and context links.',
@@ -360,7 +352,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     (a) => rescheduleTask(store, ctx(a.reason), a.id, { start: a.start, end: a.end, reason: a.reason, cascade: a.cascade }),
   );
 
-  // ----- to-dos -----
   tool('add_todos', 'Append to-dos to a task. To-dos are free-order: one waits for another only when you give it after.', { task_id: z.string(), todos: z.array(todoItem).min(1) }, (a) =>
     store.addTodos(ctx(), a.task_id, a.todos).map((t) => ({ id: t.id, title: t.title })),
   );
@@ -406,7 +397,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     },
   );
 
-  // ----- work: resume notes, day plan, inbox, templates -----
   tool(
     'set_resume_note',
     "Call at the end of every work session on a task: appends one line to the task's execution log, saying where you stopped and what comes next. An empty note is ignored. The newest entry shows under Pick up where you left off.",
@@ -465,7 +455,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
 
   tool('list_templates', 'Built-in project templates for create_project (template + start_date).', {}, () => listTemplates());
 
-  // ----- dependencies -----
   tool(
     'add_dependency',
     'Make a task wait for another task or a whole milestone (finish-to-start). Cycles are rejected.',
@@ -480,7 +469,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
 
   tool('remove_dependency', 'Remove a dependency by id.', { id: z.string() }, (a) => store.removeDependency(ctx(), a.id));
 
-  // ----- attachments -----
   tool(
     'attach',
     'Attach a url/path to a task. Attach every commit/PR you make for a task as a deliverable (GitHub urls are parsed). Same url again updates it (e.g. state: merged).',
@@ -493,7 +481,6 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
 
   tool('detach', 'Remove an attachment by id.', { id: z.string() }, (a) => store.detach(ctx(), a.id));
 
-  // ----- archive -----
   tool('archive', 'Archive (soft-delete) a project, milestone, task or to-do. Only when the user asks; may be disabled by the user.', { entity, id: z.string() }, (a) =>
     store.archive(ctx(), a.entity, a.id),
   );

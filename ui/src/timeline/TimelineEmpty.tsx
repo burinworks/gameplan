@@ -1,6 +1,5 @@
 import './timeline.css';
 
-/** The small picture on a choice: a task bar ("sausage"), a milestone rhombus, or a few project rows. */
 export type EmptyVisual = 'task' | 'milestone' | 'project';
 
 export interface EmptyChoice {
@@ -35,10 +34,6 @@ function Visual({ kind }: { kind: EmptyVisual }) {
   );
 }
 
-/**
- * Empty timeline prompt: a card laid over the (still drawn) grid with a title, a hint and one or more
- * square choices, each with a small picture of what it makes.
- */
 export function TimelineEmpty({ title, hint, choices }: { title: string; hint?: string; choices?: EmptyChoice[] }) {
   return (
     <div className="tl-empty" data-timeline-empty>

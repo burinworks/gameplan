@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { arrange, type Slot } from '../lib/todoStages';
 
-/** A pointer press turns into a drag after this many pixels of vertical travel (so clicks stay clicks). */
 const SLOP = 4;
-/** Space between blocks when there is no second block to measure: two row gaps, the divider's margins and its line (2 + 6 + 1 + 6 + 2). */
 const NEW_BLOCK_GAP = 17;
 
 interface RowBox {
@@ -17,41 +15,29 @@ interface Lift {
   id: string;
   from: Slot;
   to: Slot;
-  /** Pointer mode: how far the row follows the pointer. Keyboard mode: unused (the row sits in its target slot). */
   dy: number;
   mode: 'pointer' | 'keyboard';
   rows: RowBox[];
-  /** Ids per block, in DOM order (a block may be empty when its only rows are not draggable). */
   blocks: string[][];
   rowGap: number;
   blockGap: number;
-  /** Keyboard stops, top to bottom: every place in every block, then a new block at the end. */
   slots: Slot[];
 }
 
 const same = (a: Slot, b: Slot) => a.block === b.block && a.index === b.index;
 
-/**
- * Pointer and keyboard drag-to-reorder for a vertical list whose rows carry `data-<attr>="<id>"` and, when the list
- * is drawn in blocks, `data-block="<n>"`. The lifted row follows the pointer (or steps with ↑/↓, crossing block
- * boundaries; one step past the last block is a new block); the others slide out of its way with CSS transforms, so
- * nothing re-renders in a new order until the drop. `canDrop` refuses a slot: the row shows `blocked` and a drop
- * there cancels. `onDrop` gets the target slot and the blocks as they were. Esc cancels. Announcements go to `said`.
- */
 export function useRowDrag(opts: {
   listRef: React.RefObject<HTMLElement | null>;
   attr: string;
   label: (id: string) => string;
   onDrop: (drop: { id: string; to: Slot; blocks: string[][] }) => void;
   canDrop?: (id: string, to: Slot) => boolean;
-  /** Said when a drop is refused by `canDrop`. */
   refusal?: (id: string) => string;
   disabled?: boolean;
 }) {
   const [lift, setLift] = useState<Lift | null>(null);
   const [settling, setSettling] = useState(false);
   const [said, setSaid] = useState('');
-  // After a keyboard drop the row lands in a new DOM slot; its handle keeps the focus.
   const [refocus, setRefocus] = useState<string | null>(null);
   useEffect(() => {
     if (!refocus) return;
@@ -100,7 +86,6 @@ export function useRowDrag(opts: {
     return { id, from, to: from, dy, mode, rows, blocks, rowGap, blockGap, slots };
   };
 
-  /** Pointer mode: the slot under the lifted row's centre. */
   const targetOf = (l: Lift, dy: number): Slot => {
     const self = l.rows.find((r) => r.id === l.id)!;
     const centre = self.top + self.height / 2 + dy;
@@ -122,10 +107,6 @@ export function useRowDrag(opts: {
     return { block, index: others.filter((r) => r.top + r.height / 2 < centre).length };
   };
 
-  /**
-   * Where every row sits with the lifted one in slot `to`, and where each block starts (empty blocks keep their
-   * space until the drop).
-   */
   const layoutOf = (l: Lift, to: Slot): { tops: Map<string, number>; starts: number[] } => {
     const height = new Map(l.rows.map((r) => [r.id, r.height]));
     const tops = new Map<string, number>();
@@ -142,7 +123,6 @@ export function useRowDrag(opts: {
     return { tops, starts };
   };
 
-  /** Where each block starts now; one past the last block is where a new block would start. */
   const startsOf = (l: Lift): number[] => {
     const out: number[] = [];
     let y = l.rows[0]!.top;
@@ -177,7 +157,6 @@ export function useRowDrag(opts: {
       setSaid(`${refusal(l)} ${optsRef.current.label(l.id)} stays where it was.`);
       return false;
     }
-    // Rows land in their new DOM order with no transform at the same frame; no slide back.
     setSettling(true);
     requestAnimationFrame(() => setSettling(false));
     if (!same(l.to, l.from)) optsRef.current.onDrop({ id: l.id, to: l.to, blocks: l.blocks });
@@ -197,7 +176,7 @@ export function useRowDrag(opts: {
     const t = e.target as HTMLElement;
     const onGrip = !!t.closest('[data-drag-handle]');
     if (!onGrip && t.closest('button, input, textarea, select, a, [role="checkbox"], [role="menu"], [contenteditable="true"]')) return;
-    e.preventDefault(); // no text selection while dragging; focus stays where it is
+    e.preventDefault();
     press.current = { id, pointerId: e.pointerId, y0: e.clientY };
     const move = (ev: globalThis.PointerEvent) => {
       const p = press.current;
@@ -286,7 +265,6 @@ export function useRowDrag(opts: {
   };
 
   const layout = lift ? layoutOf(lift, lift.to) : null;
-  /** Inline style for a row: the lifted one follows; the others move to where the drop would put them. */
   const styleOf = (id: string): CSSProperties | undefined => {
     const l = lift;
     if (!l || !layout) return undefined;
@@ -296,7 +274,6 @@ export function useRowDrag(opts: {
     const d = layout.tops.get(id)! - r.top;
     return d ? { transform: `translateY(${d}px)` } : undefined;
   };
-  /** Inline style for the divider above block `b` (b = the number of blocks: the new-block marker): it moves with its block. */
   const gapStyleOf = (b: number): CSSProperties | undefined => {
     const l = lift;
     if (!l || !layout || b < 1) return undefined;
@@ -310,11 +287,8 @@ export function useRowDrag(opts: {
   return {
     lifted: lift?.id ?? null,
     mode: lift?.mode ?? null,
-    /** The slot the lifted row would drop into. */
     target: lift?.to ?? null,
-    /** True when that slot is refused (`canDrop`). */
     blocked: lift ? !allowed(lift, lift.to) : false,
-    /** True when the lifted row would start a new block at the end. */
     newBlock: lift ? lift.to.block === lift.blocks.length : false,
     settling,
     said,

@@ -6,7 +6,6 @@ import { fmtDate } from '../../lib/format';
 import { Icon } from '../../ui';
 import '../archive/archive.css';
 
-/** Under the header of an archived project: when it was archived, read-only, and Unarchive. */
 export function ArchivedBanner({ project }: { project: { id: string; slug: string; archivedAt: string | null } }) {
   const [, navigate] = useLocation();
   const restore = useRestore();

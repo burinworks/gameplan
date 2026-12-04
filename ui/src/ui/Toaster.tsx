@@ -2,10 +2,6 @@ import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { actOnToast, dismissToast, pauseToasts, resumeToasts, useToasts } from './toast';
 
-/**
- * The toast stack, bottom centre of the window above everything else. Errors are announced at once (role alert);
- * notices such as "To-do removed · Undo" politely (role status). Hovering or focusing the stack holds the clocks.
- */
 export function Toaster() {
   const toasts = useToasts();
   if (typeof document === 'undefined') return null;

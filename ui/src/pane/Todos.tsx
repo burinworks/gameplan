@@ -7,7 +7,6 @@ import { Button, Checkbox, Icon, Menu, Undo } from '../ui';
 import { PaneIcon } from './icons';
 import { useRowDrag } from './useRowDrag';
 
-/** The last row of both lists: a dashed box and a borderless input. Enter adds and keeps the focus here. */
 function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?: React.Ref<HTMLInputElement> }) {
   const [text, setText] = useState('');
   return (
@@ -26,7 +25,7 @@ function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?
           const title = text.trim();
           if (!title) return;
           e.preventDefault();
-          e.stopPropagation(); // not a "create" shortcut
+          e.stopPropagation();
           setText('');
           onAdd(title);
         }}
@@ -35,7 +34,6 @@ function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?
   );
 }
 
-/** Inline rename: Enter saves, Esc or an empty value cancels, leaving saves. */
 function RenameInput({ initial, onDone }: { initial: string; onDone: (title: string | null) => void }) {
   const [text, setText] = useState(initial);
   const done = useRef(false);
@@ -68,7 +66,6 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (title: str
   );
 }
 
-/** "Depends on…": the other to-dos as toggles; each toggle saves `after`. Done or Esc closes. */
 function DependsOn({ todo, others, onClose }: { todo: TreeTodo; others: TreeTodo[]; onClose: () => void }) {
   const patch = usePatchTodo();
   const [after, setAfter] = useState<string[]>(todo.after ?? []);
@@ -105,13 +102,6 @@ function DependsOn({ todo, others, onClose }: { todo: TreeTodo; others: TreeTodo
   );
 }
 
-/**
- * A task's to-dos, drawn in stages: one block per dependency level (see `todoStages`), blocks top to bottom with a
- * divider between them, the saved order inside a block. Any to-do whose dependencies are done can be ticked; one that
- * still waits looks dimmed. Drag (pointer or keyboard) reorders inside a block and moves across blocks: dropping into
- * block k makes the to-do wait for all of block k − 1 (block 0: for nothing), below the last block starts a new one.
- * A to-do can't go to or below the block of a to-do that waits for it. A refused write puts everything back.
- */
 export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId: string; todos: TreeTodo[]; tone?: 'ok' | 'review'; readOnly?: boolean }) {
   const patch = usePatchTodo();
   const add = useAddTodos();
@@ -119,16 +109,14 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const reorder = useReorder();
   const key = todos.map((t) => `${t.id}:${(t.after ?? []).join('|')}`).join(',');
   const [order, setOrder] = useState<string[]>(() => todos.map((t) => t.id));
-  /** Dependencies set by a drop that the engine has not echoed back yet. */
   const [afterOver, setAfterOver] = useState<Record<string, string[]>>({});
   const [renaming, setRenaming] = useState<string | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
-  // A removed to-do hides at once; its Undo toast outlives the pane and removes it when it expires.
   useEffect(() => {
     setOrder(todos.map((t) => t.id));
     setAfterOver({});
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]);
 
   const byId = new Map(todos.map((t) => [t.id, t]));
   const rows = order.map((id) => byId.get(id)).filter((t): t is TreeTodo => !!t).map((t) => (afterOver[t.id] ? { ...t, after: afterOver[t.id]! } : t));
@@ -171,7 +159,6 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
     })();
   };
 
-  /** A new to-do joins the last block: it waits for the block above it, like a drop there. */
   const addTodo = (title: string) => {
     const after = stages.length > 1 ? stages[stages.length - 2]!.map((t) => t.id) : [];
     add.mutate({ taskId, todos: [{ title }] }, { onSuccess: (made) => after.length && made[0] && patch.mutate({ id: made[0].id, patch: { after } }) });
@@ -281,7 +268,6 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   );
 }
 
-/** Six dots, the shared drag-handle glyph. */
 function GripIcon() {
   return (
     <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
@@ -295,10 +281,6 @@ function GripIcon() {
   );
 }
 
-/**
- * The task form's to-dos (New task and Edit task): one-line inputs, saved with the form, drawn in the same stages as
- * the To-dos tab. Enter goes to the add row, Backspace on an empty row removes it; a new to-do joins the last block.
- */
 export function DraftTodos({ items, onChange }: { items: FormTodo[]; onChange: (items: FormTodo[]) => void }) {
   const list = useRef<HTMLUListElement>(null);
   const addInput = useRef<HTMLInputElement>(null);

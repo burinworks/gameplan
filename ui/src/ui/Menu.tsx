@@ -5,26 +5,18 @@ import { Icon } from './Icon';
 export interface MenuItem {
   label: string;
   onSelect?: () => void;
-  /** Renders a plain link opening in a new tab instead of calling onSelect. */
   href?: string;
   danger?: boolean;
-  /** When defined the item is a radio (menuitemradio) and shows a check when true. */
   checked?: boolean;
-  /** Marker before the label (swatch, diamond). */
   leading?: ReactNode;
 }
 
 export interface MenuProps {
-  /** Content of the trigger button (usually an <Icon/>). */
   trigger: ReactNode;
-  /** aria-label of the trigger button. */
   label: string;
   items: MenuItem[];
-  /** `end` (default): menu's right edge meets the trigger's right edge. `start`: left edges meet. */
   align?: 'start' | 'end';
-  /** Replaces the default icon-button classes of the trigger (used by Select). */
   triggerClassName?: string;
-  /** The menu is at least as wide as the trigger. */
   matchWidth?: boolean;
 }
 

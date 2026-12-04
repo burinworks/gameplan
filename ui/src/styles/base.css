@@ -35,7 +35,6 @@ body {
   box-shadow: var(--gp-focus);
 }
 
-/* Web shell paints a wall and two blurred blobs behind the window. */
 html[data-shell='web'] body {
   background: var(--gp-wall);
 }
@@ -61,7 +60,6 @@ html[data-shell='web'] body::after {
   right: -10vw;
 }
 
-/* Tauri paints nothing here; native vibrancy shows through (Plan 3). */
 html[data-shell='tauri'] body {
   background: transparent;
 }
@@ -91,7 +89,6 @@ html[data-shell='tauri'] body {
   }
 }
 
-/* Motion off, except the agent-change highlight fade. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --gp-fast: 0ms linear;

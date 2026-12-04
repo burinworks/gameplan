@@ -1,4 +1,3 @@
-/* Delete project sheet: 480px, one line of consequences, then the name field. */
 .gp-sheet:has(.dp) {
   width: calc(var(--gp-s24) * 20);
 }

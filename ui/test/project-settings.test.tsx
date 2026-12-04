@@ -203,7 +203,6 @@ describe('ProjectSettings design', () => {
     await user.type(screen.getByRole('textbox', { name: 'New area' }), 'Docs{Enter}');
     await waitFor(() => expect(patchBody(fn)).toBeDefined());
     expect(patchBody(fn).areas.map((a: { name: string }) => a.name)).toEqual(['Frontend', 'Backend', 'Docs']);
-    // A new area gets the first palette colour no other area uses.
     expect(patchBody(fn).areas[2].color).toBe(AUTO_ORDER[0]!.hex);
   });
 

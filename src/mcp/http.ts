@@ -22,7 +22,6 @@ function tokenOk(header: string | undefined, token: string): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-/** Mounts MCP Streamable HTTP at /mcp. One McpServer per session, so the actor is the client's own name. */
 export function mountMcp(app: Hono, deps: { store: Store; db: DatabaseSync; clock: Clock; version?: string }): () => void {
   const sessions = new Map<string, Session>();
 

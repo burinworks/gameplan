@@ -1,5 +1,3 @@
-// Content rules as pure functions. Dates use UTC math and hard-coded English names.
-
 type Status = 'todo' | 'doing' | 'review' | 'done' | 'cancelled' | 'conflict';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -26,7 +24,6 @@ export function fmtDate(d: string, today: string): string {
   return p.y === parse(today).y ? base : `${base}, ${p.y}`;
 }
 
-/** "Fri, Dec 4"; adds the year when it differs from today's ("Fri, Jan 15, 2027"). */
 export function fmtDayDate(d: string, today: string): string {
   const p = parse(d);
   const wd = new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay();
@@ -108,8 +105,6 @@ export function statusLabel(s: Status): string {
 const cap = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 export function errorLine(e: { code: string; message: string }): string {
-  // `conflict` is only for stale state (undo after a change, an inbox item already handled); every other refusal is `invalid` and says why.
-  // A write to an archived project says so in its own words.
   if (e.code === 'conflict') return e.message.startsWith('Project is archived') ? e.message : 'Changed since — reload to see the latest';
   if (e.message.includes('cycle')) return 'Would create a loop';
   if (e.code === 'network') return "Gameplan engine isn't running";

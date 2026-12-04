@@ -11,12 +11,6 @@ afterEach(() => {
 
 export type RouteHandler = unknown | ((req: { url: string; method: string; body: unknown }) => unknown);
 
-/**
- * Stubs global fetch. `routes` maps "METHOD /path" (path without query; METHOD defaults to GET
- * if omitted, e.g. "/api/home") to a JSON value or a function returning one. Unmatched requests
- * resolve with 404 `{error:{code:'not_found'}}`. Returns the vi.fn so tests can assert calls.
- * A handler may return `new Response(...)` to control status/headers.
- */
 export function mockFetch(routes: Record<string, RouteHandler>) {
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://127.0.0.1:4747');

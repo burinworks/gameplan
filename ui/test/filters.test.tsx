@@ -109,7 +109,6 @@ describe('Filters popover', () => {
     fireEvent.click(within(pop).getByRole('switch', { name: 'Show priority' }));
     const host = document.querySelector(`[data-bar-badges="${tasks.release.id}"]`) as HTMLElement;
     expect(host.querySelector('[data-badge-priority]')?.textContent).toBe('P1');
-    // important is on by default: the release task is starred
     expect(host.querySelector('[data-badge-important]')).not.toBeNull();
   });
 

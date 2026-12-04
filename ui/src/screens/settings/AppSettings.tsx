@@ -19,7 +19,6 @@ const ACCENTS = [
   { name: 'Orchid', hex: '#B66AD0' },
 ];
 
-/** Folder holding the database file, with the user's home directory shown as ~. */
 export function dbFolder(dbPath: string): string {
   const dir = dbPath.replace(/[\\/][^\\/]*$/, '') || dbPath;
   return dir.replace(/^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)(?=[\\/]|$)/, '~');
@@ -27,7 +26,6 @@ export function dbFolder(dbPath: string): string {
 
 type Client = keyof McpConnect['snippets'];
 
-/** Client tabs in display order. Snippets come from the engine, with the endpoint and token already filled in. */
 const CLIENTS: { value: Client; label: string; note?: string }[] = [
   { value: 'claudeCode', label: 'Claude Code' },
   { value: 'codex', label: 'Codex' },
@@ -43,7 +41,6 @@ const MAX_PORT = 65535;
 
 const copy = (text: string) => void navigator.clipboard?.writeText(text).catch(() => undefined);
 
-/** Label cell plus control cell of a panel grid. */
 function SettingRow({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
     <>
@@ -85,7 +82,6 @@ function Mono({ text }: { text: string }) {
   );
 }
 
-/** Text setting that saves on blur or Enter; a refused save restores the server value. */
 function TextSetting({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => Promise<unknown> }) {
   const d = useDraft(value, (v) => {
     const t = v.trim();
@@ -98,10 +94,6 @@ function TextSetting({ label, value, onSave }: { label: string; value: string; o
   );
 }
 
-/**
- * The MCP endpoint with its port editable in place. Saves `port` on blur or Enter; the engine keeps listening on
- * the old port until restarted, so a pending change shows a restart note.
- */
 function Endpoint({ endpoint, port, configured, onSave }: { endpoint: string; port: number; configured: number; onSave: (p: number) => Promise<boolean> }) {
   const at = endpoint.lastIndexOf(`:${port}`);
   const head = at >= 0 ? endpoint.slice(0, at + 1) : `${endpoint.replace(/\/mcp$/, '')}:`;
@@ -161,7 +153,6 @@ function RotateSheet({ onClose, onRotate, busy }: { onClose: () => void; onRotat
   );
 }
 
-/** "2 min ago" style, longer than the shared short form. */
 function agoLong(iso: string, now: Date): string {
   const min = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
   if (min < 1) return 'Just now';
@@ -188,7 +179,6 @@ export function AppSettings() {
   const s = settings.data;
   if (!s) return <section className="gp-page" aria-label="Settings" aria-busy="true" />;
 
-  /** Resolves true when the write went through, false when it was refused (the error is shown inline). */
   const save = (key: string, body: Record<string, unknown>, after?: () => void): Promise<boolean> => {
     setErrors((e) => ({ ...e, [key]: '' }));
     return patch.mutateAsync(body).then(
@@ -205,7 +195,6 @@ export function AppSettings() {
     );
   };
   const set = <K extends keyof PublicSettings>(key: K, value: PublicSettings[K]) => void save(key, { [key]: value });
-  /** Settings the macOS app applies itself: after the save goes through, tell the shell (no-op in a browser). */
   const shellApplies: Partial<Record<keyof PublicSettings, (on: boolean) => Promise<void>>> = {
     open_at_login: native.setLoginItem,
     menu_bar_icon: native.setMenuBarIcon,

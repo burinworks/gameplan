@@ -2,7 +2,6 @@ import type { DatabaseSync } from 'node:sqlite';
 
 export const TABLES = ['projects', 'areas', 'milestones', 'tasks', 'todos', 'dependencies', 'attachments', 'task_log', 'events', 'settings', 'agent_clients', 'day_plan_items', 'inbox_items'] as const;
 
-/** Every table, raw rows. */
 export function exportJson(db: DatabaseSync): { schemaVersion: number; tables: Record<string, unknown[]> } {
   const schemaVersion = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   const tables: Record<string, unknown[]> = {};
@@ -12,7 +11,6 @@ export function exportJson(db: DatabaseSync): { schemaVersion: number; tables: R
 
 type Row = Record<string, string | number | null> & { id: string };
 
-/** Human-readable plan: `# project`, `## milestone (due)`, `- [ ] task (start → end)`, to-dos indented. */
 export function exportMarkdown(db: DatabaseSync, slug?: string): string {
   const projects = (
     slug

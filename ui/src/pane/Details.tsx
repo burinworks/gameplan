@@ -18,24 +18,20 @@ export const EXECUTORS: { value: Executor; label: string }[] = [
   { value: 'together', label: executorLabel('together') },
 ];
 
-/** Area options for a Select: a "None" entry, then each area with its swatch. */
 export function areaOptions(areas: ProjectTree['project']['areas']): SelectOption[] {
   return [{ value: '', label: 'None' }, ...areas.map((a) => ({ value: a.name, label: a.name, swatch: areaColour(a, areas) }))];
 }
 
-/** Milestone options for a Select: each milestone with its colour diamond. */
 export function milestoneOptions(tree: ProjectTree | undefined): SelectOption[] {
   return (tree?.milestones ?? []).map((m) => ({ value: m.id, label: m.name, diamond: m.color ?? 'var(--gp-text3)' }));
 }
 
-/** "Add new…" handler for the Area select. Resolves to the value to select. */
 export function useAddNew(slug: string, tree: ProjectTree | undefined) {
   const configure = useConfigureProject();
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ['project', slug] });
   return {
     area: async (name: string) => {
-      // The whole list is sent: never from a project that has not loaded (it would drop the existing areas).
       if (!tree) throw new Error('project not loaded');
       const areas = tree.project.areas;
       const same = areas.find((a) => a.name.toLowerCase() === name.toLowerCase());
@@ -47,7 +43,6 @@ export function useAddNew(slug: string, tree: ProjectTree | undefined) {
   };
 }
 
-/** One label + value row of the details grid. */
 export function Row({ label, children, top }: { label: string; children: ReactNode; top?: boolean }) {
   return (
     <>
@@ -57,7 +52,6 @@ export function Row({ label, children, top }: { label: string; children: ReactNo
   );
 }
 
-/** One label + value row of the read-only details list (inside a <dl>). */
 export function ReadRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
@@ -67,10 +61,6 @@ export function ReadRow({ label, children }: { label: string; children: ReactNod
   );
 }
 
-/**
- * Length presets 1d · 7d · 14d as a segmented control. `value` is the current length in days; when it matches no
- * preset nothing is selected (and the first option takes the tab stop).
- */
 export function LengthPicker({ value, onChange }: { value: number | null; onChange: (days: number) => void }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const sel = LENGTHS.findIndex((n) => n === value);
@@ -105,7 +95,6 @@ export function LengthPicker({ value, onChange }: { value: number | null; onChan
   );
 }
 
-/** A dependency target: another task, or a milestone being done. */
 export interface DepTarget {
   kind: 'task' | 'milestone';
   id: string;
@@ -114,17 +103,12 @@ export interface DepTarget {
 }
 
 export interface Dep extends DepTarget {
-  /** Removal key (the dependency id, or the target id for drafts). */
   key: string;
   bad?: boolean;
 }
 
 export const depLabel = (d: { kind: 'task' | 'milestone'; title: string }) => (d.kind === 'milestone' ? `${d.title} done` : d.title);
 
-/**
- * What a task can depend on, grouped by milestone: "<milestone> done" (except the task's own milestone, which would
- * be a loop) followed by that milestone's tasks.
- */
 export function depTargets(tree: ProjectTree | undefined, self: { taskId?: string; milestoneId?: string }, taken: Set<string>): (DepTarget & { group: string })[] {
   const out: (DepTarget & { group: string })[] = [];
   for (const m of tree?.milestones ?? []) {
@@ -142,7 +126,6 @@ function DepMark({ d }: { d: DepTarget }) {
   );
 }
 
-/** Menu items for a list of targets: milestone rows carry a diamond, task rows an indent and a small bar. */
 export function depItems(targets: (DepTarget & { group: string })[], onAdd: (t: DepTarget) => void): MenuItem[] {
   return targets.map((t) => ({
     label: depLabel(t),
@@ -151,10 +134,6 @@ export function depItems(targets: (DepTarget & { group: string })[], onAdd: (t: 
   }));
 }
 
-/**
- * A chip per dependency (removable with ×) and a "+" that opens the targets that can still be added.
- * `addLabel` names the "+" button (e.g. "Add dependency").
- */
 export function DepChips({ deps, onRemove, items = [], addLabel = '' }: { deps: Dep[]; onRemove?: (key: string) => void; items?: MenuItem[]; addLabel?: string }) {
   return (
     <div className="gp-tp__deps">
@@ -189,14 +168,12 @@ export function DepChips({ deps, onRemove, items = [], addLabel = '' }: { deps: 
   );
 }
 
-/** Grows a textarea to its content. */
 export const fitHeight = (el: HTMLTextAreaElement | null) => {
   if (!el) return;
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
 };
 
-/** The title field: a filled, wrapping text field. Enter commits (no line breaks). */
 export function TitleField({ value, onChange, onKeyDown, onFocus, onBlur, autoFocus, label = 'Title', placeholder = 'Task name' }: { value: string; onChange: (v: string) => void; onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void; onFocus?: () => void; onBlur?: () => void; autoFocus?: boolean; label?: string; placeholder?: string }) {
   return (
     <textarea

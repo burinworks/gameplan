@@ -11,7 +11,6 @@ const GAP = 2;
 const td = (id: string, title: string, ord: number): TreeTodo => ({ id, taskId: 't1', title, done: false, doneAt: null, ord, after: [], archivedAt: null, state: 'open' }) as TreeTodo;
 const TODOS = [td('a', 'Alpha', 0), td('b', 'Bravo', 1), td('c', 'Charlie', 2)];
 
-/** jsdom has no layout: each to-do row is ROW tall, GAP apart, in DOM order. */
 function fakeLayout() {
   const orig = Element.prototype.getBoundingClientRect;
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -51,7 +50,6 @@ describe('to-do drag and drop (pointer)', () => {
     fireEvent.pointerMove(alpha, { pointerId: 1, clientY: 30 });
     expect(alpha).toHaveClass('is-lifted');
     expect(alpha.style.transform).toBe('translateY(20px)');
-    // Past Bravo's middle: Bravo slides up into Alpha's place.
     fireEvent.pointerMove(alpha, { pointerId: 1, clientY: 10 + ROW + GAP + 4 });
     expect(row('Bravo').style.transform).toBe(`translateY(${-(ROW + GAP)}px)`);
     expect(row('Charlie').style.transform).toBe('');
@@ -118,7 +116,6 @@ describe('to-do drag and drop (keyboard)', () => {
     expect(live.textContent).toMatch(/Picked up Alpha\. Position 1 of 3/);
     fireEvent.keyDown(grip, { key: 'ArrowDown' });
     fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Alpha' }), { key: 'ArrowDown' });
-    // The rows slide; the DOM order changes on drop.
     expect(row('Alpha').style.transform).toBe(`translateY(${2 * (ROW + GAP)}px)`);
     expect(row('Bravo').style.transform).toBe(`translateY(${-(ROW + GAP)}px)`);
     expect(row('Charlie').style.transform).toBe(`translateY(${-(ROW + GAP)}px)`);
@@ -164,7 +161,6 @@ describe('to-do drag and drop (keyboard)', () => {
 });
 
 describe('to-do stages: dependencies drawn as order and blocks', () => {
-  // Charlie waits for Alpha: two stages, [Alpha, Bravo] then [Charlie].
   const STAGED = (): TreeTodo[] => [td('a', 'Alpha', 0), td('b', 'Bravo', 1), { ...td('c', 'Charlie', 2), after: ['a'], state: 'locked' } as TreeTodo];
   const mountStaged = (routes: Record<string, unknown> = {}) => {
     const fetchMock = mockFetch({ 'POST /api/reorder': { ok: true }, 'PATCH /api/todos/a': {}, 'PATCH /api/todos/b': {}, '/api/projects/acme': {}, ...routes });
@@ -179,7 +175,6 @@ describe('to-do stages: dependencies drawn as order and blocks', () => {
   const patches = (f: ReturnType<typeof mockFetch>, id: string) =>
     f.mock.calls.filter(([url, init]) => String(url).endsWith(`/api/todos/${id}`) && init?.method === 'PATCH').map(([, init]) => JSON.parse(String(init!.body)));
   const stageOf = (title: string) => row(title).dataset.block;
-  // Rows are ROW tall, GAP apart (the fake layout ignores the stage divider): Alpha 0–34, Bravo 36–70, Charlie 72–106.
   const drag = (title: string, from: number, to: number) => {
     fireEvent.pointerDown(screen.getByText(title), { pointerId: 1, button: 0, clientY: from });
     fireEvent.pointerMove(row(title), { pointerId: 1, clientY: to });
@@ -278,7 +273,7 @@ describe('to-do stages: dependencies drawn as order and blocks', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Bravo' }), { key: ' ' });
     expect(stageOf('Bravo')).toBe('1');
     await waitFor(() => expect(patches(f, 'b')).toEqual([{ after: ['a'] }]));
-    expect(reorders(f)).toEqual([]); // the saved order already reads a, b, c
+    expect(reorders(f)).toEqual([]);
   });
 
   it('keyboard: the step past the last block is a new block; a blocked step is announced and Space there cancels', () => {
@@ -286,8 +281,8 @@ describe('to-do stages: dependencies drawn as order and blocks', () => {
     const grip = () => screen.getByRole('button', { name: 'Reorder Alpha' });
     grip().focus();
     fireEvent.keyDown(grip(), { key: ' ' });
-    fireEvent.keyDown(grip(), { key: 'ArrowDown' }); // after Bravo: still block 1
-    fireEvent.keyDown(grip(), { key: 'ArrowDown' }); // into Charlie's block: Charlie waits for Alpha
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' });
+    fireEvent.keyDown(grip(), { key: 'ArrowDown' });
     expect(row('Alpha')).toHaveClass('is-blocked');
     expect(document.querySelector('[aria-live="assertive"]')!.textContent).toMatch(/can't go/);
     fireEvent.keyDown(grip(), { key: ' ' });

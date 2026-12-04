@@ -5,7 +5,6 @@ export type IdPrefix = 'prj' | 'ar' | 'ms' | 'tk' | 'td' | 'att' | 'dep' | 'ev' 
 let last = 0;
 let seq = 0;
 
-/** Time-ordered, url-safe id: `<prefix>_<time36><seq><random>`. */
 export function newId(prefix: IdPrefix): string {
   const t = Date.now();
   seq = t === last ? seq + 1 : 0;

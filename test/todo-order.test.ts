@@ -70,7 +70,7 @@ describe('to-dos are free-order by default', () => {
     expect(planned.map((x) => x.after)).toEqual([[], [], [planned[0]!.id]]);
     store.createProject(YOU, { name: 'Tpl', template: 'report' });
     const chained = store.db.prepare("SELECT count(*) AS n FROM todos WHERE after_json <> '[]'").get() as { n: number };
-    expect(chained.n).toBe(1); // only the explicit one above
+    expect(chained.n).toBe(1);
   });
 
   it('the project tree reports open, not locked, for undepended to-dos', () => {

@@ -8,7 +8,6 @@ function inField(t: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 }
 
-/** True when `e` matches a combo like `mod+shift+n`, `mod+1`, `escape`. `mod` = Cmd on macOS, Ctrl elsewhere. */
 export function matches(combo: string, e: KeyboardEvent): boolean {
   const parts = combo.toLowerCase().split('+');
   const key = parts[parts.length - 1]!;
@@ -24,10 +23,6 @@ export function matches(combo: string, e: KeyboardEvent): boolean {
 
 const ALWAYS = new Set(['escape', 'mod+k']);
 
-/**
- * Registers a window keydown shortcut. Events from inputs/textareas are ignored except
- * `escape` and `mod+k`. `when` returning false suppresses the handler.
- */
 export function useShortcut(combo: string, handler: (e: KeyboardEvent) => void, opts?: { when?: () => boolean }): void {
   const h = useRef(handler);
   const when = useRef(opts?.when);
