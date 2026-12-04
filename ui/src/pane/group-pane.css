@@ -24,13 +24,12 @@
   border-radius: var(--gp-r7);
   display: grid;
   place-items: center;
-  background: none;
+  background: var(--gp-btnFill);
   color: var(--gp-btnText);
-  box-shadow: var(--gp-btnRing);
   cursor: pointer;
 }
 .gp-gp__edit:hover {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
 }
 .gp-gp__edit:focus-visible,
 .gp-gp__task:focus-visible {

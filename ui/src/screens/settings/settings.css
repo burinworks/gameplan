@@ -184,7 +184,6 @@
   border: 0;
   border-radius: var(--gp-r6);
   background: var(--gp-pill);
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnText);
   font: inherit;
   font-size: var(--gp-fs-meta);

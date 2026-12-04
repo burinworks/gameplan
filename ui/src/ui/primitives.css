@@ -49,24 +49,22 @@
   padding: 0 var(--gp-s14);
   border-radius: var(--gp-r8);
   background: var(--gp-sel);
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnText);
   font-size: var(--gp-fs-body);
 }
 .gp-btn--secondary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--gp-sel) 80%, var(--gp-text));
+  background: var(--gp-btnFillHover);
 }
 .gp-btn--quiet {
   height: var(--gp-control);
   padding: 0 var(--gp-s10);
   border-radius: var(--gp-r7);
-  background: transparent;
-  box-shadow: var(--gp-btnRing);
+  background: var(--gp-btnFill);
   color: var(--gp-btnText);
   font-size: var(--gp-fs-meta);
 }
 .gp-btn--quiet:hover:not(:disabled) {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
 }
 .gp-btn--icon {
   width: var(--gp-iconBtn);
@@ -786,7 +784,6 @@
   border: 0;
   border-radius: var(--gp-r7);
   background: transparent;
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnIcon);
   cursor: pointer;
 }

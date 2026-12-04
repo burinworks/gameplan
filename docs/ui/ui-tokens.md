@@ -66,8 +66,7 @@ Buttons (every secondary, quiet and icon button, and the local styles that copy 
 |---|---|---|---|
 | `btnText` | `var(--gp-text)` | same | Button labels and labelled icon buttons (≥ 4.5:1 on window, card, panel) |
 | `btnIcon` | `var(--gp-text2)` | same | Glyph-only buttons: `…` menus, drag grips, × removers, steppers (≥ 3:1) |
-| `btnEdge` | `rgba(0,0,0,.46)` | `rgba(255,255,255,.4)` | Button outline (≥ 3:1 on window, card, panel); `field` stays for inputs |
-| `btnRing` | `inset 0 0 0 1px var(--gp-btnEdge)` | same | The outline as a ring |
+| `btnFill` | `var(--gp-sel)` | `var(--gp-sel)` | Button fill (no outline); hover `btnFillHover` = `text` at 12% |
 | `fw-button` | `var(--gp-fw-semibold)` (600) | same | Button label weight |
 
 `ui/test/contrast.test.ts` checks these pairs against the window, card and solid panel in both themes.

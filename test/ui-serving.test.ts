@@ -29,6 +29,12 @@ describe('ui serving and host guard', () => {
     const r = await app.request(`${BASE}/assets/a.js`);
     expect(r.headers.get('content-type')).toMatch(/javascript/);
   });
+  it('the page is never reused from cache, so an update shows at once; hashed assets are', async () => {
+    for (const path of ['/', '/index.html', '/p/mcp-pipe/list']) {
+      expect((await app.request(`${BASE}${path}`)).headers.get('cache-control'), path).toBe('no-cache');
+    }
+    expect((await app.request(`${BASE}/assets/a.js`)).headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  });
   it('keeps /api 404s as JSON', async () => {
     const r = await app.request(`${BASE}/api/nope`);
     expect(r.status).toBe(404);

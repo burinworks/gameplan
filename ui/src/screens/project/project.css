@@ -71,14 +71,13 @@
   border: 0;
   border-radius: var(--gp-r8);
   background: var(--gp-sel);
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnText);
   cursor: pointer;
   transition: background var(--gp-fast);
 }
 .pj-add:hover,
 .pj-add[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--gp-sel) 80%, var(--gp-text));
+  background: var(--gp-btnFillHover);
 }
 .pj-add:focus-visible {
   outline: none;

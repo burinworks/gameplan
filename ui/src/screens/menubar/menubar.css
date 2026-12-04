@@ -1,0 +1,107 @@
+/* Menu bar popover: 320px, menu material, radius 16. In the app the window itself is vibrant (native), so the panel is clear there. */
+html[data-surface='menubar'],
+html[data-surface='menubar'] body {
+  background: transparent;
+}
+html[data-surface='menubar'] body::before,
+html[data-surface='menubar'] body::after {
+  display: none;
+}
+
+.gp-mb {
+  width: 320px;
+  padding: var(--gp-s8);
+  border-radius: var(--gp-r16);
+  background: var(--gp-menu);
+  -webkit-backdrop-filter: var(--gp-blur-menu);
+  backdrop-filter: var(--gp-blur-menu);
+  box-shadow: var(--gp-shadow-sheet);
+  font-family: var(--gp-font);
+  font-size: var(--gp-fs-body);
+  color: var(--gp-text);
+  user-select: none;
+}
+html[data-shell='tauri'] .gp-mb {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.gp-mb__capture {
+  padding: var(--gp-s2) var(--gp-s2) var(--gp-s6);
+}
+.gp-mb__error {
+  margin: var(--gp-s6) var(--gp-s2) 0;
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-risk);
+}
+
+.gp-mb__section {
+  display: flex;
+  flex-direction: column;
+}
+.gp-mb__heading {
+  margin: var(--gp-s6) var(--gp-s10) var(--gp-s2);
+  font-size: var(--gp-fs-micro);
+  font-weight: 600;
+  color: var(--gp-text3);
+}
+.gp-mb__empty {
+  margin: 0;
+  padding: 0 var(--gp-s10);
+  height: var(--gp-rowSm);
+  display: flex;
+  align-items: center;
+  color: var(--gp-text3);
+}
+
+.gp-mb__row {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s8);
+  width: 100%;
+  height: var(--gp-rowSm);
+  padding: 0 var(--gp-s10);
+  border: 0;
+  border-radius: var(--gp-r8);
+  background: transparent;
+  font: inherit;
+  color: var(--gp-text);
+  text-align: start;
+  cursor: default;
+}
+.gp-mb__row:hover,
+.gp-mb__row:focus-visible {
+  background: var(--gp-sel);
+  outline: none;
+}
+.gp-mb__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gp-mb__when {
+  flex: none;
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text2);
+}
+.gp-mb__count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 var(--gp-s6);
+  border-radius: var(--gp-r8);
+  background: color-mix(in srgb, var(--gp-review) 16%, transparent);
+  color: var(--gp-review);
+  font-size: var(--gp-fs-micro);
+  font-weight: 600;
+  text-align: center;
+  line-height: 18px;
+}
+.gp-mb__sep {
+  height: 1px;
+  margin: var(--gp-s6) var(--gp-s10);
+  background: var(--gp-field);
+}

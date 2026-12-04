@@ -9,6 +9,8 @@ export const paths = {
   inbox: '/inbox',
   archive: '/archive',
   settings: '/settings',
+  /** The menu bar popover (its own window in the app; no sidebar). */
+  menubar: '/menubar',
   /** Project settings page (`/p/:slug/settings`). */
   projectSettings: (slug: string) => `/p/${enc(slug)}/settings`,
   project: (slug: string, tab: ProjectTab = 'timeline') => `/p/${enc(slug)}/${tab}`,

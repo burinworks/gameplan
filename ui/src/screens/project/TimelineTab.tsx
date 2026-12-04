@@ -263,6 +263,17 @@ export function TimelineTab({
     setPendingCentre(null);
   }, [pendingCentre, built]);
 
+  // Arriving with a task open (from Home, the menu bar, a link): bring its bar into view once the timeline is drawn.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (arrived.current || !built) return;
+    arrived.current = true;
+    if (!selectedId) return;
+    const row = built.rows.find((r) => r.id === selectedId);
+    if (row?.group && collapsed.includes(row.group)) toggle(row.group);
+    requestAnimationFrame(() => setPendingCentre(selectedId));
+  }, [built, selectedId, collapsed, toggle]);
+
   if (!built) {
     return <section aria-label="Timeline" className="pj-body tl-host" />;
   }

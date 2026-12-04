@@ -34,7 +34,6 @@
   /* buttons: label text, glyph-only icons (…, grip), outline — ≥ 4.5:1 / 3:1 / 3:1 on every surface */
   --gp-btnText: var(--gp-text);
   --gp-btnIcon: var(--gp-text2);
-  --gp-btnEdge: rgba(0, 0, 0, 0.46);
 
   /* meaning */
   --gp-accent: #2f6bf0;
@@ -163,7 +162,9 @@
   /* a row picked up to drag */
   --gp-shadow-lift: var(--gp-hairline), 0 6px 18px rgba(0, 0, 0, 0.16);
   --gp-fieldRing: inset 0 0 0 1px var(--gp-field);
-  --gp-btnRing: inset 0 0 0 1px var(--gp-btnEdge);
+  /* Buttons have no border: a soft fill (the segmented control's track), a little darker on hover. */
+  --gp-btnFill: var(--gp-sel);
+  --gp-btnFillHover: color-mix(in srgb, var(--gp-text) 12%, transparent);
   --gp-riskRing: 0 0 0 1.5px var(--gp-risk);
   /* Drawn inside the element so scroll containers and overflow:hidden never clip it. */
   --gp-focus: inset 0 0 0 2px color-mix(in srgb, var(--gp-accent) 55%, transparent);
@@ -226,7 +227,6 @@
   --gp-text: #f2f2f4;
   --gp-text2: #a8a8ae;
   --gp-text3: #9a9aa0;
-  --gp-btnEdge: rgba(255, 255, 255, 0.4);
 
   --gp-risk: #ff7a70;
   --gp-ok: #5fc48a;

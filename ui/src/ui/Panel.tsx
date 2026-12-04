@@ -5,11 +5,12 @@ export interface PanelProps {
   count?: number;
   countTone?: 'review' | 'risk' | 'ok' | 'neutral';
   children: ReactNode;
+  className?: string;
 }
 
-export function Panel({ title, count, countTone = 'neutral', children }: PanelProps) {
+export function Panel({ title, count, countTone = 'neutral', children, className }: PanelProps) {
   return (
-    <section className="gp-panel" aria-label={title}>
+    <section className={className ? `gp-panel ${className}` : 'gp-panel'} aria-label={title}>
       {title && (
         <h2 className="gp-panel__title">
           {title}

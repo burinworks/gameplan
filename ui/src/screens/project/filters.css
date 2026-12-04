@@ -1,18 +1,17 @@
-/* Header buttons on the Timeline / List tabs (S1): 30px, outlined, text2 */
+/* Header buttons on the Timeline / List tabs (S1): 30px, filled, no border */
 .pj-hbtn.gp-btn--secondary {
   height: var(--gp-rowSm);
   padding: 0 var(--gp-s10);
   gap: var(--gp-s6);
-  background: transparent;
-  box-shadow: var(--gp-btnRing);
+  background: var(--gp-btnFill);
   color: var(--gp-btnText);
   font-weight: var(--gp-fw-button);
 }
 .pj-hbtn.gp-btn--secondary:hover:not(:disabled) {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
 }
 .pj-hbtn.is-open {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
   box-shadow: none;
   color: var(--gp-text);
 }

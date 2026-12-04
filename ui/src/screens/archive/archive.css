@@ -60,8 +60,7 @@
   padding: 0 var(--gp-s12);
   border: 0;
   border-radius: var(--gp-r8);
-  background: transparent;
-  box-shadow: var(--gp-btnRing);
+  background: var(--gp-btnFill);
   color: var(--gp-btnText);
   font: inherit;
   font-weight: var(--gp-fw-button);
@@ -69,7 +68,7 @@
   transition: background var(--gp-fast);
 }
 .ar__btn:hover {
-  background: var(--gp-sel);
+  background: var(--gp-btnFillHover);
 }
 .ar__btn:focus-visible {
   outline: none;
@@ -108,7 +107,6 @@
   border: 0;
   border-radius: var(--gp-r7);
   background: var(--gp-pill);
-  box-shadow: var(--gp-btnRing);
   color: var(--gp-btnText);
   font: inherit;
   font-weight: var(--gp-fw-button);

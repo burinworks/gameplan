@@ -529,6 +529,21 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
     }
   });
 
+  it('arriving with ?task= (from Home) scrolls the timeline to that task', async () => {
+    const scrollTo = vi.fn();
+    const orig = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = scrollTo as never;
+    try {
+      mountWithPane('task=t-spec');
+      await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());
+      const b = document.querySelector(`[data-bar="${tasks.spec.id}"]`) as HTMLElement;
+      const centre = parseFloat(b.style.left) + parseFloat(b.style.width) / 2;
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: centre })));
+    } finally {
+      HTMLElement.prototype.scrollTo = orig;
+    }
+  });
+
   it('the Today button and the t key scroll back to today', async () => {
     mountWithPane();
     await waitFor(() => expect(document.querySelector(`[data-bar="${tasks.spec.id}"]`)).not.toBeNull());

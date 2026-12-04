@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
+# Deprecated: use Gameplan.app (README › Install the app), which runs its own engine. Kept for headless use.
 # Installs a launchd agent that keeps the Gameplan server running (starts at login, restarts on crash).
-# Plan 3 (Tauri shell) replaces this. Uninstall: scripts/install-launchd.sh --uninstall
+# Uninstall: scripts/install-launchd.sh --uninstall (do this before installing the app).
 set -euo pipefail
 
 LABEL="dev.gameplan.server"

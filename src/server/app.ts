@@ -126,7 +126,7 @@ export function createApp(deps: AppDeps): Hono {
   app.get('/api/search', (c) => c.json(search(db, c.req.query('q') ?? '', Number(c.req.query('limit') ?? 20))));
   app.get('/api/info', (c) => {
     const configuredPort = getSettings(db).port;
-    return c.json({ dbPath: deps.dbPath ?? null, version: deps.version ?? null, port: deps.port ?? configuredPort, configuredPort });
+    return c.json({ dbPath: deps.dbPath ?? null, version: deps.version ?? null, port: deps.port ?? configuredPort, configuredPort, pid: process.pid });
   });
   app.get('/api/mcp/connect', (c) => c.json(connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, ensureMcpToken(store))));
   app.post('/api/mcp/token/rotate', (c) => {
@@ -317,11 +317,19 @@ export function createApp(deps: AppDeps): Hono {
   if (deps.uiDir) {
     const root = deps.uiDir;
     const skip = (p: string) => p.startsWith('/api') || p.startsWith('/events') || p.startsWith('/mcp');
+    // Assets carry a content hash, so they never change; the page names them, so it must be fetched fresh or an
+    // updated app keeps showing the old UI from the web view's cache.
     const files = serveStatic({ root });
-    app.get('*', async (c, next) => (skip(c.req.path) ? next() : files(c, next)));
+    app.get('*', async (c, next) => {
+      if (skip(c.req.path)) return next();
+      const res = await files(c, next);
+      if (res?.status === 200) res.headers.set('Cache-Control', c.req.path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      return res;
+    });
     app.get('*', async (c, next) => {
       const p = c.req.path;
       if (skip(p) || /\.[^/]+$/.test(p)) return next();
+      c.header('Cache-Control', 'no-cache');
       return c.html(readFileSync(join(root, 'index.html'), 'utf8'));
     });
   }
