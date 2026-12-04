@@ -7,6 +7,7 @@ import { AppSettings } from '../screens/settings/AppSettings';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
+import { SearchScreen } from '../screens/search/SearchScreen';
 import { ProjectScreen } from '../screens/project/ProjectScreen';
 import { ProjectSettings } from '../screens/project/ProjectSettings';
 import { openTopSearch, SearchControl } from '../search/QuickSearch';
@@ -87,6 +88,9 @@ export function App() {
               </Route>
               <Route path={paths.archive}>
                 <Archived />
+              </Route>
+              <Route path="/search">
+                <SearchScreen />
               </Route>
               <Route path={paths.settings}>
                 <AppSettings />
