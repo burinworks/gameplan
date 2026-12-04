@@ -1,4 +1,5 @@
 .gp-sidebar {
+  position: relative;
   flex: none;
   width: var(--gp-sidebar);
   height: 100%;
@@ -7,8 +8,17 @@
   gap: var(--gp-s2);
   padding: var(--gp-s16) var(--gp-s10);
 }
+.gp-sidebar__drag {
+  display: none;
+}
 html[data-shell='tauri'] .gp-sidebar {
   padding-top: calc(var(--gp-s16) + var(--gp-s22));
+}
+html[data-shell='tauri'] .gp-sidebar__drag {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--gp-s16) + var(--gp-s22));
 }
 
 .gp-nav {

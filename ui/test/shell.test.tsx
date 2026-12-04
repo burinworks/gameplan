@@ -54,6 +54,11 @@ function setup(path: string, extra: Record<string, unknown> = {}) {
 }
 
 describe('Sidebar', () => {
+  it('sidebar top strip is a window drag region', () => {
+    setup('/');
+    expect(document.querySelector('.gp-sidebar__drag')).toHaveAttribute('data-tauri-drag-region');
+  });
+
   it('lists projects in order with percent, inbox count and archived count', async () => {
     setup('/');
     const nav = screen.getByRole('navigation');
