@@ -1,6 +1,6 @@
 # Screens
 
-What each screen contains, as built (2026-11-29). Layout, components and copy follow [ui-rules](ui-rules.md), [content-rules](content-rules.md) and [ui-tokens](ui-tokens.md). Changes planned on top of this are in `docs/superpowers/plans/2026-11-29-qa-round-1.md`.
+What each screen contains, as built (2026-11-29). Layout, components and copy follow [ui-rules](ui-rules.md), [content-rules](content-rules.md) and [ui-tokens](ui-tokens.md).
 
 ## Product calls made during the build
 These replace earlier spec decisions:
