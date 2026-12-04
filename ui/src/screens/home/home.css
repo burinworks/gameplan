@@ -43,15 +43,19 @@
   min-width: 0;
   min-height: 0;
 }
-/* the plan panel is as tall as the side column */
+/* My plan is as tall as its rows and Pick up takes the rest; alone, My plan fills the column */
 .home__main > .gp-panel {
-  flex: 1;
+  flex: none;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 /* side panels with rows share the column; empty ones keep their one line */
+.home__main > .gp-panel:only-child,
+.home__main > .home__pick {
+  flex: 1 1 0;
+}
 .home__side > .gp-panel {
   flex: none;
 }
@@ -194,20 +198,6 @@
 }
 .home__pick .gp-rowitem__trail {
   font-size: var(--gp-fs-caption);
-}
-.home__sub {
-  margin: var(--gp-s10) 0 var(--gp-s2);
-  padding: 0 var(--gp-s10);
-  font-size: var(--gp-fs-meta);
-  line-height: var(--gp-lh-meta);
-  font-weight: var(--gp-fw-semibold);
-  color: var(--gp-text2);
-}
-.home__pick {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 .home__also {
   flex: none;

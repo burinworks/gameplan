@@ -170,29 +170,28 @@ export function Home() {
               </p>
             )}
 
-            {h.pickUp.length > 0 && (
-              <div className="home__pick">
-                <h3 className="home__sub">Pick up where you left off</h3>
-                <FitList
-                  title="Pick up where you left off"
-                  items={h.pickUp}
-                  itemKey={(p) => p.task.id}
-                  onOpen={(p) => open(p.task.project, p.task.id)}
-                  renderItem={(p, go) => (
-                    <Row
-                      title={p.task.title}
-                      meta={`↳ ${p.resume.note}`}
-                      swatch={p.task.milestoneColor}
-                      trailing={p.resume.by && p.resume.at ? fmtActorAt(p.resume.by, p.resume.at, now) : undefined}
-                      onClick={go}
-                      highlightId={p.task.id}
-                    />
-                  )}
-                />
-              </div>
-            )}
-
           </section>
+
+          {h.pickUp.length > 0 && (
+            <Panel title="Pick up where you left off" className="home__list home__pick">
+              <FitList
+                title="Pick up where you left off"
+                items={h.pickUp}
+                itemKey={(p) => p.task.id}
+                onOpen={(p) => open(p.task.project, p.task.id)}
+                renderItem={(p, go) => (
+                  <Row
+                    title={p.task.title}
+                    meta={`↳ ${p.resume.note}`}
+                    swatch={p.task.milestoneColor}
+                    trailing={p.resume.by && p.resume.at ? fmtActorAt(p.resume.by, p.resume.at, now) : undefined}
+                    onClick={go}
+                    highlightId={p.task.id}
+                  />
+                )}
+              />
+            </Panel>
+          )}
         </div>
 
         <div className="home__side">
