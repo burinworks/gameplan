@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { searchAll } from '../src/domain/search-all.js';
 import type { CreateTaskInput } from '../src/domain/store.js';
+import type { SearchQuery } from '../src/domain/types.js';
 import { expectCode, setup, YOU } from './helpers.js';
 
 const today = '2026-11-26';
@@ -66,7 +67,8 @@ describe('searchAll', () => {
     store.capture(YOU, 'Lima idea');
     task({ title: 'Lima task', start: today, end: today });
     expect(titles(searchAll(db, { q: 'lima' }, today, 'mon')).sort()).toEqual(['Lima', 'Lima idea', 'Lima task']);
-    for (const f of [{ priority: ['p2'] }, { doneBy: ['manual'] }, { when: 'week' }] as const)
+    const filters: Partial<SearchQuery>[] = [{ priority: ['p2'] }, { doneBy: ['manual'] }, { when: 'week' }];
+    for (const f of filters)
       expect(titles(searchAll(db, { q: 'lima', ...f }, today, 'mon'))).toEqual(['Lima task']);
   });
 

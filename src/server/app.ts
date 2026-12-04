@@ -11,10 +11,12 @@ import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, proje
 import { rescheduleTask } from '../domain/reschedule.js';
 import { revert } from '../domain/revert.js';
 import { search } from '../domain/search.js';
+import { searchAll, SEARCH_TYPES } from '../domain/search-all.js';
+import { parseSearchParams } from '../domain/search-params.js';
 import { getSettings, publicSettings } from '../domain/settings.js';
 import type { Store, TriageTarget } from '../domain/store.js';
 import { listTemplates } from '../domain/templates.js';
-import { GameplanError, PROJECT_STATUS, type Ctx, type EventRow, type LogEntry, type ProjectStatus } from '../domain/types.js';
+import { GameplanError, PROJECT_STATUS, type Ctx, type EventRow, type LogEntry, type ProjectStatus, type SearchType } from '../domain/types.js';
 
 export interface Backups {
   last(): { file: string; at: string } | null;
@@ -116,7 +118,21 @@ export function createApp(deps: AppDeps): Hono {
       }),
     );
   });
-  app.get('/api/search', (c) => c.json(search(db, c.req.query('q') ?? '', Number(c.req.query('limit') ?? 20))));
+  app.get('/api/search', (c) => {
+    const p = new URLSearchParams(new URL(c.req.url).search);
+    const num = (k: string) => {
+      const v = p.get(k);
+      if (v === null || v === '') return undefined;
+      if (!/^\d+$/.test(v)) throw new GameplanError('invalid', `${k} must be a whole number`);
+      return Number(v);
+    };
+    const type = p.get('type');
+    if (type && !SEARCH_TYPES.includes(type as SearchType)) throw new GameplanError('invalid', `type must be one of ${SEARCH_TYPES.join(', ')}`);
+    return c.json(search(db, p.get('q') ?? '', { limit: num('limit'), perType: num('per_type'), type: (type || undefined) as SearchType | undefined }));
+  });
+  app.get('/api/search/results', (c) =>
+    c.json(searchAll(db, parseSearchParams(new URLSearchParams(new URL(c.req.url).search)), today(), getSettings(db).week_start === 'sun' ? 'sun' : 'mon')),
+  );
   app.get('/api/info', (c) => {
     const configuredPort = getSettings(db).port;
     return c.json({ dbPath: deps.dbPath ?? null, version: deps.version ?? null, port: deps.port ?? configuredPort, configuredPort, pid: process.pid });

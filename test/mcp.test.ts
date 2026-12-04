@@ -35,6 +35,23 @@ async function connect(name = 'codex') {
   return { ...s, client, call, msId };
 }
 
+describe('mcp search filters', () => {
+  it('search without filters is unchanged; with status open + types task returns only open tasks', async () => {
+    const { store, call, msId } = await connect();
+    store.createTask(YOU, msId, { title: 'Uniform open' });
+    store.createTask(YOU, msId, { title: 'Uniform done', status: 'done', todos: [{ title: 'Uniform todo' }] });
+    const plain = await call('search', { q: 'uniform' });
+    expect(Array.isArray(plain.data)).toBe(true);
+    expect(Object.keys(plain.data[0]).sort()).toEqual(['id', 'path', 'project', 'title', 'type']);
+    const r = await call('search', { q: 'uniform', status: ['open'], types: ['task'] });
+    expect(r.data.total).toBe(1);
+    expect(r.data.hits).toEqual([expect.objectContaining({ type: 'task', title: 'Uniform open', status: 'todo' })]);
+    const todo = await call('search', { q: 'uniform', types: ['todo'] });
+    expect(todo.data.hits[0].task_id).toEqual(expect.any(String));
+    expect((await call('search', { q: 'uniform', when: 'nope' })).isError).toBe(true);
+  });
+});
+
 const PLAN = {
   tasks: [
     { key: 'd', title: 'Design', area: 'AI', start: '2026-11-26', end: '2026-11-28', todos: [{ title: 'sketch' }, { title: 'review' }] },
