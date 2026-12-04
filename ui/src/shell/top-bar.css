@@ -10,12 +10,17 @@
 }
 .gp-topbar__search {
   flex: none;
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
 }
+.gp-topbar__search:has(.gp-qs.is-open) {
+  flex: 0 1 var(--gp-searchW);
+  min-width: var(--gp-searchMin);
+}
 .gp-topbar__spacer {
-  flex: 1;
+  flex: 1 1 0;
   align-self: stretch;
   min-width: var(--gp-s8);
 }
@@ -39,11 +44,11 @@
 }
 
 .gp-topbar__capture {
-  flex: none;
+  flex: 0 1 var(--gp-captureW);
+  min-width: var(--gp-captureMin);
   display: flex;
   align-items: center;
   gap: var(--gp-s8);
-  width: var(--gp-captureW);
   height: var(--gp-barCtl);
   padding: 0 var(--gp-s10);
   border-radius: var(--gp-r8);

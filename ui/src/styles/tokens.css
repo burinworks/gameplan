@@ -123,9 +123,10 @@
   --gp-sidebar: 232px;
   --gp-topbar: 48px;
   --gp-barCtl: 30px;
-  --gp-searchW: 340px;
+  --gp-searchW: 520px;
+  --gp-searchMin: 240px;
   --gp-captureW: 380px;
-  --gp-quickW: 520px;
+  --gp-captureMin: 200px;
   --gp-tile: 28px;
   --gp-matchOffset: 3px;
   --gp-resultRow: 52px;

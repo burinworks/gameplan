@@ -317,7 +317,7 @@ export function SearchControl() {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={goResults}
                 >
-                  <span className="gp-qs__title">{total !== undefined ? `Show all ${total} results` : 'Show all results'}</span>
+                  <span className="gp-qs__title">{total === undefined ? 'Show all results' : total === 1 ? 'Show 1 result' : `Show all ${total} results`}</span>
                   <kbd className="gp-qs__kbd" aria-hidden="true">
                     ⌘↵
                   </kbd>

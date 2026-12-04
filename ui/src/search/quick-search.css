@@ -7,7 +7,7 @@
   transition: width var(--gp-fast);
 }
 .gp-qs.is-open {
-  width: var(--gp-searchW);
+  width: 100%;
 }
 .gp-qs__field {
   display: flex;
@@ -92,7 +92,7 @@
   top: calc(100% + (var(--gp-topbar) - var(--gp-barCtl)) / 2 + var(--gp-s4));
   left: 0;
   z-index: var(--gp-z-menu);
-  width: var(--gp-quickW);
+  width: 100%;
   max-height: 60vh;
   overflow-y: auto;
   padding: var(--gp-s6);
