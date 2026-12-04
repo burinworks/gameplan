@@ -74,7 +74,7 @@ function SetPanel({ title, aside, label, children }: { title: string; aside?: Re
 function Mono({ text }: { text: string }) {
   return (
     <div className={`gp-set__mono${text.includes('\n') ? ' is-multi' : ''}`}>
-      <pre className="gp-set__code">{text}</pre>
+      <pre className="gp-set__code gp-selectable">{text}</pre>
       <button type="button" className="gp-set__copy" onClick={() => copy(text)}>
         Copy
       </button>
@@ -109,7 +109,7 @@ function Endpoint({ endpoint, port, configured, onSave }: { endpoint: string; po
   return (
     <div className="gp-set__stack">
       <div className="gp-set__mono gp-set__endpoint">
-        <span className="gp-set__code">
+        <span className="gp-set__code gp-selectable">
           {head}
           <input
             className="gp-set__port num"
