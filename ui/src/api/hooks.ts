@@ -1,4 +1,5 @@
-import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { searchQuery, type SearchUrlState } from '../app/routes';
 import { createContext, useContext } from 'react';
 import { errorLine } from '../lib/format';
 import { clearErrorToasts, toast, useLatestError } from '../ui/toast';
@@ -18,6 +19,8 @@ import type {
   ProjectTree,
   PublicSettings,
   SearchHit,
+  SearchResult,
+  SearchType,
   Task,
   TaskDetail,
   TaskStatus,
@@ -125,12 +128,39 @@ export const useUpdates = (opts: UpdatesOpts = {}) =>
     },
   });
 
-export const useSearch = (q: string) =>
+export const useSearch = (q: string, opts: { perType?: number; type?: SearchType } = {}) =>
   useQuery({
-    queryKey: ['search', q],
-    queryFn: () => api<SearchHit[]>('GET', `/api/search?q=${encodeURIComponent(q)}`),
+    queryKey: ['search', q, opts.perType ?? null, opts.type ?? null],
+    queryFn: () => {
+      const p = new URLSearchParams({ q });
+      if (opts.perType) p.set('per_type', String(opts.perType));
+      if (opts.type) p.set('type', opts.type);
+      return api<SearchHit[]>('GET', `/api/search?${p}`);
+    },
+    enabled: q.trim().length > 0,
+    placeholderData: keepPreviousData,
+  });
+
+export const useSearchTotal = (q: string) =>
+  useQuery({
+    queryKey: ['search-results', 'total', q],
+    queryFn: () => api<SearchResult>('GET', `/api/search/results?q=${encodeURIComponent(q)}&limit=0`),
     enabled: q.trim().length > 0,
   });
+
+export const SEARCH_PAGE = 50;
+
+export const useSearchResults = (s: SearchUrlState) => {
+  const qs = searchQuery({ ...s, task: undefined, taskIn: undefined, tab: undefined });
+  return useInfiniteQuery({
+    queryKey: ['search-results', qs],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api<SearchResult>('GET', `/api/search/results?${qs}&limit=${SEARCH_PAGE}&offset=${pageParam * SEARCH_PAGE}`),
+    getNextPageParam: (last, all) => (all.length * SEARCH_PAGE < last.total ? all.length : undefined),
+    enabled: s.q.trim().length > 0,
+    placeholderData: keepPreviousData,
+  });
+};
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<PublicSettings>('GET', '/api/settings') });
 

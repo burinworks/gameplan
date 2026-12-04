@@ -126,6 +126,10 @@
   --gp-searchW: 340px;
   --gp-captureW: 380px;
   --gp-quickW: 520px;
+  --gp-tile: 28px;
+  --gp-matchOffset: 3px;
+  --gp-resultRow: 52px;
+  --gp-quickRow: 40px;
   --gp-paneW: 344px;
   --gp-sheetW: 560px;
   --gp-day: 16px;

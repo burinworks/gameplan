@@ -233,12 +233,12 @@ function TaskBody({ task, slug, readOnly, onArchived, tab, setTab, onEdit }: { t
   );
 }
 
-export function TaskPane({ taskId, slug, readOnly = false }: { taskId: string; slug: string; readOnly?: boolean }) {
+export function TaskPane({ taskId, slug, readOnly = false, initialTab = 'details' }: { taskId: string; slug: string; readOnly?: boolean; initialTab?: Tab }) {
   const q = useTask(taskId, readOnly ? { archived: true } : {});
   const restore = useRestore();
   const close = useCloseTask();
   const { openTask } = usePaneNav();
-  const [tab, setTab] = useState<Tab>('details');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [taskId]);
 

@@ -5,6 +5,7 @@ import type { listTemplates } from '../../../src/domain/templates';
 export type { Project, Milestone, Task, Todo, Attachment, EventRow, TaskStatus, Executor, Priority, InboxItem } from '../../../src/domain/types';
 export type { ProjectTree, TreeTask, TreeMilestone, TreeTodo, TreeLogEntry, LinkRef, UpdateRow } from '../../../src/domain/queries';
 export type { SearchHit } from '../../../src/domain/search';
+export type { SearchType, SearchQuery, SearchResult } from '../../../src/domain/types';
 export type { Health, TodoState } from '../../../src/domain/derive';
 
 export type Home = ReturnType<typeof home>;

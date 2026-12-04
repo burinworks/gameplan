@@ -39,7 +39,7 @@ export function Pane({ slug, readOnly }: { slug: string; readOnly?: boolean }) {
   if (!state || (readOnly && (state.kind === 'newTask' || state.kind === 'newMilestone'))) return null;
   return (
     <aside className="gp-pane" aria-label="Details">
-      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} />}
+      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} initialTab={state.tab} />}
       {state.kind === 'newTask' && (
         <NewTask key={`${state.milestoneId}|${state.title}|${state.inboxId}`} slug={slug} milestoneId={state.milestoneId} title={state.title} inboxId={state.inboxId} />
       )}
