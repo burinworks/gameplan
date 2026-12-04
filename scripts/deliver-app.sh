@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP_ID="dev.gameplan.app"
+DMG_DIR="src-tauri/target/release/bundle/dmg"
+
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+command -v cargo >/dev/null || { echo "cargo not found: install Rust (https://rustup.rs)"; exit 1; }
+
+eject_installers() {
+  for vol in /Volumes/Gameplan*; do
+    [ -d "$vol" ] && hdiutil detach "$vol" -quiet || true
+  done
+}
+eject_installers
+rm -f "$DMG_DIR"/rw.*.dmg
+
+echo "› building Gameplan.app"
+npm run app:build
+
+if pgrep -f "Gameplan.app/Contents/MacOS/gameplan" >/dev/null; then
+  echo "› quitting the running Gameplan"
+  osascript -e "tell application id \"$APP_ID\" to quit" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do
+    pgrep -f "Gameplan.app/Contents/MacOS/gameplan" >/dev/null || break
+    sleep 0.5
+  done
+  if pgrep -f "Gameplan.app/Contents/MacOS/gameplan" >/dev/null; then
+    echo "› Gameplan did not quit in 10s; stopping it"
+    pkill -TERM -f "Gameplan.app/Contents/MacOS/gameplan" || true
+    sleep 2
+  fi
+fi
+
+DMG="$(ls -t "$DMG_DIR"/Gameplan_*.dmg | head -1)"
+echo "› opening $DMG"
+open "$DMG"
+echo "Drag Gameplan to Applications, choose Replace, eject the disk, then open Gameplan."
