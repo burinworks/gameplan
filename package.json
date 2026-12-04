@@ -17,7 +17,8 @@
     "e2e": "playwright test",
     "engine:build": "node scripts/build-engine.mjs",
     "app:dev": "tauri dev",
-    "app:build": "npm run engine:build && tauri build"
+    "app:build": "npm run engine:build && tauri build",
+    "app:deliver": "bash scripts/deliver-app.sh"
   },
   "license": "UNLICENSED",
   "type": "module",

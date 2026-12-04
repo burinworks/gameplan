@@ -45,3 +45,4 @@ The engine's stdout and stderr, and the app's own notes (`[shell] …`), are app
 - Debug builds don't touch the login item unless `GAMEPLAN_LOGIN_ITEM=1` is set.
 - `bash scripts/smoke-engine.sh` runs the engine binary on a temporary database and checks the ready line, `/api/info`, the UI and `engine.json` cleanup.
 - Icons are drawn in `src-tauri/icons/src/*.svg`; `node scripts/make-icons.mjs` renders them.
+- `npm run app:deliver` builds a fresh app, quits the running Gameplan with its own Quit and opens the new installer. Every pull request ends with it, so the build to check by hand is ready to install.
