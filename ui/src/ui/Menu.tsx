@@ -45,11 +45,28 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
     return () => document.removeEventListener('mousedown', down);
   }, [open]);
 
+  const place = () => {
+    const b = btn.current;
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    const minWidth = matchWidth ? r.width : undefined;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    setPos(align === 'start' ? { top: r.bottom + 4, left: r.left, minWidth } : { top: r.bottom + 4, right: vw - r.right, minWidth });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+
   const toggle = () => {
     if (open) return close();
-    const r = btn.current!.getBoundingClientRect();
-    const minWidth = matchWidth ? r.width : undefined;
-    setPos(align === 'start' ? { top: r.bottom + 4, left: r.left, minWidth } : { top: r.bottom + 4, right: window.innerWidth - r.right, minWidth });
+    place();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
