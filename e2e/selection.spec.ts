@@ -42,3 +42,15 @@ test('images and links cannot be dragged out', async ({ page, engine }) => {
   const link = page.locator('.gp-sidebar a').first();
   expect(await link.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-user-drag'))).toBe('none');
 });
+
+test('menus and popovers stay inside the window', async ({ page, engine }) => {
+  await page.setViewportSize({ width: 1080, height: 680 });
+  await page.goto(`${engine.baseURL}/p/${engine.ids.projectSlug}/timeline`);
+  await page.locator('.gp-sidebar').getByRole('button', { name: /menu$/ }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(8);
+  expect(box.x + box.width).toBeLessThanOrEqual(1080 - 8);
+  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
+});

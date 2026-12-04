@@ -9,6 +9,7 @@ import { fmtActorAt } from '../../lib/format';
 import { useCaptureField } from '../../lib/useCaptureField';
 import { Button, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
 import './inbox.css';
+import { useKeepInView } from '../../ui/keepInView';
 
 type OpenMenu = { id: string; kind: 'task' | 'todo' } | null;
 
@@ -24,6 +25,7 @@ function Popover({
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  useKeepInView(box);
 
   useEffect(() => {
     const first = box.current?.querySelector<HTMLElement>(search ? 'input' : '[role="menuitem"]');

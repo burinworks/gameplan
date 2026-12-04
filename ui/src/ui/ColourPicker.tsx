@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { PALETTE_GRID, type PaletteColour } from '../lib/palette';
 import './colour-picker.css';
+import { useKeepInView } from './keepInView';
 
 export interface ColourPickerProps {
   value: string;
@@ -15,6 +16,7 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const open = pos !== null;
+  useKeepInView(pop, open);
   const cur = value.toLowerCase();
   const inGrid = PALETTE_GRID.some((row) => row.some((c) => c.hex.toLowerCase() === cur));
   const custom: PaletteColour | null = cur.startsWith('#') && !inGrid ? { name: 'Current colour', hex: value } : null;

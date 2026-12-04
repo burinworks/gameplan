@@ -7,6 +7,7 @@ import { recentSearches } from '../lib/recentSearches';
 import { Icon } from '../ui/Icon';
 import { Match, StatusPill, TypeIcon } from './hitParts';
 import './quick-search.css';
+import { useKeepInView } from '../ui/keepInView';
 
 export const QUICK_DEBOUNCE_MS = 120;
 export const URL_DEBOUNCE_MS = 250;
@@ -61,6 +62,10 @@ export function SearchControl() {
   const [tip, setTip] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
+  useKeepInView(popRef);
+  useKeepInView(tipRef, tip);
   const returnTo = useRef<HTMLElement | null>(null);
   const pushed = useRef<string | null>(null);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -201,7 +206,7 @@ export function SearchControl() {
             <Icon name="search" size={16} />
           </button>
           {tip && (
-            <span className="gp-qs__tip" role="tooltip">
+            <span ref={tipRef} className="gp-qs__tip" role="tooltip">
               Search <kbd className="gp-qs__kbd">⌘K</kbd>
             </span>
           )}
@@ -244,7 +249,7 @@ export function SearchControl() {
         </div>
       )}
       {dropdown && (recent.length > 0 || settled) && (
-        <div className="gp-qs__pop" id={listId} role="listbox" aria-label="Search results">
+        <div ref={popRef} className="gp-qs__pop" id={listId} role="listbox" aria-label="Search results">
           {recent.length > 0 && (
             <div role="group" aria-label="Recent">
               <div className="gp-qs__label">Recent</div>

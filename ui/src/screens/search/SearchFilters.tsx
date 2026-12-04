@@ -4,6 +4,7 @@ import type { SearchResult, SearchType } from '../../api/types';
 import type { SearchBy, SearchPrio, SearchSortKey, SearchStatusFilter, SearchUrlState } from '../../app/routes';
 import { Icon } from '../../ui/Icon';
 import { Toggle } from '../../ui/Toggle';
+import { useKeepInView } from '../../ui/keepInView';
 
 export const TABS: { value: SearchType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -51,6 +52,8 @@ export const clearFilters = (s: SearchUrlState): SearchUrlState => ({ ...s, in: 
 function Dropdown({ label, children, align = 'start', className }: { label: ReactNode; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; className?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useKeepInView(menu, open);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
@@ -73,7 +76,7 @@ function Dropdown({ label, children, align = 'start', className }: { label: Reac
         {label}
         <Icon name="chevronDown" size={12} />
       </button>
-      {open && <div className={`gp-results__menu gp-results__menu--${align}`}>{children(() => setOpen(false))}</div>}
+      {open && <div ref={menu} className={`gp-results__menu gp-results__menu--${align}`}>{children(() => setOpen(false))}</div>}
     </div>
   );
 }

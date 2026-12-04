@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { useKeepInView } from './keepInView';
 
 export interface MenuItem {
   label: string;
@@ -25,6 +26,7 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const open = pos !== null;
+  useKeepInView(list, open);
 
   const close = (refocus = true) => {
     setPos(null);
