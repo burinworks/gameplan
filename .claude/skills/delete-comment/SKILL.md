@@ -30,11 +30,17 @@ When unsure between tautology and decision record, ask: would a careful reader g
 
 ## 3. Write the docs
 
-Docs live in the project's documentation folder, outside this repo. Use the folder attached to the session; if none is attached, ask the user where it is. Never write its path into a file in this repo.
+Docs go only into the documentation folder that belongs to the codebase you are auditing. `<project>` below is that codebase's repository name (the folder name of `git rev-parse --show-toplevel`).
 
-- **ADR:** `adr/gameplan--adr-NN-<slug>.md`. Add the decision to the existing ADR for its area if one fits; start a new numbered ADR only for a new area. Each decision is one bullet: the rule in plain words, then the `file:line` it came from and the commit.
-- **Issue:** `issues/gameplan--issue-<slug>.md` with Problem, Where (`file:line` and the deleted comment), Fix, Done when. One issue per workaround, even when it appears in several files.
-- **Index:** update `gameplan--code-comments.md` (counts, links to every ADR and issue) and add one line to the project log.
+- The docs folder must be the one dedicated to `<project>`: its name is `<project>` and its notes are about this codebase. Use it if it is attached to the session; otherwise ask the user where it is.
+- A docs folder named after or holding notes for another codebase is never the target, even when it is the only one attached. Stop and ask instead.
+- Never write its path into a file in this repo.
+
+Files, all inside that folder:
+
+- **ADR:** `adr/<project>--adr-NN-<slug>.md`. Add the decision to the existing ADR for its area if one fits; start a new numbered ADR only for a new area. Each decision is one bullet: the rule in plain words, then the `file:line` it came from and the commit.
+- **Issue:** `issues/<project>--issue-<slug>.md` with Problem, Where (`file:line` and the deleted comment), Fix, Done when. One issue per workaround, even when it appears in several files.
+- **Index:** update `<project>--code-comments.md` (counts, links to every ADR and issue) and add one line to that folder's project log.
 
 Match the frontmatter of the existing ADRs and issues in that folder.
 
