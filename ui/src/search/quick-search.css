@@ -162,3 +162,6 @@
   font-size: var(--gp-fs-meta);
   color: var(--gp-text3);
 }
+.gp-qs__input:focus-visible {
+  box-shadow: none;
+}

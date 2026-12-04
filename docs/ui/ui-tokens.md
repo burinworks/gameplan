@@ -120,6 +120,15 @@ Focus and selection rings (inset box-shadow widths): `--gp-ring: 2px`, `--gp-rin
 | `stepW` | 26 | Date stepper button width |
 | `dayCell` | 28 | Calendar day button |
 | `sidebar` | 232 | Sidebar width |
+| `topbar` | 48 | Top bar height |
+| `barCtl` | 30 | Top bar control height, search icon |
+| `searchW` | 340 | Open search field |
+| `captureW` | 380 | Top bar capture field |
+| `quickW` | 520 | Quick results dropdown |
+| `quickRow` | 40 | Quick result row |
+| `resultRow` | 52 | Search results row |
+| `tile` | 28 | Result type icon tile |
+| `matchOffset` | 3 | Match underline offset |
 | `pane` | 344 | Task pane width |
 | `sheetW` | 560 | Sheet width |
 | `day` | 16 | Timeline day width (Week) |

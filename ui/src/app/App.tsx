@@ -7,7 +7,7 @@ import { AppSettings } from '../screens/settings/AppSettings';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
-import { SearchScreen } from '../screens/search/SearchScreen';
+import { focusTopSearch, SearchScreen } from '../screens/search/SearchScreen';
 import { ProjectScreen } from '../screens/project/ProjectScreen';
 import { ProjectSettings } from '../screens/project/ProjectSettings';
 import { openTopSearch, SearchControl } from '../search/QuickSearch';
@@ -22,7 +22,7 @@ import '../ui/primitives.css';
 import './app.css';
 import { AppActionsContext } from './appActions';
 import { useArchivedFlag } from './archived';
-import { isTab, parsePane, paths, type ProjectTab } from './routes';
+import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
 import { useShortcut } from './shortcuts';
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
@@ -36,7 +36,10 @@ export function App() {
   const search = useSearch();
   const [onProject, params] = useRoute('/p/:slug/*?');
   const slug = onProject ? params.slug : undefined;
-  const paneOpen = !!slug && parsePane(search) !== null;
+  const [onSearchPage] = useRoute('/search');
+  const searchPaneSlug = onSearchPage ? parseSearchUrl(search).taskIn : undefined;
+  const paneSlug = slug ?? searchPaneSlug;
+  const paneOpen = !!paneSlug && parsePane(search) !== null;
   const archivedView = useArchivedFlag(slug);
   const closePane = useCloseTask();
   const { openNewTask } = usePaneNav();
@@ -65,6 +68,7 @@ export function App() {
   useShortcut('escape', () => {
     if (newProject) setNewProject(false);
     else if (paneOpen) closePane();
+    else if (onSearchPage) focusTopSearch();
   });
 
   return (
@@ -108,6 +112,7 @@ export function App() {
               <Pane slug={slug} readOnly={archivedView} />
             </ArchivedView.Provider>
           )}
+          {!slug && searchPaneSlug && <Pane slug={searchPaneSlug} outsideProject />}
         </div>
         </div>
       </div>

@@ -74,8 +74,8 @@ test.describe('smoke', () => {
     await page.goto(engine.baseURL);
     const count = page.getByRole('link', { name: /^Inbox/ }).locator('.gp-nav__count');
     await expect(count).toHaveText('4');
-    await page.getByLabel('Capture').fill('Call the accountant');
-    await page.getByLabel('Capture').press('Enter');
+    await page.getByLabel('Capture', { exact: true }).fill('Call the accountant');
+    await page.getByLabel('Capture', { exact: true }).press('Enter');
     await expect(count).toHaveText('5');
     await page.getByRole('link', { name: /^Inbox/ }).click();
     const row = page.locator('.gp-inbox__row', { hasText: 'Call the accountant' });

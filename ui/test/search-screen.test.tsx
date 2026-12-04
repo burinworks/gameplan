@@ -6,6 +6,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { parseSearchUrl, searchUrl, type SearchUrlState } from '../src/app/routes';
+import { taskDetail } from './fixtures/pane';
 import { mockFetch, type RouteHandler } from './setup';
 
 type Hit = Record<string, unknown>;
@@ -22,26 +23,7 @@ const hit = (type: string, title: string, extra: Hit = {}): Hit => ({
 const counts = (n: Partial<Record<string, number>> = {}) => ({ all: 0, task: 0, todo: 0, milestone: 0, project: 0, attachment: 0, inbox: 0, ...n });
 const result = (hits: Hit[], extra: Hit = {}) => ({ hits, total: hits.length, counts: counts({ all: hits.length, task: hits.length }), archivedCount: 0, ...extra });
 
-const TASK = {
-  id: 't1',
-  title: 'Signed npm 1.0 release',
-  status: 'todo',
-  project: { slug: 'mcp-pipe', name: 'MCP pipe' },
-  milestone: { id: 'm1', name: 'Ship', color: '#6E7CF5' },
-  todos: [],
-  log: [],
-  links: [],
-  dependsOn: [],
-  blocks: [],
-  history: [],
-  start: null,
-  end: null,
-  priority: 'p2',
-  executor: 'manual',
-  important: false,
-  description: null,
-  area: null,
-};
+const TASK = taskDetail({ id: 't1', title: 'Signed npm 1.0 release', project: { slug: 'mcp-pipe', name: 'MCP pipe', color: '#6E7CF5' } } as never);
 
 function setup(path: string, routes: Record<string, RouteHandler> = {}) {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -221,5 +203,65 @@ describe('SearchScreen', () => {
     const { loc } = setup('/search?q=ship', { '/api/search/results': result([hit('milestone', 'Ship', { id: 'm1' })]) });
     fireEvent.click(await screen.findByTestId('result-row'));
     expect(loc.history).toContain('/p/mcp-pipe/timeline?milestone=m1');
+  });
+
+  it('clicking a task row opens the pane beside the results; list shows Name + Status only', async () => {
+    const { loc } = setup('/search?q=release');
+    const rows = await screen.findAllByTestId('result-row');
+    fireEvent.click(rows[0]!);
+    expect(last(loc)).toBe('/search?q=release&task=t1&task_in=mcp-pipe');
+    expect(await screen.findByRole('region', { name: 'Task' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Dates' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('result-row')[0]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('to-do row opens its task on the To-dos tab; link row on Details', async () => {
+    const { loc } = setup('/search?q=release', {
+      '/api/search/results': result([hit('todo', 'Release checklist', { taskId: 't1' }), hit('attachment', 'Release PR', { taskId: 't1', kind: 'pr' })]),
+    });
+    const rows = await screen.findAllByTestId('result-row');
+    fireEvent.click(rows[0]!);
+    expect(last(loc)).toBe('/search?q=release&task=t1&task_in=mcp-pipe&tab=todos');
+    expect(await screen.findByRole('tab', { name: /To-dos/, selected: true })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByTestId('result-row')[1]!);
+    expect(last(loc)).toBe('/search?q=release&task=t1&task_in=mcp-pipe');
+  });
+
+  it('Open in timeline navigates to /p/<slug>/timeline?task=<id>', async () => {
+    const { loc } = setup('/search?q=release&task=t1&task_in=mcp-pipe');
+    await userEvent.click(await screen.findByRole('button', { name: 'Open in timeline' }));
+    expect(loc.history).toContain('/p/mcp-pipe/timeline?task=t1');
+  });
+
+  it('Open in timeline is absent on project routes', async () => {
+    setup('/p/mcp-pipe/list?task=t1', { '/api/projects/mcp-pipe': { project: { slug: 'mcp-pipe', name: 'MCP pipe', areas: [] }, milestones: [] } });
+    await screen.findByRole('region', { name: 'Task' });
+    expect(screen.queryByRole('button', { name: 'Open in timeline' })).toBeNull();
+  });
+
+  it('task param for a deleted task closes the pane and drops the param', async () => {
+    const { loc } = setup('/search?q=release&task=gone&task_in=mcp-pipe', {
+      '/api/tasks/gone': Response.json({ error: { code: 'not_found', message: 'task gone not found' } }, { status: 404 }),
+    });
+    await waitFor(() => expect(last(loc)).toBe('/search?q=release'));
+    expect(screen.queryByRole('region', { name: 'Task' })).toBeNull();
+  });
+
+  it('↑↓ move the highlight, Enter opens, Esc closes the pane, second Esc focuses the top-bar field', async () => {
+    const { loc } = setup('/search?q=release');
+    await screen.findAllByTestId('result-row');
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(screen.getAllByTestId('result-row')[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(screen.getAllByTestId('result-row')[1]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(last(loc)).toBe('/search?q=release&task=t1&task_in=mcp-pipe');
+    await screen.findByRole('region', { name: 'Task' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(last(loc)).toBe('/search?q=release');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus();
   });
 });

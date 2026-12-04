@@ -136,3 +136,6 @@
     opacity: 0;
   }
 }
+.gp-topbar__input:focus-visible {
+  box-shadow: none;
+}

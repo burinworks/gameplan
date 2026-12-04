@@ -1095,3 +1095,19 @@ textarea.gp-pane__input {
   outline: none;
   box-shadow: var(--gp-focus);
 }
+.gp-tp__open {
+  height: var(--gp-rowSm);
+  padding: 0 var(--gp-s8);
+  border: 0;
+  border-radius: var(--gp-r6);
+  background: transparent;
+  color: var(--gp-accent);
+  font: inherit;
+  font-size: var(--gp-fs-meta);
+  font-weight: var(--gp-fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gp-tp__open:hover {
+  background: var(--gp-sel);
+}

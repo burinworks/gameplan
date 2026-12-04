@@ -59,13 +59,13 @@ export function SearchScreen() {
 
   const idle = () => {
     const a = document.activeElement;
-    const free = !a || a === document.body || !!a.closest?.('.gp-sr__grid');
-    return free && !!hits.length && document.querySelector('.gp-sr__menu') === null;
+    const free = !a || a === document.body || !!a.closest?.('.gp-results__grid');
+    return free && !!hits.length && document.querySelector('.gp-results__menu') === null;
   };
   const move = (d: number) => {
     const next = active < 0 ? (d > 0 ? 0 : hits.length - 1) : Math.min(hits.length - 1, Math.max(0, active + d));
     setActive(next);
-    document.getElementById(`gp-sr-${next}`)?.scrollIntoView?.({ block: 'nearest' });
+    document.getElementById(`gp-results-${next}`)?.scrollIntoView?.({ block: 'nearest' });
   };
   useShortcut('arrowdown', () => move(1), { when: idle });
   useShortcut('arrowup', () => move(-1), { when: idle });
@@ -75,12 +75,12 @@ export function SearchScreen() {
     if (!s.q.trim()) {
       const recent = recentSearches.list();
       return (
-        <div className="gp-sr__empty">
-          <p className="gp-sr__emptytitle">Search your projects</p>
+        <div className="gp-results__empty">
+          <p className="gp-results__emptytitle">Search your projects</p>
           {recent.length > 0 && (
-            <div className="gp-sr__recent">
+            <div className="gp-results__recent">
               {recent.map((r) => (
-                <button key={r} type="button" className="gp-sr__recentbtn" onClick={() => set({ q: r })} dir="auto">
+                <button key={r} type="button" className="gp-results__recentbtn" onClick={() => set({ q: r })} dir="auto">
                   {r}
                 </button>
               ))}
@@ -93,10 +93,10 @@ export function SearchScreen() {
     if (hits.length === 0) {
       if (!hasFilters(s)) {
         return (
-          <div className="gp-sr__empty">
-            <p className="gp-sr__emptytitle" dir="auto">{`No results for “${s.q}”`}</p>
+          <div className="gp-results__empty">
+            <p className="gp-results__emptytitle" dir="auto">{`No results for “${s.q}”`}</p>
             {!s.archived && first.archivedCount > 0 && (
-              <button type="button" className="gp-sr__link" onClick={() => set({ archived: true })}>
+              <button type="button" className="gp-results__link" onClick={() => set({ archived: true })}>
                 {`Show ${first.archivedCount} in archived projects`}
               </button>
             )}
@@ -104,14 +104,14 @@ export function SearchScreen() {
         );
       }
       return (
-        <div className="gp-sr__empty">
-          <p className="gp-sr__emptytitle">No results with these filters</p>
-          <div className="gp-sr__recent">
-            <button type="button" className="gp-sr__link" onClick={() => navigate(searchUrl(clearFilters(s)))}>
+        <div className="gp-results__empty">
+          <p className="gp-results__emptytitle">No results with these filters</p>
+          <div className="gp-results__recent">
+            <button type="button" className="gp-results__link" onClick={() => navigate(searchUrl(clearFilters(s)))}>
               Clear filters
             </button>
             {!s.archived && first.archivedCount > 0 && (
-              <button type="button" className="gp-sr__link" onClick={() => set({ archived: true })}>
+              <button type="button" className="gp-results__link" onClick={() => set({ archived: true })}>
                 {`Show ${first.archivedCount} in archived projects`}
               </button>
             )}
@@ -120,8 +120,8 @@ export function SearchScreen() {
       );
     }
     return (
-      <div className={`gp-sr__grid${compact ? ' is-compact' : ''}`} role="grid" aria-label="Results" aria-rowcount={first.total} ref={list}>
-        <div role="row" className="gp-sr__row gp-sr__row--head">
+      <div className={`gp-results__grid${compact ? ' is-compact' : ''}`} role="grid" aria-label="Results" aria-rowcount={first.total} ref={list}>
+        <div role="row" className="gp-results__row gp-results__row--head">
           <span role="columnheader">Name</span>
           <span role="columnheader">Status</span>
           {!compact && (
@@ -135,7 +135,7 @@ export function SearchScreen() {
         {hits.map((h, i) => (
           <ResultRow
             key={rowKey(h)}
-            id={`gp-sr-${i}`}
+            id={`gp-results-${i}`}
             hit={h}
             term={s.q}
             compact={compact}
@@ -147,7 +147,7 @@ export function SearchScreen() {
           />
         ))}
         {q.hasNextPage && (
-          <button type="button" className="gp-sr__more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+          <button type="button" className="gp-results__more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
             Show more
           </button>
         )}
@@ -156,11 +156,11 @@ export function SearchScreen() {
   };
 
   return (
-    <section className="gp-sr" aria-label="Search results">
-      <header className="gp-sr__head">
-        <h1 className="gp-sr__h" dir="auto">
+    <section className="gp-results" aria-label="Search results">
+      <header className="gp-results__head">
+        <h1 className="gp-results__h" dir="auto">
           {s.q.trim() ? `“${s.q}”` : 'Search'}
-          {first && s.q.trim() && <span className="gp-sr__total num">{first.total}</span>}
+          {first && s.q.trim() && <span className="gp-results__total num">{first.total}</span>}
         </h1>
         {s.q.trim() && <SortMenu s={s} onChange={(p) => set(p)} />}
       </header>
@@ -170,7 +170,7 @@ export function SearchScreen() {
           <SearchFilters s={s} onChange={(p) => set(p)} />
         </>
       )}
-      <div className="gp-sr__body">{body()}</div>
+      <div className="gp-results__body">{body()}</div>
     </section>
   );
 }

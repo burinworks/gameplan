@@ -3,8 +3,10 @@
 
 ## Layout
 - **Window:** radius 16, `win` glass, edge hairline + window shadow. Min size 1080×680; designed at 1440×900.
-- **Sidebar:** 232px fixed, padding 16/10, sits on the glass (no card). Order, top to bottom: traffic lights (22px gap below) · Home · Search · Inbox (count) · `Projects` label + `+` · project rows (expanded project shows its milestones nested below it, indented 18px) · Archived (count) · spacer · Settings. Nothing else goes in the sidebar.
-- **Card:** fills the rest, inset 8px top/right/bottom, radius 12. Content padding 24/32 top, 32 sides.
+- **Sidebar:** 232px fixed, padding 16/10, sits on the glass (no card). Order, top to bottom: traffic lights (22px gap below) · Home · Inbox (count) · `Projects` label + `+` · project rows (expanded project shows its milestones nested below it, indented 18px) · Archived (count) · spacer · Settings. Nothing else goes in the sidebar.
+- **Top bar:** 48px (`topbar`) above the card, no background. Search at its left end, capture at its right end (8px from the window edge), controls centred on the traffic-light line. The bar and its spacer are window drag regions; the controls are not. Quick results and the Added note are the only things it draws over the card; sheets and the engine-down bar still cover it.
+- **Card:** fills the rest under the top bar, inset 8px right/bottom, radius 12. Content padding 24/32 top, 32 sides.
+- **Text selection:** nothing is selectable except inputs, textareas, `contenteditable` and `.gp-selectable` (only the MCP config in Settings). Images and links can't be dragged out.
 - **Task pane:** 344px on the right edge of the card, `aside` tint, 1px `grid` left border, padding 18/20, gap 14. It opens for: a task, a new task, a new milestone. It never stacks; opening another replaces it.
 - **Sheets** (centered, 560px wide, radius 16) only for: New project, confirmations that destroy data. Everything else is inline or in the pane.
 - **Grid:** 2px base; standard gaps 2 · 4 · 6 · 8 · 10 · 12 · 14 · 16 · 18. Rows 32 (nav), 30 (secondary nav), 26 (controls), 22 (chips).
@@ -76,7 +78,8 @@ As built 2026-11-29 (behaviour in `screens.md`): project timeline day width 40 /
 default · hover (`sel` tint, 160ms) · pressed (`sel` ×1.5) · focus-visible (2px accent ring, 2px offset) · disabled (40% opacity, no hover) · selected · loading (skeleton tint `sel`, no spinners under 400ms) · empty (one line, see [content-rules](content-rules.md)) · changed-by-agent (highlight fade).
 
 ## Interaction
-- Keyboard first: `⌘N` new task (in project) · `⌘⇧N` new project · `⌘K` search · `⌘1–3` tabs · `Esc` closes pane/sheet · `Space` toggles the focused to-do · `↑↓` moves through rows. No global shortcut.
+- Search keys: in quick results ↑↓ wrap, Enter opens, ⌘Enter opens the results screen, Esc clears then closes. On the results screen ↑↓ move the highlight, Enter opens, Esc closes the pane, a second Esc focuses the search field. Capture: Enter captures, Esc blurs (text kept); a second Enter while one is sending does nothing.
+- Keyboard first: `⌘N` new task (in project) · `⌘⇧N` new project · `⌘K` or `/` (outside a field) search · `⌘1–3` tabs · `Esc` closes pane/sheet · `Space` toggles the focused to-do · `↑↓` moves through rows. No global shortcut.
 - Edits save on blur/Enter; no Save buttons except in sheets and the **task form**. The task form is one component for New task and Edit task: same header slot, title field, rows, sections and footer (Cancel + one primary: Create task / Save task). Editing a task collects the changes and sends them on Save; Esc or Cancel throws them away.
 - Destructive actions are soft (archive/delete with Undo in place for 6s); permanent delete needs a sheet.
 - Agent writes appear live via SSE; never steal focus or move the row the user is editing.

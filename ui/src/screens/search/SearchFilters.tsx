@@ -68,12 +68,12 @@ function Dropdown({ label, children, align = 'start', className }: { label: Reac
     };
   }, [open]);
   return (
-    <div className={`gp-sr__dd${className ? ` ${className}` : ''}`} ref={root}>
-      <button type="button" className="gp-sr__ddbtn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className={`gp-results__dd${className ? ` ${className}` : ''}`} ref={root}>
+      <button type="button" className="gp-results__ddbtn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {label}
         <Icon name="chevronDown" size={12} />
       </button>
-      {open && <div className={`gp-sr__menu gp-sr__menu--${align}`}>{children(() => setOpen(false))}</div>}
+      {open && <div className={`gp-results__menu gp-results__menu--${align}`}>{children(() => setOpen(false))}</div>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ function Checks<T extends string>({ name, options, value, onChange }: { name: st
   return (
     <div role="group" aria-label={name}>
       {options.map((o) => (
-        <label key={o.value} className="gp-sr__check">
+        <label key={o.value} className="gp-results__check">
           <input
             type="checkbox"
             checked={value.includes(o.value)}
@@ -103,10 +103,10 @@ function DatesMenu({ value, onChange, close }: { value?: string; onChange: (v?: 
   return (
     <div role="group" aria-label="Dates">
       {WHEN.map((w) => (
-        <label key={w.value} className="gp-sr__check">
+        <label key={w.value} className="gp-results__check">
           <input
             type="radio"
-            name="gp-sr-when"
+            name="gp-results-when"
             checked={value === w.value}
             onChange={() => {
               onChange(w.value);
@@ -116,17 +116,17 @@ function DatesMenu({ value, onChange, close }: { value?: string; onChange: (v?: 
           <span>{w.label}</span>
         </label>
       ))}
-      <label className="gp-sr__check">
-        <input type="radio" name="gp-sr-when" checked={custom} onChange={() => setCustom(true)} />
+      <label className="gp-results__check">
+        <input type="radio" name="gp-results-when" checked={custom} onChange={() => setCustom(true)} />
         <span>Custom range…</span>
       </label>
       {custom && (
-        <div className="gp-sr__range">
+        <div className="gp-results__range">
           <input type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
           <input type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
           <button
             type="button"
-            className="gp-sr__apply"
+            className="gp-results__apply"
             disabled={!from || !to || from > to}
             onClick={() => {
               onChange(`${from}..${to}`);
@@ -148,7 +148,7 @@ function whenLabel(w: string): string {
 export function SearchTabs({ s, counts, onChange }: { s: SearchUrlState; counts?: SearchResult['counts']; onChange: (t?: SearchType) => void }) {
   const current = s.type ?? 'all';
   return (
-    <div className="gp-sr__tabs" role="tablist" aria-label="Type">
+    <div className="gp-results__tabs" role="tablist" aria-label="Type">
       {TABS.map((t) => {
         const n = counts?.[t.value];
         return (
@@ -157,11 +157,11 @@ export function SearchTabs({ s, counts, onChange }: { s: SearchUrlState; counts?
             type="button"
             role="tab"
             aria-selected={current === t.value}
-            className={`gp-sr__tab${n === 0 ? ' is-empty' : ''}`}
+            className={`gp-results__tab${n === 0 ? ' is-empty' : ''}`}
             onClick={() => onChange(t.value === 'all' ? undefined : (t.value as SearchType))}
           >
             {t.label}
-            {n !== undefined && <span className="gp-sr__tabcount num">{n}</span>}
+            {n !== undefined && <span className="gp-results__tabcount num">{n}</span>}
           </button>
         );
       })}
@@ -172,7 +172,7 @@ export function SearchTabs({ s, counts, onChange }: { s: SearchUrlState; counts?
 export function SortMenu({ s, onChange }: { s: SearchUrlState; onChange: (p: Partial<SearchUrlState>) => void }) {
   const current = SORTS.find((x) => x.value === s.sort)?.label ?? 'Relevance';
   return (
-    <Dropdown label={<span>{`Sort ${current}`}</span>} align="end" className="gp-sr__sort">
+    <Dropdown label={<span>{`Sort ${current}`}</span>} align="end" className="gp-results__sort">
       {(close) => (
         <div role="menu" aria-label="Sort">
           {SORTS.map((o) => (
@@ -181,7 +181,7 @@ export function SortMenu({ s, onChange }: { s: SearchUrlState; onChange: (p: Par
               type="button"
               role="menuitemradio"
               aria-checked={s.sort === o.value}
-              className="gp-sr__item"
+              className="gp-results__item"
               onClick={() => {
                 onChange({ sort: o.value });
                 close();
@@ -191,8 +191,8 @@ export function SortMenu({ s, onChange }: { s: SearchUrlState; onChange: (p: Par
               {s.sort === o.value && <Icon name="check" size={12} />}
             </button>
           ))}
-          <div className="gp-sr__sep" />
-          <div className="gp-sr__item gp-sr__item--toggle">
+          <div className="gp-results__sep" />
+          <div className="gp-results__item gp-results__item--toggle">
             <span>Group by type</span>
             <Toggle checked={s.group} onChange={(v) => onChange({ group: v })} label="Group by type" />
           </div>
@@ -213,26 +213,26 @@ export function SearchFilters({ s, onChange }: { s: SearchUrlState; onChange: (p
   if (s.when) chips.push({ key: 'when', label: `Dates ${whenLabel(s.when)}`, clear: { when: undefined } });
 
   return (
-    <div className="gp-sr__filters">
+    <div className="gp-results__filters">
       <Dropdown label="Project">{() => <Checks name="Project" options={projectOpts} value={s.in} onChange={(v) => onChange({ in: v })} />}</Dropdown>
       <Dropdown label="Status">{() => <Checks name="Status" options={STATUS} value={s.status} onChange={(v) => onChange({ status: v })} />}</Dropdown>
       <Dropdown label="Priority">{() => <Checks name="Priority" options={PRIO} value={s.prio} onChange={(v) => onChange({ prio: v })} />}</Dropdown>
       <Dropdown label="Done by">{() => <Checks name="Done by" options={BY} value={s.by} onChange={(v) => onChange({ by: v })} />}</Dropdown>
       <Dropdown label="Dates">{(close) => <DatesMenu value={s.when} onChange={(w) => onChange({ when: w })} close={close} />}</Dropdown>
       {chips.map((c) => (
-        <span key={c.key} className="gp-sr__chip">
+        <span key={c.key} className="gp-results__chip">
           <span dir="auto">{c.label}</span>
-          <button type="button" className="gp-sr__chipx" aria-label={`Remove ${c.label}`} onClick={() => onChange(c.clear)}>
+          <button type="button" className="gp-results__chipx" aria-label={`Remove ${c.label}`} onClick={() => onChange(c.clear)}>
             <Icon name="close" size={10} />
           </button>
         </span>
       ))}
       {chips.length > 0 && (
-        <button type="button" className="gp-sr__clear" onClick={() => onChange({ in: [], status: [], prio: [], by: [], when: undefined })}>
+        <button type="button" className="gp-results__clear" onClick={() => onChange({ in: [], status: [], prio: [], by: [], when: undefined })}>
           Clear
         </button>
       )}
-      <span className="gp-sr__archived">
+      <span className="gp-results__archived">
         <span>Include archived</span>
         <Toggle checked={s.archived} onChange={(v) => onChange({ archived: v })} label="Include archived" />
       </span>

@@ -15,33 +15,33 @@ export function ResultRow({ hit, term, selected, compact, onOpen, id }: { hit: S
       role="row"
       aria-selected={selected}
       tabIndex={-1}
-      className={`gp-sr__row${selected ? ' is-selected' : ''}${hit.archived ? ' is-archived' : ''}`}
+      className={`gp-results__row${selected ? ' is-selected' : ''}${hit.archived ? ' is-archived' : ''}`}
       data-testid="result-row"
       onClick={onOpen}
     >
-      <span role="gridcell" className="gp-sr__name">
+      <span role="gridcell" className="gp-results__name">
         <TypeIcon hit={hit} />
-        <span className="gp-sr__text">
-          <span className="gp-sr__title" dir="auto" title={hit.title}>
+        <span className="gp-results__text">
+          <span className="gp-results__title" dir="auto" title={hit.title}>
             <Match text={hit.title} term={term} />
           </span>
-          <span className="gp-sr__path" dir="auto" title={hit.path}>
+          <span className="gp-results__path" dir="auto" title={hit.path}>
             {hit.path}
           </span>
         </span>
       </span>
-      <span role="gridcell" className="gp-sr__cell gp-sr__status">
+      <span role="gridcell" className="gp-results__cell gp-results__status">
         <StatusPill hit={hit} always />
       </span>
       {!compact && (
         <>
-          <span role="gridcell" className="gp-sr__cell gp-sr__dates num">
+          <span role="gridcell" className="gp-results__cell gp-results__dates num">
             {dates}
           </span>
-          <span role="gridcell" className="gp-sr__cell">
+          <span role="gridcell" className="gp-results__cell">
             {hit.doneBy ? BY[hit.doneBy] : '—'}
           </span>
-          <span role="gridcell" className="gp-sr__cell gp-sr__prio">
+          <span role="gridcell" className="gp-results__cell gp-results__prio">
             {hit.priority ? hit.priority.toUpperCase() : '—'}
           </span>
         </>
