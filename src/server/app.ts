@@ -317,11 +317,19 @@ export function createApp(deps: AppDeps): Hono {
   if (deps.uiDir) {
     const root = deps.uiDir;
     const skip = (p: string) => p.startsWith('/api') || p.startsWith('/events') || p.startsWith('/mcp');
+    // Assets carry a content hash, so they never change; the page names them, so it must be fetched fresh or an
+    // updated app keeps showing the old UI from the web view's cache.
     const files = serveStatic({ root });
-    app.get('*', async (c, next) => (skip(c.req.path) ? next() : files(c, next)));
+    app.get('*', async (c, next) => {
+      if (skip(c.req.path)) return next();
+      const res = await files(c, next);
+      if (res?.status === 200) res.headers.set('Cache-Control', c.req.path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      return res;
+    });
     app.get('*', async (c, next) => {
       const p = c.req.path;
       if (skip(p) || /\.[^/]+$/.test(p)) return next();
+      c.header('Cache-Control', 'no-cache');
       return c.html(readFileSync(join(root, 'index.html'), 'utf8'));
     });
   }
