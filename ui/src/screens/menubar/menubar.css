@@ -18,7 +18,6 @@ html[data-surface='menubar'] body::after {
   font-family: var(--gp-font);
   font-size: var(--gp-fs-body);
   color: var(--gp-text);
-  user-select: none;
 }
 html[data-shell='tauri'] .gp-mb {
   background: transparent;
