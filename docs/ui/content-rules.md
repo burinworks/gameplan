@@ -57,7 +57,8 @@ One line, `text3`, no illustration, no call-to-action button (the primary action
 - Needs review: "Nothing to review"
 - At risk: "Nothing at risk"
 - My plan (not planned): show the "Plan my day" button only.
-- Search: "No matches for "<query>""
+- Quick search: `No matches`
+- Search results: `Search your projects` (no query) · `No results for “<q>”` · `No results with these filters` (with `Clear filters` and `Show <n> in archived projects`)
 
 ## Errors and conflicts
 Say what happened and what to do, in one line. No error codes in the UI (they go to logs).
@@ -68,3 +69,6 @@ Say what happened and what to do, in one line. No error codes in the UI (they go
 
 ## Agent-written text
 Agents write titles, to-dos, resume notes and descriptions. The UI shows them verbatim (descriptions are free-form) but enforces limits: resume note ≤200 chars, one line; titles truncate with ellipsis, full text on hover/pane. Agent text never appears in a heading the app owns.
+
+## Search and capture copy
+`Search` (tooltip `Search ⌘K`) · `Search projects, tasks, to-dos…` · `Recent` · `Show all <n> results` (`Show 1 result` for one) · `No matches` · `Capture to Inbox…` · `Added to Inbox` · `Undo` · `Removed` · `Sort` · `Relevance` · `Due date` · `Start date` · `Recently updated` · `Priority` · `Name` · `Group by type` · `All` · `Tasks` · `To-dos` · `Milestones` · `Projects` · `Links` · `Inbox` · `Project` · `Status` · `Open` · `In review` · `Done` · `Done by` · `Me` · `AI` · `Together` · `Dates` · `Overdue` · `This week` · `Next 2 weeks` · `Custom range…` · `Clear` · `Include archived` · `Show more` · `Open in timeline`. Sentence case; curly quotes around the query.

@@ -12,9 +12,12 @@ eject_installers() {
   for vol in /Volumes/Gameplan*; do
     [ -d "$vol" ] && hdiutil detach "$vol" -quiet || true
   done
+  for dev in $(hdiutil info | awk -v dir="$PWD/src-tauri/target/release/bundle" '/^image-path/{p=$0} /^\/dev\/disk[0-9]+\t/{if (index(p, dir)) print $1}' | sort -u); do
+    hdiutil detach "$dev" -force -quiet || true
+  done
 }
 eject_installers
-rm -f "$DMG_DIR"/rw.*.dmg
+rm -f "$DMG_DIR"/rw.*.dmg src-tauri/target/release/bundle/macos/rw.*.dmg
 
 echo "› building Gameplan.app"
 npm run app:build

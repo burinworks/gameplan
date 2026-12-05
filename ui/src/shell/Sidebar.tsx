@@ -20,7 +20,7 @@ function NavLink({ to, icon, label, count, active, small }: { to: string; icon: 
   );
 }
 
-export function Sidebar({ onSearch, onNewProject }: { onSearch: () => void; onNewProject: () => void }) {
+export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
   const [loc, navigate] = useLocation();
   const [, projectParams] = useRoute('/p/:slug/*?');
   const slug = projectParams?.slug;
@@ -43,10 +43,6 @@ export function Sidebar({ onSearch, onNewProject }: { onSearch: () => void; onNe
     <nav className="gp-sidebar" aria-label="Main">
       <div className="gp-sidebar__drag" data-tauri-drag-region />
       <NavLink to={paths.home} icon="home" label="Home" active={loc === paths.home} />
-      <button type="button" className="gp-nav" onClick={onSearch}>
-        <Icon name="search" />
-        <span className="gp-nav__label">Search</span>
-      </button>
       <NavLink to={paths.inbox} icon="inbox" label="Inbox" count={inbox.data?.count} active={loc === paths.inbox} />
 
       <div className="gp-sidebar__head">

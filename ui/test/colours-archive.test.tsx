@@ -40,7 +40,7 @@ describe('Sidebar colours', () => {
 
   it('project rows have no colour dot; milestones use their own colour', async () => {
     mockFetch({ '/api/projects': list, '/api/inbox': { count: 0, items: [] }, '/api/overview': { archived: [], count: 0 }, '/api/projects/ship': projectTree });
-    mount(<Sidebar onSearch={() => {}} onNewProject={() => {}} />, '/p/ship/timeline');
+    mount(<Sidebar onNewProject={() => {}} />, '/p/ship/timeline');
     const link = await screen.findByRole('link', { name: /Ship it/ });
     expect(link.querySelector('.gp-swatch')).toBeNull();
     expect(within(link).getByText('40%')).toBeInTheDocument();

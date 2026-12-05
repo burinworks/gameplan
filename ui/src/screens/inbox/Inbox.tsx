@@ -1,13 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useLocation } from 'wouter';
-import { useCapture, useInbox, useProjects, useRevert, useSearch, useTriage, type TriageTarget } from '../../api/hooks';
+import { useLocation, useSearch as useUrlSearch } from 'wouter';
+import { useInbox, useProjects, useRevert, useSearch, useTriage, type TriageTarget } from '../../api/hooks';
 import { undoStack } from '../../api/live';
 import { paths } from '../../app/routes';
 import { useShortcut } from '../../app/shortcuts';
 import { fmtActorAt } from '../../lib/format';
+import { useCaptureField } from '../../lib/useCaptureField';
 import { Button, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
 import './inbox.css';
+import { useKeepInView } from '../../ui/keepInView';
 
 type OpenMenu = { id: string; kind: 'task' | 'todo' } | null;
 
@@ -23,6 +25,7 @@ function Popover({
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  useKeepInView(box);
 
   useEffect(() => {
     const first = box.current?.querySelector<HTMLElement>(search ? 'input' : '[role="menuitem"]');
@@ -86,7 +89,7 @@ function MilestoneMenu({ onPick, onClose }: { onPick: (slug: string, milestoneId
 
 function TaskMenu({ onPick, onClose }: { onPick: (taskId: string) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
-  const { data = [] } = useSearch(q);
+  const { data = [] } = useSearch(q, { type: 'task' });
   const hits = data.filter((h) => h.type === 'task');
   return (
     <Popover label="Add as to-do to" onClose={onClose} search={{ value: q, onChange: setQ, label: 'Find a task' }}>
@@ -107,11 +110,10 @@ export function Inbox() {
   const qc = useQueryClient();
   const [, navigate] = useLocation();
   const inbox = useInbox();
-  const capture = useCapture();
+  const capture = useCaptureField();
   const triage = useTriage();
   const revert = useRevert();
   const captureRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState('');
   const [open, setOpen] = useState<OpenMenu>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -121,17 +123,6 @@ export function Inbox() {
   const now = new Date();
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['inbox'] });
-
-  const submit = () => {
-    const t = text.trim();
-    if (!t) return;
-    capture.mutate(t, {
-      onSuccess: () => {
-        setText('');
-        refresh();
-      },
-    });
-  };
 
   const doTriage = (id: string, to: TriageTarget, message: string) => {
     setOpen(null);
@@ -183,6 +174,13 @@ export function Inbox() {
   useShortcut('t', () => selId && selIndex >= 0 && setOpen({ id: selId, kind: 'task' }), { when: () => idle() && selIndex >= 0 });
   useShortcut('d', () => selId && doTriage(selId, { as: 'dismiss' }, 'Dismissed'), { when: () => idle() && selIndex >= 0 });
 
+  const wanted = new URLSearchParams(useUrlSearch()).get('item');
+  useEffect(() => {
+    if (!wanted || !items.some((i) => i.id === wanted)) return;
+    setSelId(wanted);
+    requestAnimationFrame(() => document.getElementById(`gp-inbox-${wanted}`)?.scrollIntoView?.({ block: 'center' }));
+  }, [wanted, items]);
+
   useEffect(() => {
     if (selId && selIndex < 0) setSelId(null);
   }, [selId, selIndex]);
@@ -191,9 +189,9 @@ export function Inbox() {
     <Page title="Inbox" count={items.length} roomy label="Inbox" className="gp-inbox" bodyClassName="gp-inbox__page">
       <div className="gp-inbox__capture">
         <Field
-          value={text}
-          onChange={setText}
-          onEnter={submit}
+          value={capture.text}
+          onChange={capture.setText}
+          onEnter={() => void capture.submit()}
           label="Capture"
           icon="inbox"
           submitHint="Add"
@@ -212,7 +210,7 @@ export function Inbox() {
       ) : (
         <ul className="gp-inbox__list">
           {items.map((it) => (
-            <li key={it.id} className={`gp-inbox__row${it.id === selId ? ' is-selected' : ''}${open?.id === it.id ? ' is-open' : ''}`} aria-current={it.id === selId || undefined}>
+            <li key={it.id} id={`gp-inbox-${it.id}`} className={`gp-inbox__row${it.id === selId ? ' is-selected' : ''}${open?.id === it.id ? ' is-open' : ''}`} aria-current={it.id === selId || undefined}>
               <div className="gp-inbox__text">
                 <span className="gp-inbox__body" dir="auto" title={it.text}>
                   {it.text}

@@ -19,6 +19,12 @@ export function useCloseTask(): () => void {
   return useCallback(() => navigate(loc + stripPane(search)), [loc, search, navigate]);
 }
 
+export function useDropTask(): () => void {
+  const [loc, navigate] = useLocation();
+  const search = useSearch();
+  return useCallback(() => navigate(loc + stripPane(search), { replace: true }), [loc, search, navigate]);
+}
+
 export function usePaneNav() {
   const [loc, navigate] = useLocation();
   return {
@@ -33,13 +39,14 @@ export function openTask(slug: string, id: string): void {
   browserNavigate(paths.task(slug, id, tabOf(location.pathname)));
 }
 
-export function Pane({ slug, readOnly }: { slug: string; readOnly?: boolean }) {
+export function Pane({ slug, readOnly, outsideProject }: { slug: string; readOnly?: boolean; outsideProject?: boolean }) {
   const search = useSearch();
   const state = parsePane(search);
   if (!state || (readOnly && (state.kind === 'newTask' || state.kind === 'newMilestone'))) return null;
+  if (outsideProject && state.kind !== 'task') return null;
   return (
     <aside className="gp-pane" aria-label="Details">
-      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} />}
+      {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} initialTab={state.tab} outsideProject={outsideProject} />}
       {state.kind === 'newTask' && (
         <NewTask key={`${state.milestoneId}|${state.title}|${state.inboxId}`} slug={slug} milestoneId={state.milestoneId} title={state.title} inboxId={state.inboxId} />
       )}

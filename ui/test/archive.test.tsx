@@ -47,7 +47,7 @@ const callsTo = (fn: Fn, method: string, path: string) =>
 describe('Sidebar', () => {
   it('shows Archived with its count and no Paused', async () => {
     mockFetch({ '/api/projects': [], '/api/inbox': { count: 0, items: [] }, '/api/overview': overview });
-    mount(<Sidebar onSearch={() => {}} onNewProject={() => {}} />);
+    mount(<Sidebar onNewProject={() => {}} />);
     const link = await screen.findByRole('link', { name: /Archived/ });
     await waitFor(() => expect(link).toHaveTextContent('Archived1'));
     expect(link).toHaveAttribute('href', '/archive');
@@ -57,7 +57,7 @@ describe('Sidebar', () => {
   it('lists every non-archived project, so a done or dropped one stays reachable', async () => {
     const done = { id: 'p9', slug: 'shipped', name: 'Shipped', color: null, status: 'done', progress: 100, tasks: { total: 3, done: 3 }, nextMilestone: null };
     const fn = mockFetch({ '/api/projects': [done], '/api/inbox': { count: 0, items: [] }, '/api/overview': empty });
-    mount(<Sidebar onSearch={() => {}} onNewProject={() => {}} />);
+    mount(<Sidebar onNewProject={() => {}} />);
     expect(await screen.findByRole('link', { name: /Shipped/ })).toHaveAttribute('href', '/p/shipped/timeline');
     const urls = fn.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/api/projects'));
     expect(urls).toContain('/api/projects?status=all');

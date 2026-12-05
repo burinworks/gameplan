@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Executor, Priority, TreeTask } from '../../api/types';
 import { Segmented, Toggle } from '../../ui';
 import './filters.css';
+import { useKeepInView } from '../../ui/keepInView';
 
 export interface ProjectView {
   groupBy: 'milestone' | 'area';
@@ -123,6 +124,7 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const open = pos !== null;
+  useKeepInView(pop, open);
   const count = activeFilters(view);
 
   const place = useCallback(() => {

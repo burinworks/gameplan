@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { TimelineRows } from '../../api/types';
 import { useLocation } from 'wouter';
-import { useCapture, useHome, useSettings, useTimeline } from '../../api/hooks';
+import { useHome, useSettings, useTimeline } from '../../api/hooks';
+import { useCaptureField } from '../../lib/useCaptureField';
 import { useAppActions } from '../../app/appActions';
 import { paths } from '../../app/routes';
 import { useHighlight } from '../../api/live';
@@ -65,12 +66,11 @@ function PlanRow({ p, onOpen }: { p: PlanItem; onOpen: () => void }) {
 export function Home() {
   const home = useHome();
   const settings = useSettings();
-  const capture = useCapture();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const capture = useCaptureField({ onAdded: () => inputRef.current?.focus() });
   const [, navigate] = useLocation();
   const { openNewProject } = useAppActions();
-  const [text, setText] = useState('');
   const [planning, setPlanning] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const today = home.data?.today;
   const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
@@ -112,17 +112,6 @@ export function Home() {
   const now = new Date();
   const open = (project: string, id: string) => navigate(paths.task(project, id));
 
-  const submit = () => {
-    const v = text.trim();
-    if (!v || capture.isPending) return;
-    capture.mutate(v, {
-      onSuccess: () => {
-        setText('');
-        inputRef.current?.focus();
-      },
-    });
-  };
-
   const overflow = h.doneThisWeek.count - Math.min(h.doneThisWeek.items.length, MAX_CHIPS);
 
   return (
@@ -132,7 +121,7 @@ export function Home() {
           {fmtHeaderDate(h.today)}
         </h1>
         <div className="home__capture">
-          <Field label="Capture" variant="quiet" icon="inbox" submitHint="Add" placeholder="Capture to Inbox…" value={text} onChange={setText} onEnter={submit} inputRef={inputRef} />
+          <Field label="Capture" variant="quiet" icon="inbox" submitHint="Add" placeholder="Capture to Inbox…" value={capture.text} onChange={capture.setText} onEnter={() => void capture.submit()} inputRef={inputRef} />
         </div>
       </header>
 

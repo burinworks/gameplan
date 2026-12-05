@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { today as todayLocal } from '../app/today';
 import { fmtDayDate } from '../lib/format';
 import { Icon } from './Icon';
+import { useKeepInView } from './keepInView';
 
 export interface DateFieldProps {
   value: string;
@@ -113,6 +114,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  useKeepInView(pop, open);
 
   const place = () => {
     const b = btn.current;

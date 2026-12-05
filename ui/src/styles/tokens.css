@@ -121,6 +121,16 @@
   --gp-stepW: 26px;
   --gp-dayCell: 28px;
   --gp-sidebar: 232px;
+  --gp-topbar: 48px;
+  --gp-barCtl: 30px;
+  --gp-searchW: 520px;
+  --gp-searchMin: 240px;
+  --gp-captureW: 380px;
+  --gp-captureMin: 200px;
+  --gp-tile: 28px;
+  --gp-matchOffset: 3px;
+  --gp-resultRow: 52px;
+  --gp-quickRow: 40px;
   --gp-paneW: 344px;
   --gp-sheetW: 560px;
   --gp-day: 16px;

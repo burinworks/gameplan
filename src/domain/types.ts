@@ -46,6 +46,33 @@ export type EventKind =
   | 'project_deleted'
   | 'reverted';
 
+export type SearchType = 'project' | 'milestone' | 'task' | 'todo' | 'attachment' | 'inbox';
+export type SearchStatus = 'open' | 'review' | 'done';
+export type SearchSort = 'relevance' | 'due' | 'start' | 'updated' | 'priority' | 'name';
+export type SearchWhen = 'overdue' | 'week' | '2weeks' | { from: string; to: string };
+
+export interface SearchQuery {
+  q: string;
+  types?: SearchType[];
+  projects?: string[];
+  status?: SearchStatus[];
+  priority?: Priority[];
+  doneBy?: Executor[];
+  when?: SearchWhen;
+  includeArchived?: boolean;
+  sort?: SearchSort;
+  groupByType?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SearchResult {
+  hits: import('./search.js').SearchHit[];
+  total: number;
+  counts: Record<SearchType | 'all', number>;
+  archivedCount: number;
+}
+
 export type Ctx = { actor: string; reason?: string; batchId?: string };
 
 export type ErrorCode = 'not_found' | 'invalid' | 'conflict' | 'forbidden';

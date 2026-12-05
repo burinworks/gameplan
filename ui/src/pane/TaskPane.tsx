@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocation } from 'wouter';
+import { ApiError } from '../api/client';
 import { useArchive, useProject, useRestore, useTask, useUpdateTask } from '../api/hooks';
 import type { TaskDetail } from '../api/types';
+import { paths } from '../app/routes';
 import { today } from '../app/today';
 import { executorLabel, fmtDayDate, fmtLate, statusLabel } from '../lib/format';
 import { Button, Chip, Icon } from '../ui';
@@ -11,7 +14,7 @@ import { ExecutionLog } from './ExecutionLog';
 import { PaneIcon } from './icons';
 import { AddLinkField, LinkChips, Links } from './Links';
 import { mdToHtml } from './markdown';
-import { useCloseTask, usePaneNav } from './Pane';
+import { useCloseTask, useDropTask, usePaneNav } from './Pane';
 import { ReviewBar } from './ReviewBar';
 import { Todos } from './Todos';
 import './task-pane.css';
@@ -65,7 +68,26 @@ const inField = (t: EventTarget | null) => {
   return !!el?.tagName && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 };
 
-function TaskBody({ task, slug, readOnly, onArchived, tab, setTab, onEdit }: { task: TaskDetail; slug: string; readOnly: boolean; onArchived: () => void; tab: Tab; setTab: (t: Tab) => void; onEdit: () => void }) {
+function TaskBody({
+  task,
+  slug,
+  readOnly,
+  onArchived,
+  tab,
+  setTab,
+  onEdit,
+  outsideProject,
+}: {
+  task: TaskDetail;
+  slug: string;
+  readOnly: boolean;
+  onArchived: () => void;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  onEdit: () => void;
+  outsideProject: boolean;
+}) {
+  const [, navigate] = useLocation();
   const close = useCloseTask();
   const tree = useProject(slug, readOnly ? { archived: true } : {}).data;
   const update = useUpdateTask();
@@ -113,12 +135,17 @@ function TaskBody({ task, slug, readOnly, onArchived, tab, setTab, onEdit }: { t
           </span>
         </span>
         <div className="gp-tp__top-actions">
+          {outsideProject && (
+            <button type="button" className="gp-tp__open" onClick={() => navigate(paths.task(slug, task.id, 'timeline'))}>
+              Open in timeline
+            </button>
+          )}
           {!readOnly && (
             <button type="button" className="gp-tp__edit" aria-label="Edit task" title="Edit (E)" onClick={onEdit}>
               <PaneIcon name="pencil" />
             </button>
           )}
-          <Button variant="icon" icon="close" label="Close" onClick={close} />
+          <Button variant="icon" icon="close" label="Close" onClick={() => close()} />
         </div>
       </header>
       <h2 className="gp-tp__name" dir="auto">
@@ -233,21 +260,38 @@ function TaskBody({ task, slug, readOnly, onArchived, tab, setTab, onEdit }: { t
   );
 }
 
-export function TaskPane({ taskId, slug, readOnly = false }: { taskId: string; slug: string; readOnly?: boolean }) {
+export function TaskPane({
+  taskId,
+  slug,
+  readOnly = false,
+  initialTab = 'details',
+  outsideProject = false,
+}: {
+  taskId: string;
+  slug: string;
+  readOnly?: boolean;
+  initialTab?: Tab;
+  outsideProject?: boolean;
+}) {
   const q = useTask(taskId, readOnly ? { archived: true } : {});
   const restore = useRestore();
   const close = useCloseTask();
   const { openTask } = usePaneNav();
-  const [tab, setTab] = useState<Tab>('details');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [taskId]);
+  const drop = useDropTask();
+  const missing = q.isError && q.error instanceof ApiError && q.error.code === 'not_found';
+  useEffect(() => {
+    if (outsideProject && missing) drop();
+  }, [outsideProject, missing]);
 
   if (editing && !readOnly && q.data) return <EditTask key={taskId} task={q.data} slug={slug} onDone={() => setEditing(false)} />;
 
   return (
     <section className="gp-tp" aria-label="Task">
       {q.data ? (
-        <TaskBody task={q.data} slug={slug} readOnly={readOnly} tab={tab} setTab={setTab} onEdit={() => setEditing(true)} onArchived={() => {
+        <TaskBody task={q.data} slug={slug} readOnly={readOnly} tab={tab} setTab={setTab} outsideProject={outsideProject} onEdit={() => setEditing(true)} onArchived={() => {
             toast({
               message: 'Task archived',
               action: {
@@ -264,7 +308,7 @@ export function TaskPane({ taskId, slug, readOnly = false }: { taskId: string; s
         <>
           <header className="gp-tp__top">
             <span />
-            <Button variant="icon" icon="close" label="Close" onClick={close} />
+            <Button variant="icon" icon="close" label="Close" onClick={() => close()} />
           </header>
           <p className="gp-tp__empty">Task not found</p>
         </>

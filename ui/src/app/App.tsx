@@ -7,20 +7,22 @@ import { AppSettings } from '../screens/settings/AppSettings';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
+import { focusTopSearch, SearchScreen } from '../screens/search/SearchScreen';
 import { ProjectScreen } from '../screens/project/ProjectScreen';
 import { ProjectSettings } from '../screens/project/ProjectSettings';
-import { SearchPalette } from '../search/SearchPalette';
+import { openTopSearch, SearchControl } from '../search/QuickSearch';
 import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
 import { onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
+import { TopBar } from '../shell/TopBar';
 import { applyTheme } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
 import './app.css';
 import { AppActionsContext } from './appActions';
 import { useArchivedFlag } from './archived';
-import { isTab, parsePane, paths, type ProjectTab } from './routes';
+import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
 import { useShortcut } from './shortcuts';
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
@@ -29,18 +31,20 @@ function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
 
 export function App() {
   const settings = useSettings();
-  const [searching, setSearching] = useState(false);
   const [newProject, setNewProject] = useState(false);
   const [loc, navigate] = useLocation();
   const search = useSearch();
   const [onProject, params] = useRoute('/p/:slug/*?');
   const slug = onProject ? params.slug : undefined;
-  const paneOpen = !!slug && parsePane(search) !== null;
+  const [onSearchPage] = useRoute('/search');
+  const searchPaneSlug = onSearchPage ? parseSearchUrl(search).taskIn : undefined;
+  const paneSlug = slug ?? searchPaneSlug;
+  const paneOpen = !!paneSlug && parsePane(search) !== null;
   const archivedView = useArchivedFlag(slug);
   const closePane = useCloseTask();
   const { openNewTask } = usePaneNav();
 
-  const actions = useMemo(() => ({ openNewProject: () => setNewProject(true), openSearch: () => setSearching(true) }), []);
+  const actions = useMemo(() => ({ openNewProject: () => setNewProject(true), openSearch: openTopSearch }), []);
 
   const s = settings.data;
   useEffect(() => {
@@ -49,7 +53,8 @@ export function App() {
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 
-  useShortcut('mod+k', () => setSearching(true));
+  useShortcut('mod+k', openTopSearch);
+  useShortcut('/', openTopSearch);
   useShortcut('mod+shift+n', () => setNewProject(true));
   useShortcut('mod+n', () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
   const tabKey = (tab: ProjectTab) => () => slug && navigate(paths.project(slug, tab));
@@ -61,10 +66,9 @@ export function App() {
     undoLast().catch((e: unknown) => setErrorLine(e instanceof Error ? e.message : 'Could not undo'));
   });
   useShortcut('escape', () => {
-    if (searching || newProject) {
-      setSearching(false);
-      setNewProject(false);
-    } else if (paneOpen) closePane();
+    if (newProject) setNewProject(false);
+    else if (paneOpen) closePane();
+    else if (onSearchPage) focusTopSearch();
   });
 
   return (
@@ -73,7 +77,9 @@ export function App() {
       <EngineDown />
       <Toaster />
       <div className="gp-app">
-        <Sidebar onSearch={() => setSearching(true)} onNewProject={() => setNewProject(true)} />
+        <Sidebar onNewProject={() => setNewProject(true)} />
+        <div className="gp-content">
+        <TopBar search={<SearchControl />} />
         <div className="gp-card">
           <main className="gp-main">
             <ArchivedView.Provider value={archivedView}>
@@ -86,6 +92,9 @@ export function App() {
               </Route>
               <Route path={paths.archive}>
                 <Archived />
+              </Route>
+              <Route path="/search">
+                <SearchScreen />
               </Route>
               <Route path={paths.settings}>
                 <AppSettings />
@@ -103,9 +112,10 @@ export function App() {
               <Pane slug={slug} readOnly={archivedView} />
             </ArchivedView.Provider>
           )}
+          {!slug && searchPaneSlug && <Pane slug={searchPaneSlug} outsideProject />}
+        </div>
         </div>
       </div>
-      {searching && <SearchPalette onClose={() => setSearching(false)} />}
       {newProject && <NewProject onClose={() => setNewProject(false)} />}
     </div>
     </AppActionsContext.Provider>

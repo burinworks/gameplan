@@ -23,4 +23,5 @@ Gameplan holds the user's plan of record: **Projects › Milestones › Tasks �
 - `health` is `on_track`, `late` (with days), `conflict` (starts before a dependency ends, or ends after its milestone's due), `unscheduled`, `review` or `done`.
 - New projects can start from a template (`list_templates`, then `create_project` with `template` and `start_date`).
 - To-dos are free-order: they can be done in any order, and a to-do added without `after` waits for nothing. To-do `state` is `open` (can be done), `locked` (waits for a to-do in its `after` that is still open), `next` (it had to wait and every to-do in its `after` is now done) or `done`.
+- `search` takes `types`, `status`, `projects` and `when` (plus `priority`, `done_by`, `sort`) to narrow results; with any of them it returns `{ total, hits }`.
 - Errors come back as `isError` with a message that says what to change.

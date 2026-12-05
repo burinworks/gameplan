@@ -1,7 +1,7 @@
 export type IconName =
   | 'home' | 'search' | 'inbox' | 'plus' | 'archive' | 'settings' | 'more' | 'check' | 'chevron'
   | 'link' | 'commit' | 'pr' | 'file' | 'ticket' | 'star' | 'close' | 'minus'
-  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert';
+  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert' | 'folder';
 
 const PATHS: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
@@ -26,6 +26,7 @@ const PATHS: Record<IconName, string> = {
   chevronLeft: 'M15 6l-6 6 6 6',
   calendar: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4',
   alert: 'M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 100-17zM12 8v4.5M12 16h.01',
+  folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
 };
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: 10 | 11 | 12 | 14 | 16 | 20 }) {

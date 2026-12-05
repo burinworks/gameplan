@@ -7,6 +7,8 @@ import { todoStates } from '../domain/derive.js';
 import { home, inbox, listProjects, milestoneDetail, projectTree, taskDetail, updates, type TreeMilestone, type TreeTask } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { search } from '../domain/search.js';
+import { searchAll } from '../domain/search-all.js';
+import { parseWhen } from '../domain/search-params.js';
 import { getSettings } from '../domain/settings.js';
 import type { Store } from '../domain/store.js';
 import { listTemplates } from '../domain/templates.js';
@@ -30,6 +32,7 @@ Every change you make is logged with your name and shown to the user.
 - Put loose ideas and side issues in the inbox with capture instead of creating tasks.
 - When dates slip, reschedule_task with a reason (cascade: true to push dependents).
 - Read cheaply: get_today, get_at_risk, get_project depth=tasks; get_task for one task's details.
+- search takes types, status, projects and when to narrow results.
 - Never archive unless the user asks.`;
 
 const REVIEW_NOTE = "waiting for the user's review — tell them it is ready to review, not that it is done";
@@ -207,7 +210,56 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       })),
   );
 
-  tool('search', 'Search projects, milestones, tasks, to-dos, attachments and inbox items by text.', { q: z.string().min(1) }, (a) => search(db, a.q));
+  tool(
+    'search',
+    'Search projects, milestones, tasks, to-dos, attachments and inbox items by text. Narrow it with types, projects, status, priority, done_by and when; any filter returns { total, hits }.',
+    {
+      q: z.string().min(1),
+      types: z.array(z.enum(['task', 'milestone', 'todo', 'project', 'attachment', 'inbox'])).optional(),
+      projects: z.array(z.string()).optional().describe('project slugs'),
+      status: z.array(z.enum(['open', 'review', 'done'])).optional(),
+      priority: z.array(z.enum(PRIORITY)).optional(),
+      done_by: z.array(z.enum(EXECUTOR)).optional(),
+      when: z.string().optional().describe('overdue, week, 2weeks or YYYY-MM-DD..YYYY-MM-DD'),
+      include_archived: z.boolean().optional(),
+      sort: z.enum(['relevance', 'due', 'start', 'updated', 'priority', 'name']).optional(),
+      limit: z.number().int().min(1).max(200).optional().describe('default 20'),
+    },
+    (a) => {
+      const filtered = a.types || a.projects || a.status || a.priority || a.done_by || a.when || a.include_archived !== undefined || a.sort || a.limit;
+      if (!filtered) return search(db, a.q).map((h) => ({ type: h.type, id: h.id, title: h.title, project: h.project, path: h.path }));
+      const r = searchAll(
+        db,
+        {
+          q: a.q,
+          types: a.types,
+          projects: a.projects,
+          status: a.status,
+          priority: a.priority,
+          doneBy: a.done_by,
+          when: a.when ? parseWhen(a.when) : undefined,
+          includeArchived: a.include_archived,
+          sort: a.sort,
+          limit: a.limit ?? 20,
+        },
+        today(),
+        getSettings(db).week_start === 'sun' ? 'sun' : 'mon',
+      );
+      return {
+        total: r.total,
+        hits: r.hits.map((h) => ({
+          type: h.type,
+          id: h.id,
+          title: h.title,
+          path: h.path,
+          ...(h.taskId ? { task_id: h.taskId } : {}),
+          ...(h.status ? { status: h.status } : {}),
+          ...(h.end ? { end: h.end } : {}),
+          ...(h.due ? { due: h.due } : {}),
+        })),
+      };
+    },
+  );
 
   tool(
     'create_project',

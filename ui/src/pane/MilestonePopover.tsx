@@ -10,6 +10,7 @@ import { ColourPicker } from '../ui/ColourPicker';
 import { START_AFTER_DUE } from './NewMilestone';
 import { addDays } from './dates';
 import './milestone-popover.css';
+import { useKeepInView } from '../ui/keepInView';
 
 export function suggestedDue(tree: ProjectTree | undefined): string {
   const tomorrow = addDays(today(), 1);
@@ -37,6 +38,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
   const busy = useRef(false);
   const pop = useRef<HTMLDivElement>(null);
+  useKeepInView(pop);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);

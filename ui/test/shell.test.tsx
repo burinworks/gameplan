@@ -46,7 +46,7 @@ function setup(path: string, extra: Record<string, unknown> = {}) {
   render(
     <QueryClientProvider client={qc}>
       <Router hook={hook}>
-        <Sidebar onSearch={() => {}} onNewProject={() => {}} />
+        <Sidebar onNewProject={() => {}} />
       </Router>
     </QueryClientProvider>,
   );
