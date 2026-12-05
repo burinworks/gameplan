@@ -180,6 +180,15 @@ mod tests {
         assert!(!opens_outside("x-apple.systempreferences:"));
     }
     #[test]
+    fn only_the_main_window_may_start_dragging() {
+        let caps: serde_json::Value = serde_json::from_str(include_str!("../capabilities/main-drag.json")).unwrap();
+        let perms = caps["permissions"].as_array().unwrap();
+        assert!(perms.iter().any(|p| p == "core:window:allow-start-dragging"));
+        assert_eq!(caps["windows"], serde_json::json!(["main"]));
+        let shared: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        assert!(!shared["permissions"].as_array().unwrap().iter().any(|p| p == "core:window:allow-start-dragging"));
+    }
+    #[test]
     fn engine_url_is_loopback_with_port() {
         assert_eq!(engine_url(4747), "http://127.0.0.1:4747/");
     }

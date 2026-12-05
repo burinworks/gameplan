@@ -41,6 +41,7 @@ export function Sidebar({ onSearch, onNewProject }: { onSearch: () => void; onNe
 
   return (
     <nav className="gp-sidebar" aria-label="Main">
+      <div className="gp-sidebar__drag" data-tauri-drag-region />
       <NavLink to={paths.home} icon="home" label="Home" active={loc === paths.home} />
       <button type="button" className="gp-nav" onClick={onSearch}>
         <Icon name="search" />
