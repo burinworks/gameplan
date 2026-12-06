@@ -269,7 +269,7 @@ export function Inbox() {
               </button>
               <div className="gp-inbox__actions">
                 {actions(it, 'row')}
-                <Button variant="icon" className="gp-inbox__dismiss" icon="trash" label="Dismiss" title="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
+                <Button variant="icon" className="gp-inbox__dismiss" icon="trash" label="Dismiss" tooltip="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
               </div>
             </li>
           ))}

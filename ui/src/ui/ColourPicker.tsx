@@ -4,6 +4,7 @@ import { PALETTE_GRID, type PaletteColour } from '../lib/palette';
 import './colour-picker.css';
 import { useKeepInView } from './keepInView';
 import { MOTION, skipNextExit, usePresence } from './motion';
+import { Tooltip } from './Tooltip';
 
 export interface ColourPickerProps {
   value: string;
@@ -89,17 +90,18 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
 
   return (
     <>
-      <button
-        ref={btn}
-        type="button"
-        className="gp-cp__btn"
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title="Change colour"
-        style={{ ['--swatch' as string]: value }}
-        onClick={toggle}
-      />
+      <Tooltip label="Change colour">
+        <button
+          ref={btn}
+          type="button"
+          className="gp-cp__btn"
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          style={{ ['--swatch' as string]: value }}
+          onClick={toggle}
+        />
+      </Tooltip>
       {presence.mounted &&
         pos &&
         createPortal(
@@ -109,19 +111,19 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
               {rows.map((row, r) => (
                 <div key={r} className="gp-cp__row" role="presentation">
                   {row.map((c, i) => (
-                    <button
-                      key={c.hex + c.name}
-                      type="button"
-                      role="radio"
-                      data-row={r}
-                      data-col={i}
-                      aria-checked={cur === c.hex.toLowerCase()}
-                      aria-label={c.name}
-                      title={c.name}
-                      className={c.hex === '#FFFFFF' ? 'gp-cp__swatch is-white' : 'gp-cp__swatch'}
-                      style={{ ['--swatch' as string]: c.hex }}
-                      onClick={() => pick(c.hex)}
-                    />
+                    <Tooltip key={c.hex + c.name} label={c.name}>
+                      <button
+                        type="button"
+                        role="radio"
+                        data-row={r}
+                        data-col={i}
+                        aria-checked={cur === c.hex.toLowerCase()}
+                        aria-label={c.name}
+                        className={c.hex === '#FFFFFF' ? 'gp-cp__swatch is-white' : 'gp-cp__swatch'}
+                        style={{ ['--swatch' as string]: c.hex }}
+                        onClick={() => pick(c.hex)}
+                      />
+                    </Tooltip>
                   ))}
                 </div>
               ))}

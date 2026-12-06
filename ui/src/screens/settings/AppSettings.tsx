@@ -7,7 +7,7 @@ import type { PublicSettings } from '../../api/types';
 import { DATE_FORMATS, errorLine, fmtAgo, fmtPattern, systemDatePattern } from '../../lib/format';
 import { applyTheme } from '../../theme';
 import { useDraft } from '../../lib/draft';
-import { Button, Field, Page, Segmented, Select, Sheet, Toggle } from '../../ui';
+import { Button, Field, Page, Segmented, Select, Sheet, Toggle, Tooltip } from '../../ui';
 import '../../ui/primitives.css';
 import { native } from '../../shell/native';
 import './settings.css';
@@ -256,20 +256,20 @@ export function AppSettings() {
               <SettingRow label="Accent" error={errors.accent}>
                 <span className="gp-set__swatches" role="radiogroup" aria-label="Accent">
                   {ACCENTS.map((a) => (
-                    <button
-                      key={a.hex}
-                      type="button"
-                      role="radio"
-                      aria-checked={s.accent.toLowerCase() === a.hex.toLowerCase()}
-                      aria-label={a.name}
-                      title={a.name}
-                      className="gp-set__accent"
-                      style={{ background: a.hex, color: a.hex }}
-                      onClick={() => {
-                        theme({ accent: a.hex });
-                        set('accent', a.hex);
-                      }}
-                    />
+                    <Tooltip key={a.hex} label={a.name}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={s.accent.toLowerCase() === a.hex.toLowerCase()}
+                        aria-label={a.name}
+                        className="gp-set__accent"
+                        style={{ background: a.hex, color: a.hex }}
+                        onClick={() => {
+                          theme({ accent: a.hex });
+                          set('accent', a.hex);
+                        }}
+                      />
+                    </Tooltip>
                   ))}
                 </span>
               </SettingRow>

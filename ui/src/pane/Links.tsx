@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useAttach, useDetach, useUpdateAttachment } from '../api/hooks';
 import type { Attachment } from '../api/types';
 import { fmtActor } from '../lib/format';
-import { Chip, Icon, Undo, type IconName } from '../ui';
+import { Chip, Icon, Tooltip, Undo, type IconName } from '../ui';
 import { PaneIcon } from './icons';
 
 const ICON: Record<Attachment['kind'], IconName> = { commit: 'commit', pr: 'pr', file: 'file', link: 'link', note: 'file', ticket: 'ticket' };
@@ -124,12 +124,16 @@ export function Links({ items, editable, noun = 'Link', label }: { items: Attach
             {a.kind === 'pr' && a.state && !editable && <Chip tone={a.state === 'merged' ? 'ok' : 'neutral'}>{a.state}</Chip>}
             {editable && (
               <span className="gp-links__acts">
-                <button type="button" className="gp-links__act" aria-label={`Edit ${label}`} title="Edit" onClick={() => setEditing(a.id)}>
-                  <PaneIcon name="pencil" size={12} />
-                </button>
-                <button type="button" className="gp-links__act" aria-label={`Remove ${label}`} title="Remove" onClick={() => setPending((p) => [...p, a.id])}>
-                  <PaneIcon name="trash" size={12} />
-                </button>
+                <Tooltip label="Edit">
+                  <button type="button" className="gp-links__act" aria-label={`Edit ${label}`} onClick={() => setEditing(a.id)}>
+                    <PaneIcon name="pencil" size={12} />
+                  </button>
+                </Tooltip>
+                <Tooltip label="Remove">
+                  <button type="button" className="gp-links__act" aria-label={`Remove ${label}`} onClick={() => setPending((p) => [...p, a.id])}>
+                    <PaneIcon name="trash" size={12} />
+                  </button>
+                </Tooltip>
               </span>
             )}
           </li>
