@@ -211,6 +211,23 @@ describe('mcp work features', () => {
     const p = await call('create_project', { name: 'Spring launch', template: 'launch', start_date: '2027-03-01' });
     expect(p.data.milestones).toBe(4);
   });
+
+  it('capture accepts multiline text up to 20000 characters', async () => {
+    const { call } = await connect();
+    const r = await call('capture', { text: 'one\ntwo' });
+    expect((await call('get_inbox')).data.items.find((i: { id: string }) => i.id === r.data.id)).toMatchObject({ text: 'one\ntwo', title: 'one', lines: 2 });
+    expect((await call('capture', { text: 'x'.repeat(20000) })).isError).toBe(false);
+    expect((await call('capture', { text: 'x'.repeat(20001) })).isError).toBe(true);
+  });
+
+  it('triage of a multiline item as task without title fails with a clear message', async () => {
+    const { call, msId } = await connect();
+    const c = await call('capture', { text: 'a\nb' });
+    const r = await call('triage', { item_id: c.data.id, as: 'task', milestone_id: msId });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch('a multiline item needs a title');
+    expect((await call('triage', { item_id: c.data.id, as: 'task', milestone_id: msId, title: 'b' })).isError).toBe(false);
+  });
 });
 
 describe('mcp token', () => {
