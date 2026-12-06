@@ -229,7 +229,7 @@ export function Inbox() {
                   <span className="gp-inbox__body" dir="auto" title={it.title}>
                     {it.title}
                   </span>
-                  {it.lines > 1 && <span className="gp-inbox__more">{it.lines - 1} more lines</span>}
+                  {it.lines > 1 && <span className="gp-inbox__more">{it.lines - 1} more {it.lines === 2 ? 'line' : 'lines'}</span>}
                 </span>
                 <span className="gp-inbox__meta">{fmtActorAt(it.by, it.at, now)}</span>
               </div>

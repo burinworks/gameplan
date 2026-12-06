@@ -202,6 +202,11 @@ describe('Inbox', () => {
       expect(screen.getAllByRole('button', { name: 'Add as to-dos' })).toHaveLength(1);
     });
 
+    it('one extra line is singular', async () => {
+      setup({}, [{ ...multiItem, text: 'Plan\na', lines: 2 }]);
+      expect(await screen.findByText('1 more line')).toBeInTheDocument();
+    });
+
     it('RTL first line keeps dir=auto', async () => {
       setup({}, [{ ...multiItem, text: 'שלום\nhello', title: 'שלום', lines: 2 }]);
       expect(await screen.findByText('שלום')).toHaveAttribute('dir', 'auto');

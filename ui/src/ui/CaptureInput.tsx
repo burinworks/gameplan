@@ -119,7 +119,7 @@ export function CaptureInput({
             }
           }}
         />
-        {!tall && extra > 0 && <span className="gp-capture__more">+{extra} lines</span>}
+        {!tall && extra > 0 && <span className="gp-capture__more">+{extra} {extra === 1 ? 'line' : 'lines'}</span>}
         {trailing}
         {!trailing && !multiline && !blank && (
           <button type="button" className="gp-capture__hint" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={onSubmit}>

@@ -75,6 +75,11 @@ describe('CaptureInput', () => {
     expect(screen.queryByText('+2 lines')).toBeNull();
   });
 
+  it('one extra line is singular in the badge', () => {
+    render(<Harness initial={'a\nb'} />);
+    expect(screen.getByText('+1 line')).toBeInTheDocument();
+  });
+
   it('Esc blurs the expanded box', async () => {
     const user = userEvent.setup();
     render(<Harness initial={'a\nb'} />);

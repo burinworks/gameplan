@@ -29,6 +29,8 @@ export function TaskForm({
   autoFocus,
   body,
   datesRequired = true,
+  titlePlaceholder,
+  belowTitle,
 }: {
   label: string;
   header: ReactNode;
@@ -47,6 +49,8 @@ export function TaskForm({
   autoFocus?: boolean;
   body?: ReactNode;
   datesRequired?: boolean;
+  titlePlaceholder?: string;
+  belowTitle?: ReactNode;
 }) {
   const { start, end } = v;
   const moveStart = (s: string) => onChange({ start: s, end: start && end ? addDays(s, lengthDays(start, end) - 1) : end || s });
@@ -76,6 +80,7 @@ export function TaskForm({
           <TitleField
             value={v.title}
             autoFocus={autoFocus}
+            placeholder={titlePlaceholder}
             onChange={(title) => onChange({ title })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
@@ -84,6 +89,7 @@ export function TaskForm({
               }
             }}
           />
+          {belowTitle}
 
           <section className="gp-tp__grid" aria-label="Details">
             <Row label="Milestone">

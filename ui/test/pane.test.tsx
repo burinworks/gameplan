@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { Router, useSearch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { today } from '../src/app/today';
 import { addDays } from '../src/pane/dates';
@@ -664,6 +665,45 @@ const grp = (name: string) => within(screen.getByRole('group', { name }));
 
 describe('NewTask', () => {
   const routes = { '/api/projects/acme': projectTree(), 'POST /api/milestones/m1/tasks': treeTask({ id: 'tNew' }), 'POST /api/inbox/i1/triage': { item: {}, created: { entity: 'task', id: 'tInbox' } } };
+
+  const inboxOf = (items: unknown[]) => ({ count: items.length, items });
+  const NOW = new Date().toISOString();
+
+  it('multiline inbox item: empty title, Context filled, chips set the title', async () => {
+    const user = userEvent.setup();
+    const long = 'x'.repeat(70);
+    const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" inboxId="i1" />, {
+      ...routes,
+      '/api/inbox': inboxOf([{ id: 'i1', text: `Idea\nSecond line\n${long}\nd\ne\nf`, title: 'Idea', lines: 6, by: 'you', at: NOW }]),
+    });
+    const title = await screen.findByPlaceholderText('Pick a title');
+    expect(title).toHaveValue('');
+    expect(title).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Context' })).toHaveTextContent('IdeaSecond line'));
+    expect(screen.getByRole('button', { name: 'Create task' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'e' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'f' })).toBeNull();
+    expect(screen.getByRole('button', { name: `${'x'.repeat(60)}…` })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `${'x'.repeat(60)}…` }));
+    expect(title).toHaveValue(long);
+    await user.click(screen.getByRole('button', { name: 'Second line' }));
+    expect(title).toHaveValue('Second line');
+    expect(screen.getByRole('button', { name: 'Create task' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Create task' }));
+    await waitFor(() =>
+      expect(bodies(fetchMock, 'POST', '/api/inbox/i1/triage')[0]).toMatchObject({ as: 'task', task: { title: 'Second line', description: expect.stringContaining('Idea\n\nSecond line') } }),
+    );
+  });
+
+  it('single-line item behaves as today', async () => {
+    mount(<NewTask slug="acme" milestoneId="m1" inboxId="i1" title="Buy milk" />, {
+      ...routes,
+      '/api/inbox': inboxOf([{ id: 'i1', text: 'Buy milk', title: 'Buy milk', lines: 1, by: 'you', at: NOW }]),
+    });
+    expect(await screen.findByDisplayValue('Buy milk')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Buy milk' })).toBeNull();
+    expect(screen.queryByPlaceholderText('Pick a title')).toBeNull();
+  });
 
   it('dates default to tomorrow, one day long, never empty', () => {
     mount(<NewTask slug="acme" milestoneId="m1" />, routes);
