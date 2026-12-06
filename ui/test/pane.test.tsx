@@ -139,7 +139,7 @@ describe('TaskPane', () => {
       expect(screen.getByText('One')).toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: 'Entry actions' })[1]!);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      expect(screen.getByText('Entry deleted')).toBeInTheDocument();
+      expect(document.querySelector('.gp-toast[data-state="open"]')).toHaveTextContent('Entry deleted');
       expect(bodies(fetchMock, 'DELETE', '/api/log/l2')).toEqual([]);
       act(() => {
         vi.advanceTimersByTime(6100);

@@ -742,7 +742,21 @@
   font-size: var(--gp-fs-body);
   line-height: var(--gp-lh-body);
   pointer-events: auto;
-  animation: gp-toast-in var(--gp-pane) both;
+  transition:
+    opacity var(--gp-d-3) var(--gp-ease-out),
+    transform var(--gp-d-3) var(--gp-ease-out);
+}
+@starting-style {
+  .gp-toast {
+    opacity: 0;
+    transform: translateY(calc(8px * var(--gp-shift)));
+  }
+}
+.gp-toast[data-state='closing'] {
+  opacity: 0;
+  transform: translateY(calc(4px * var(--gp-shift)));
+  transition-duration: var(--gp-d-2);
+  pointer-events: none;
 }
 .gp-toast--error {
   box-shadow: var(--gp-shadow-sheet), inset 0 0 0 1px color-mix(in srgb, var(--gp-risk) 35%, transparent);
@@ -805,17 +819,6 @@
 .gp-toast__close:focus-visible {
   outline: none;
   box-shadow: var(--gp-focus);
-}
-@keyframes gp-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--gp-s8));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gp-toast {
-    animation: none;
-  }
 }
 
 .gp-select {

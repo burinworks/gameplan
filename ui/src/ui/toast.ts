@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { MOTION } from './motion';
 
 export const TOAST_MS = 6000;
 export const TOAST_MAX = 3;
@@ -18,12 +19,14 @@ export interface Toast {
   kind: ToastKind;
   message: string;
   action?: { label: string; onClick: () => void };
+  leaving: boolean;
 }
 
 interface Entry extends Toast {
   duration: number;
   onExpire?: () => void;
   timer?: ReturnType<typeof setTimeout>;
+  gone?: ReturnType<typeof setTimeout>;
   endsAt: number;
   left: number;
 }
@@ -35,7 +38,7 @@ let paused = false;
 const subs = new Set<() => void>();
 
 function publish() {
-  snapshot = entries.map(({ id, kind, message, action }) => ({ id, kind, message, action }));
+  snapshot = entries.map(({ id, kind, message, action, leaving }) => ({ id, kind, message, action, leaving }));
   subs.forEach((f) => f());
 }
 
@@ -52,23 +55,37 @@ export function toast(input: ToastInput): number {
   if (!input.action) {
     const same = entries.find((e) => !e.action && e.kind === kind && e.message === input.message);
     if (same) {
+      if (same.leaving) {
+        clearTimeout(same.gone);
+        same.leaving = false;
+        same.onExpire = input.onExpire;
+        publish();
+      }
       arm(same, duration);
       return same.id;
     }
   }
-  const e: Entry = { id: nextId++, kind, message: input.message, action: input.action, duration, onExpire: input.onExpire, endsAt: 0, left: duration };
+  const e: Entry = { id: nextId++, kind, message: input.message, action: input.action, leaving: false, duration, onExpire: input.onExpire, endsAt: 0, left: duration };
   entries = [...entries, e];
   arm(e, duration);
-  while (entries.length > TOAST_MAX) dismissToast(entries[0]!.id);
+  let live = entries.filter((x) => !x.leaving);
+  while (live.length > TOAST_MAX) {
+    dismissToast(live[0]!.id);
+    live = entries.filter((x) => !x.leaving);
+  }
   publish();
   return e.id;
 }
 
 function remove(id: number): Entry | undefined {
   const e = entries.find((x) => x.id === id);
-  if (!e) return undefined;
+  if (!e || e.leaving) return undefined;
   clearTimeout(e.timer);
-  entries = entries.filter((x) => x.id !== id);
+  e.leaving = true;
+  e.gone = setTimeout(() => {
+    entries = entries.filter((x) => x !== e);
+    publish();
+  }, MOTION.d2);
   publish();
   return e;
 }
@@ -82,7 +99,7 @@ export function actOnToast(id: number): void {
 }
 
 export function clearErrorToasts(): void {
-  for (const e of entries.filter((x) => x.kind === 'error')) dismissToast(e.id);
+  for (const e of entries.filter((x) => x.kind === 'error' && !x.leaving)) dismissToast(e.id);
 }
 
 export function pauseToasts(): void {
@@ -97,11 +114,14 @@ export function pauseToasts(): void {
 export function resumeToasts(): void {
   if (!paused) return;
   paused = false;
-  for (const e of entries) arm(e, e.left);
+  for (const e of entries) if (!e.leaving) arm(e, e.left);
 }
 
 export function resetToasts(): void {
-  for (const e of entries) clearTimeout(e.timer);
+  for (const e of entries) {
+    clearTimeout(e.timer);
+    clearTimeout(e.gone);
+  }
   entries = [];
   paused = false;
   publish();
@@ -113,5 +133,5 @@ function subscribe(f: () => void) {
 }
 export const useToasts = (): Toast[] => useSyncExternalStore(subscribe, () => snapshot);
 
-export const latestError = (): string | null => [...snapshot].reverse().find((t) => t.kind === 'error')?.message ?? null;
+export const latestError = (): string | null => [...snapshot].reverse().find((t) => t.kind === 'error' && !t.leaving)?.message ?? null;
 export const useLatestError = (): string | null => useSyncExternalStore(subscribe, latestError);

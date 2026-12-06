@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setErrorLine } from '../src/api/hooks';
 import { Toaster } from '../src/ui/Toaster';
 import { Undo } from '../src/ui/Undo';
-import { TOAST_MS, toast } from '../src/ui/toast';
+import { MOTION } from '../src/ui/motion';
+import { TOAST_MS, dismissToast, toast, useToasts } from '../src/ui/toast';
 
 describe('toasts', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -14,6 +15,8 @@ describe('toasts', () => {
     act(() => setErrorLine('Would create a loop'));
     expect(screen.getByRole('alert')).toHaveTextContent('Would create a loop');
     act(() => vi.advanceTimersByTime(TOAST_MS));
+    expect(screen.getByRole('alert').closest('.gp-toast')).toHaveAttribute('data-state', 'closing');
+    act(() => vi.advanceTimersByTime(MOTION.d2));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -31,8 +34,9 @@ describe('toasts', () => {
     render(<Toaster />);
     act(() => void toast({ message: 'Saved', onExpire }));
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(screen.queryByText('Saved')).toBeNull();
     expect(onExpire).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(MOTION.d2));
+    expect(screen.queryByText('Saved')).toBeNull();
   });
 
   it('pressing the action runs it and not onExpire', () => {
@@ -55,6 +59,7 @@ describe('toasts', () => {
       toast({ message: 'three' });
       toast({ message: 'four' });
     });
+    act(() => vi.advanceTimersByTime(MOTION.d2));
     expect(screen.queryByText('one')).toBeNull();
     expect(screen.getByText('four')).toBeInTheDocument();
     expect(first).toHaveBeenCalledTimes(1);
@@ -68,7 +73,7 @@ describe('toasts', () => {
     act(() => vi.advanceTimersByTime(TOAST_MS * 2));
     expect(screen.getByText('Hold me')).toBeInTheDocument();
     fireEvent.mouseLeave(screen.getByLabelText('Notifications'));
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => vi.advanceTimersByTime(1000 + MOTION.d2));
     expect(screen.queryByText('Hold me')).toBeNull();
   });
 
@@ -80,5 +85,38 @@ describe('toasts', () => {
     expect(screen.getByText('Entry deleted')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(TOAST_MS));
     expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+  it('a dismissed toast leaves, then goes', () => {
+    render(<Toaster />);
+    let id = 0;
+    act(() => void (id = toast({ message: 'Bye' })));
+    act(() => dismissToast(id));
+    expect(screen.getByText('Bye').closest('.gp-toast')).toHaveAttribute('data-state', 'closing');
+    act(() => vi.advanceTimersByTime(MOTION.d2 - 1));
+    expect(screen.getByText('Bye')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Bye')).toBeNull();
+  });
+
+  it('the same toast while it leaves comes back instead of stacking', () => {
+    let list: ReturnType<typeof useToasts> = [];
+    function Spy() {
+      list = useToasts();
+      return null;
+    }
+    render(
+      <>
+        <Toaster />
+        <Spy />
+      </>,
+    );
+    let id = 0;
+    act(() => void (id = toast({ message: 'Saved' })));
+    act(() => dismissToast(id));
+    act(() => void toast({ message: 'Saved' }));
+    expect(list).toHaveLength(1);
+    expect(list[0]!.leaving).toBe(false);
+    act(() => vi.advanceTimersByTime(MOTION.d2 * 2));
+    expect(screen.getByText('Saved').closest('.gp-toast')).toHaveAttribute('data-state', 'open');
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useCaptureField } from '../lib/useCaptureField';
 import { CaptureInput } from '../ui/CaptureInput';
 import { Icon } from '../ui/Icon';
+import { MOTION, usePresence } from '../ui/motion';
 import './top-bar.css';
 
 export const ADDED_MS = 4000;
@@ -45,8 +46,12 @@ function CaptureControl() {
   };
 
   const inside = narrow && note !== null;
+  const outside = usePresence(note !== null && !inside, MOTION.d1);
+  const lastNote = useRef(note);
+  if (note) lastNote.current = note;
+  const shown = note ?? lastNote.current;
   const noteBody =
-    note?.kind === 'removed' ? (
+    shown?.kind === 'removed' ? (
       <span className="gp-topbar__notetext">Removed</span>
     ) : (
       <>
@@ -62,8 +67,8 @@ function CaptureControl() {
 
   return (
     <>
-      {note && !inside && (
-        <div className="gp-topbar__note" role="status">
+      {outside.mounted && !inside && (
+        <div className="gp-topbar__note" role="status" data-state={outside.state}>
           {noteBody}
         </div>
       )}
