@@ -86,3 +86,20 @@ test('tooltips: the first waits, a neighbour shows at once', async ({ page, engi
   await expect(tip).toHaveCount(1);
   expect(await tip.getAttribute('data-instant')).toBe('');
 });
+
+test('inbox row menus are not clipped by the row', async ({ page, engine }) => {
+  await page.goto(`${engine.baseURL}/inbox`);
+  const row = page.locator('.gp-inbox__row').first();
+  for (const name of ['Make task', 'Add as to-do']) {
+    await row.getByRole('button', { name }).click();
+    const menu = page.locator('.gp-inbox__menu');
+    await expect(menu).toBeVisible();
+    const box = (await menu.boundingBox())!;
+    const rowBox = (await row.boundingBox())!;
+    expect(box.y + box.height).toBeGreaterThan(rowBox.y + rowBox.height + 20);
+    const hit = await page.evaluate(([x, y]: number[]) => !!document.elementFromPoint(x!, y!)?.closest('.gp-inbox__menu'), [box.x + box.width / 2, box.y + box.height - 8]);
+    expect(hit).toBe(true);
+    await page.getByRole('heading', { level: 1 }).click();
+    await expect(menu).toHaveCount(0);
+  }
+});

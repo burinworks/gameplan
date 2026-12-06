@@ -1193,6 +1193,8 @@
 }
 .gp-leave__clip {
   min-height: 0;
+}
+.gp-leave[data-state='closing'] .gp-leave__clip {
   overflow: hidden;
 }
 @starting-style {
