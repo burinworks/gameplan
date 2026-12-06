@@ -175,7 +175,7 @@
   flex: none;
   display: inline-flex;
   color: var(--gp-text3);
-  transition: transform var(--gp-fast);
+  transition: transform var(--gp-d-2) var(--gp-ease-in-out);
 }
 .pl-group__chev.is-closed {
   transform: rotate(-90deg);
@@ -327,4 +327,10 @@
   padding: var(--gp-s8) var(--gp-s16);
   color: var(--gp-text2);
   font-size: var(--gp-fs-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-group__chev {
+    transition: none;
+  }
 }

@@ -78,7 +78,38 @@ describe('Inbox', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(posts(fetchFn)).toContainEqual(['/api/inbox/i1/triage', { as: 'dismiss' }]));
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
-    expect(screen.queryByText('Call the landlord about the lease')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Call the landlord about the lease')).not.toBeInTheDocument());
+  });
+
+  it('a dismissed row fades and collapses, then goes', async () => {
+    setup();
+    const row = (await screen.findByText('Call the landlord about the lease')).closest('li')!;
+    expect(row).toHaveAttribute('data-state', 'open');
+    await userEvent.click(within(row).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(row).toHaveAttribute('data-state', 'closing'));
+    expect(row).toHaveAttribute('inert');
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+  });
+
+  it('d dismisses with the same row exit, and arrows skip the leaving row', async () => {
+    setup();
+    await screen.findAllByRole('listitem');
+    await userEvent.keyboard('{ArrowDown}d');
+    const row = screen.getByText('Call the landlord about the lease').closest('li')!;
+    await waitFor(() => expect(row).toHaveAttribute('data-state', 'closing'));
+    await userEvent.keyboard('{ArrowDown}');
+    expect(row).not.toHaveAttribute('aria-current');
+  });
+
+  it('a captured item eases in; rows there on load do not', async () => {
+    let items = [...inboxItems];
+    const added = { id: 'i9', text: 'Buy stamps', title: 'Buy stamps', lines: 1, by: 'you', at: new Date().toISOString() };
+    setup({ '/api/inbox': () => inboxPayload(items), 'POST /api/inbox': () => ((items = [added, ...items]), added) });
+    const rows = await screen.findAllByRole('listitem');
+    for (const r of rows) expect(r).toHaveAttribute('data-state', 'open');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Capture' }), 'Buy stamps{Enter}');
+    const fresh = (await screen.findByText('Buy stamps')).closest('li')!;
+    expect(fresh).toHaveAttribute('data-state', 'new');
   });
 
   it('adds as a to-do to a searched task', async () => {

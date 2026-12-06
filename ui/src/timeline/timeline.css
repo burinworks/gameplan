@@ -217,7 +217,7 @@
   flex: none;
   display: inline-flex;
   color: var(--gp-text3);
-  transition: transform var(--gp-fast);
+  transition: transform var(--gp-d-2) var(--gp-ease-in-out);
 }
 .tl-chev.is-open {
   transform: rotate(90deg);

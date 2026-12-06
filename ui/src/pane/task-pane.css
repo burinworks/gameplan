@@ -455,6 +455,41 @@ textarea.gp-pane__input {
 .gp-todos__list.is-settling .gp-todo {
   transition: none;
 }
+.gp-todo[data-state='new'] {
+  transition:
+    opacity var(--gp-d-2) var(--gp-ease-out),
+    transform var(--gp-d-2) var(--gp-ease-out);
+}
+@starting-style {
+  .gp-todo[data-state='new'] {
+    opacity: 0;
+    transform: translateY(calc(-4px * var(--gp-shift)));
+  }
+}
+.gp-todo[data-state='closing'] {
+  overflow: hidden;
+  pointer-events: none;
+  animation:
+    gp-todo-fade var(--gp-d-1) ease forwards,
+    gp-todo-collapse var(--gp-d-2) var(--gp-ease-out) var(--gp-d-1) forwards;
+}
+@keyframes gp-todo-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes gp-todo-collapse {
+  from {
+    height: var(--gp-rowH);
+    min-height: 0;
+    opacity: 0;
+  }
+  to {
+    height: 0;
+    min-height: 0;
+    opacity: 0;
+  }
+}
 .gp-todos__gap {
   flex: none;
   height: 1px;

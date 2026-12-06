@@ -73,12 +73,24 @@ describe('useLeavingList', () => {
     expect(ids(result.current)).toEqual(['a:open', 'b:open']);
   });
 
-  it('adds new then open', () => {
+  it('an added row is new until the list changes again', () => {
     const { result, rerender } = renderHook(({ items }) => useLeavingList(items, key, 280), { initialProps: { items: [{ id: 'a' }] } });
     rerender({ items: [{ id: 'n' }, { id: 'a' }] });
     expect(ids(result.current)).toEqual(['n:new', 'a:open']);
     rerender({ items: [{ id: 'n' }, { id: 'a' }] });
-    expect(ids(result.current)).toEqual(['n:open', 'a:open']);
+    expect(ids(result.current)).toEqual(['n:new', 'a:open']);
+    rerender({ items: [{ id: 'm' }, { id: 'n' }, { id: 'a' }] });
+    expect(ids(result.current)).toEqual(['m:new', 'n:open', 'a:open']);
+  });
+
+  it('nothing is new until the list is ready', () => {
+    const { result, rerender } = renderHook(({ items, ready }) => useLeavingList(items, key, 280, ready), {
+      initialProps: { items: [] as It[], ready: false },
+    });
+    rerender({ items: [{ id: 'a' }], ready: true });
+    expect(ids(result.current)).toEqual(['a:open']);
+    rerender({ items: [{ id: 'b' }, { id: 'a' }], ready: true });
+    expect(ids(result.current)).toEqual(['b:new', 'a:open']);
   });
 
   it('keeps a removed row in place while it closes', () => {

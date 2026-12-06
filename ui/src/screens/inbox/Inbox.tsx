@@ -8,7 +8,7 @@ import { useShortcut } from '../../app/shortcuts';
 import { fmtActor, fmtStamp } from '../../lib/format';
 import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
 import { useCaptureField } from '../../lib/useCaptureField';
-import { Button, CaptureInput, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
+import { Button, CaptureInput, EmptyState, Field, MOTION, Page, Swatch, Undo, useLeavingList } from '../../ui';
 import { InboxPeek } from './InboxPeek';
 import './inbox.css';
 import { useKeepInView } from '../../ui/keepInView';
@@ -127,6 +127,7 @@ export function Inbox() {
   const prefs = useDateTimePrefs();
 
   const items = useMemo(() => (inbox.data?.items ?? []).filter((i) => !gone.has(i.id)), [inbox.data, gone]);
+  const rows = useLeavingList(items, (i) => i.id, MOTION.d1 + MOTION.d2, !inbox.isPending);
   const now = new Date();
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['inbox'] });
@@ -247,7 +248,7 @@ export function Inbox() {
         />
       </div>
       {undo && <Undo key={undo.id} message={undo.message} onUndo={onUndo} onExpire={() => setUndo(null)} />}
-      {items.length === 0 && !inbox.isPending ? (
+      {rows.length === 0 && !inbox.isPending ? (
         <EmptyState
           icon="inbox"
           title="Inbox is empty"
@@ -256,20 +257,24 @@ export function Inbox() {
         />
       ) : (
         <ul className="gp-inbox__list">
-          {items.map((it) => (
-            <li key={it.id} id={`gp-inbox-${it.id}`} className={`gp-inbox__row${it.id === selId ? ' is-selected' : ''}${open?.id === it.id ? ' is-open' : ''}`} aria-current={it.id === selId || undefined}>
-              <button type="button" className="gp-inbox__text" onClick={() => setPeekId(it.id)}>
-                <span className="gp-inbox__title">
-                  <span className="gp-inbox__body" dir="auto" title={it.title}>
-                    {it.title}
-                  </span>
-                  {it.lines > 1 && <span className="gp-inbox__more">{it.lines - 1} more {it.lines === 2 ? 'line' : 'lines'}</span>}
-                </span>
-                <span className="gp-inbox__meta">{`${fmtActor(it.by)} · ${fmtStamp(it.at, now, prefs)}`}</span>
-              </button>
-              <div className="gp-inbox__actions">
-                {actions(it, 'row')}
-                <Button variant="icon" className="gp-inbox__dismiss" icon="trash" label="Dismiss" tooltip="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
+          {rows.map(({ item: it, state }) => (
+            <li key={it.id} className="gp-leave" data-state={state} inert={state === 'closing' || undefined} aria-current={it.id === selId || undefined}>
+              <div className="gp-leave__clip">
+                <div id={`gp-inbox-${it.id}`} className={`gp-inbox__row${it.id === selId ? ' is-selected' : ''}${open?.id === it.id ? ' is-open' : ''}`}>
+                  <button type="button" className="gp-inbox__text" onClick={() => setPeekId(it.id)}>
+                    <span className="gp-inbox__title">
+                      <span className="gp-inbox__body" dir="auto" title={it.title}>
+                        {it.title}
+                      </span>
+                      {it.lines > 1 && <span className="gp-inbox__more">{it.lines - 1} more {it.lines === 2 ? 'line' : 'lines'}</span>}
+                    </span>
+                    <span className="gp-inbox__meta">{`${fmtActor(it.by)} · ${fmtStamp(it.at, now, prefs)}`}</span>
+                  </button>
+                  <div className="gp-inbox__actions">
+                    {actions(it, 'row')}
+                    <Button variant="icon" className="gp-inbox__dismiss" icon="trash" label="Dismiss" tooltip="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
+                  </div>
+                </div>
               </div>
             </li>
           ))}

@@ -1232,6 +1232,46 @@ describe('Task pane: edit mode, durations, deliverables, to-do menu, log (QA rou
     }
   });
 
+  it('a removed to-do fades and collapses; Undo brings it back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos: [todo({ id: 'd1', title: 'First' }), todo({ id: 'd2', title: 'Second', ord: 1 })] }));
+      fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+      const li = () => document.querySelector('[data-todo="d1"], [data-todo-leaving="d1"]');
+      expect(li()).toHaveAttribute('data-state', 'open');
+      fireEvent.click(screen.getAllByRole('button', { name: 'To-do actions' })[0]!);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      expect(li()).toHaveAttribute('data-state', 'closing');
+      act(() => void vi.advanceTimersByTime(MOTION.d1 + MOTION.d2));
+      expect(li()).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(li()).toHaveAttribute('data-state', 'open');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a new to-do eases in; the ones there on open do not', async () => {
+    let todos = [todo({ id: 'd1', title: 'First' })];
+    const detail = () => taskDetail({ todos });
+    const { qc, fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes(),
+      '/api/tasks/t1': () => detail(),
+      'POST /api/tasks/t1/todos': () => {
+        todos = [...todos, todo({ id: 'd9', title: 'Fresh', ord: 1 })];
+        return [todos[1]];
+      },
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    expect(document.querySelector('[data-todo="d1"]')).toHaveAttribute('data-state', 'open');
+    const add = screen.getByRole('textbox', { name: /to-do/i });
+    fireEvent.change(add, { target: { value: 'Fresh' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toHaveLength(1));
+    await act(() => qc.invalidateQueries());
+    await waitFor(() => expect(document.querySelector('[data-todo="d9"]')).toHaveAttribute('data-state', 'new'));
+  });
+
   it('box-shadow rings use tokens, not raw widths', () => {
     const css = readFileSync('ui/src/pane/task-pane.css', 'utf8');
     expect(css).toContain('box-shadow');

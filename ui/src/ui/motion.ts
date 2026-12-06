@@ -71,16 +71,20 @@ interface LeaveRow<T> {
   state: LeaveState;
 }
 
-export function useLeavingList<T>(items: T[], key: (t: T) => string, exitMs: number): { item: T; state: LeaveState }[] {
+export function useLeavingList<T>(items: T[], key: (t: T) => string, exitMs: number, ready = true): { item: T; state: LeaveState }[] {
   const committed = useRef<LeaveRow<T>[] | null>(null);
+  const committedSig = useRef('');
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [, force] = useReducer((n: number) => n + 1, 0);
 
-  const prev = committed.current;
-  const seen = new Set(prev?.map((r) => r.key));
+  const prev = ready ? committed.current : null;
+  const sig = items.map(key).join('\u0000');
+  const before = new Map(prev?.map((r) => [r.key, r.state]));
   const rows: LeaveRow<T>[] = items.map((item) => {
     const k = key(item);
-    return { key: k, item, state: prev && !seen.has(k) ? 'new' : 'open' };
+    const was = before.get(k);
+    const state: LeaveState = !prev ? 'open' : was === undefined ? 'new' : was === 'new' && sig === committedSig.current ? 'new' : 'open';
+    return { key: k, item, state };
   });
   if (prev) {
     const present = new Set(rows.map((r) => r.key));
@@ -95,7 +99,12 @@ export function useLeavingList<T>(items: T[], key: (t: T) => string, exitMs: num
   }
 
   useLayoutEffect(() => {
+    if (!ready) {
+      committed.current = null;
+      return;
+    }
     committed.current = rows;
+    committedSig.current = sig;
     const closing = new Set(rows.filter((r) => r.state === 'closing').map((r) => r.key));
     for (const [k, t] of timers.current) {
       if (!closing.has(k)) {
