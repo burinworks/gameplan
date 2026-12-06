@@ -12,9 +12,25 @@ export function fitOffset(r: { left: number; right: number; top: number; bottom:
   return { dx, dy };
 }
 
+export function layoutRect(el: HTMLElement): { left: number; right: number; top: number; bottom: number } {
+  const r = el.getBoundingClientRect();
+  const cs = getComputedStyle(el);
+  const m = /^matrix\(([^,]+), [^,]+, [^,]+, ([^,]+),/.exec(cs.transform);
+  const sx = m ? parseFloat(m[1]!) : 1;
+  const sy = m ? parseFloat(m[2]!) : 1;
+  if (!sx || !sy || (sx === 1 && sy === 1)) return r;
+  const [ox = 0, oy = 0] = cs.transformOrigin.split(' ').map(parseFloat);
+  const w = r.width / sx;
+  const h = r.height / sy;
+  const px = (v: number) => Math.round(v * 100) / 100;
+  const left = px(r.left - ox * (1 - sx));
+  const top = px(r.top - oy * (1 - sy));
+  return { left, top, right: px(left + w), bottom: px(top + h) };
+}
+
 export function keepInView(el: HTMLElement): void {
   el.style.translate = '';
-  const { dx, dy } = fitOffset(el.getBoundingClientRect(), document.documentElement.clientWidth || window.innerWidth, window.innerHeight);
+  const { dx, dy } = fitOffset(layoutRect(el), document.documentElement.clientWidth || window.innerWidth, window.innerHeight);
   el.style.translate = dx || dy ? `${dx}px ${dy}px` : '';
 }
 

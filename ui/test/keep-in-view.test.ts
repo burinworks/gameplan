@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitOffset } from '../src/ui/keepInView';
+import { fitOffset, layoutRect } from '../src/ui/keepInView';
 
 describe('fitOffset', () => {
   it('leaves a panel that fits alone', () => {
@@ -13,5 +13,21 @@ describe('fitOffset', () => {
   });
   it('a panel wider than the window keeps its left edge in view', () => {
     expect(fitOffset({ left: -10, right: 1200, top: 0, bottom: 100 }, 1000, 800).dx).toBe(18);
+  });
+});
+
+describe('layoutRect', () => {
+  it('undoes a scale around the transform origin', () => {
+    const el = document.createElement('div');
+    el.getBoundingClientRect = () => ({ left: 6, top: 50, right: 200, bottom: 147, width: 194, height: 97, x: 6, y: 50, toJSON: () => ({}) });
+    el.style.transformOrigin = '200px 0px';
+    el.style.transform = 'matrix(0.97, 0, 0, 0.97, 0, 0)';
+    document.body.appendChild(el);
+    const r = layoutRect(el);
+    expect(r.left).toBeCloseTo(0);
+    expect(r.right).toBeCloseTo(200);
+    expect(r.top).toBeCloseTo(50);
+    expect(r.bottom).toBeCloseTo(150);
+    el.remove();
   });
 });
