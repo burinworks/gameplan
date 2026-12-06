@@ -8,10 +8,21 @@
   padding: var(--gp-s18) var(--gp-s20);
   background: var(--gp-aside);
   border-left: 1px solid var(--gp-grid);
-  animation: gp-pane-in var(--gp-pane) both;
+  transition:
+    opacity var(--gp-pane),
+    transform var(--gp-pane);
 }
-@keyframes gp-pane-in {
-  from {
+@starting-style {
+  .gp-pane {
     opacity: 0;
+    transform: translateX(calc(16px * var(--gp-shift)));
   }
+}
+.gp-pane[data-state='closing'] {
+  opacity: 0;
+  transform: translateX(calc(8px * var(--gp-shift)));
+  transition:
+    opacity var(--gp-d-2) var(--gp-ease-out),
+    transform var(--gp-d-2) var(--gp-ease-out);
+  pointer-events: none;
 }

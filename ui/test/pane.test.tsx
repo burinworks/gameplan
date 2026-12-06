@@ -10,6 +10,8 @@ import { addDays } from '../src/pane/dates';
 import { htmlToMd, mdToHtml } from '../src/pane/markdown';
 import { NewMilestone } from '../src/pane/NewMilestone';
 import { NewTask } from '../src/pane/NewTask';
+import { Pane } from '../src/pane/Pane';
+import { MOTION, skipNextExit } from '../src/ui/motion';
 import { TaskPane } from '../src/pane/TaskPane';
 import { readFileSync } from 'node:fs';
 import paneCss from '../src/pane/task-pane.css?raw';
@@ -52,6 +54,50 @@ const taskRoutes = (over: Parameters<typeof taskDetail>[0] = {}) => ({
   'POST /api/tasks/t1/reschedule': {},
   'POST /api/archive': { ok: true },
   'POST /api/restore': { ok: true },
+});
+
+describe('Pane motion', () => {
+  function mountPane() {
+    mockFetch({ ...taskRoutes(), '/api/tasks/t2': taskDetail({ id: 't2', title: 'Second' }) } as never);
+    const loc = memoryLocation({ path: '/p/acme/timeline', searchPath: 'task=t1' });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <Pane slug="acme" />
+        </Router>
+      </QueryClientProvider>,
+    );
+    return loc;
+  }
+
+  it('leaves on close with the last task still shown', async () => {
+    mountPane();
+    await screen.findByRole('button', { name: 'Edit task' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
+    const aside = screen.getByRole('complementary', { name: 'Details' });
+    expect(aside).toHaveAttribute('data-state', 'closing');
+    expect(within(aside).getByRole('button', { name: 'Edit task' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull(), { timeout: MOTION.d2 * 4 });
+  });
+
+  it('Esc-driven close is instant', async () => {
+    const loc = mountPane();
+    await screen.findByRole('button', { name: 'Edit task' });
+    act(() => {
+      skipNextExit();
+      loc.navigate('/p/acme/timeline');
+    });
+    expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull();
+  });
+
+  it('switching tasks keeps the same pane node', async () => {
+    const loc = mountPane();
+    await screen.findByRole('button', { name: 'Edit task' });
+    const before = screen.getByRole('complementary', { name: 'Details' });
+    act(() => loc.navigate('/p/acme/timeline?task=t2'));
+    expect(screen.getByRole('complementary', { name: 'Details' })).toBe(before);
+  });
 });
 
 describe('TaskPane', () => {
