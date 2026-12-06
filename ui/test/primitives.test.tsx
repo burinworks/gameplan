@@ -65,6 +65,13 @@ describe('primitives', () => {
     expect(container.querySelectorAll('.gp-check__mark')).toHaveLength(1);
   });
 
+  it('Segmented has one pill', () => {
+    const { container } = render(
+      <Segmented label="Zoom" value="w" onChange={() => {}} options={[{ value: 'w', label: 'Week' }, { value: 'm', label: 'Month' }]} />,
+    );
+    expect(container.querySelectorAll('.gp-seg__pill[aria-hidden="true"]')).toHaveLength(1);
+  });
+
   it('locked Checkbox is not focusable and ignores clicks', () => {
     const onChange = vi.fn();
     render(<Checkbox checked={false} state="locked" onChange={onChange} label="Step" />);
