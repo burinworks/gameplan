@@ -14,7 +14,8 @@ import { useKeepInView } from '../../ui/keepInView';
 
 const MAX_TODO_LINES = 20;
 
-type OpenMenu = { id: string; kind: 'task' | 'todo' } | null;
+type Where = 'row' | 'peek';
+type OpenMenu = { id: string; kind: 'task' | 'todo'; where: Where } | null;
 
 function Popover({
   label,
@@ -169,6 +170,37 @@ export function Inbox() {
     });
   };
 
+  const toggle = (id: string, kind: 'task' | 'todo', where: Where) => setOpen(open?.id === id && open.kind === kind && open.where === where ? null : { id, kind, where });
+  const isOpen = (id: string, kind: 'task' | 'todo', where: Where) => open?.id === id && open.kind === kind && open.where === where;
+
+  const actions = (it: (typeof items)[number], where: Where) => {
+    const many = it.lines > 1;
+    return (
+      <>
+        <div className="gp-inbox__anchor">
+          <Button variant="primary" className="gp-inbox__btn" label="Make task" onClick={() => toggle(it.id, 'task', where)} />
+          {isOpen(it.id, 'task', where) && <MilestoneMenu onPick={(slug, mid) => makeTask(it.id, slug, mid, many ? undefined : it.text)} onClose={() => setOpen(null)} />}
+        </div>
+        <div className="gp-inbox__anchor">
+          <button
+            type="button"
+            className="gp-btn gp-btn--quiet gp-inbox__btn gp-inbox__todo"
+            hidden={it.lines > MAX_TODO_LINES || undefined}
+            onClick={() => toggle(it.id, 'todo', where)}
+          >
+            <span>{many ? 'Add as to-dos' : 'Add as to-do'}</span>
+            <span className="gp-inbox__sizer" aria-hidden="true">
+              Add as to-dos
+            </span>
+          </button>
+          {isOpen(it.id, 'todo', where) && (
+            <TaskMenu onPick={(taskId) => doTriage(it.id, { as: 'todo', taskId }, many ? 'Added as to-dos' : 'Added as to-do')} onClose={() => setOpen(null)} />
+          )}
+        </div>
+      </>
+    );
+  };
+
   const selIndex = items.findIndex((i) => i.id === selId);
   const move = (d: number) => {
     if (items.length === 0) return;
@@ -178,7 +210,7 @@ export function Inbox() {
   const idle = () => open === null && peekId === null;
   useShortcut('arrowdown', () => move(1), { when: idle });
   useShortcut('arrowup', () => move(-1), { when: idle });
-  useShortcut('t', () => selId && selIndex >= 0 && setOpen({ id: selId, kind: 'task' }), { when: () => idle() && selIndex >= 0 });
+  useShortcut('t', () => selId && selIndex >= 0 && setOpen({ id: selId, kind: 'task', where: 'row' }), { when: () => idle() && selIndex >= 0 });
   useShortcut('d', () => selId && doTriage(selId, { as: 'dismiss' }, 'Dismissed'), { when: () => idle() && selIndex >= 0 });
   useShortcut(' ', () => selId && setPeekId(selId), { when: () => idle() && selIndex >= 0 });
 
@@ -235,32 +267,14 @@ export function Inbox() {
               </div>
               <div className="gp-inbox__actions">
                 <Button variant="icon" className="gp-inbox__view" icon="eye" label="View" title="View" onClick={() => setPeekId(it.id)} />
-                <div className="gp-inbox__anchor">
-                  <Button variant="secondary" className="gp-inbox__btn" label="Make task" onClick={() => setOpen(open?.id === it.id && open.kind === 'task' ? null : { id: it.id, kind: 'task' })} />
-                  {open?.id === it.id && open.kind === 'task' && (
-                    <MilestoneMenu onPick={(slug, mid) => makeTask(it.id, slug, mid, it.lines > 1 ? undefined : it.text)} onClose={() => setOpen(null)} />
-                  )}
-                </div>
-                {it.lines <= MAX_TODO_LINES && (
-                  <div className="gp-inbox__anchor">
-                    <Button
-                      variant="quiet"
-                      className="gp-inbox__btn"
-                      label={it.lines > 1 ? 'Add as to-dos' : 'Add as to-do'}
-                      onClick={() => setOpen(open?.id === it.id && open.kind === 'todo' ? null : { id: it.id, kind: 'todo' })}
-                    />
-                    {open?.id === it.id && open.kind === 'todo' && (
-                      <TaskMenu onPick={(taskId) => doTriage(it.id, { as: 'todo', taskId }, it.lines > 1 ? 'Added as to-dos' : 'Added as to-do')} onClose={() => setOpen(null)} />
-                    )}
-                  </div>
-                )}
+                {actions(it, 'row')}
                 <Button variant="icon" className="gp-inbox__dismiss" icon="close" label="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
               </div>
             </li>
           ))}
         </ul>
       )}
-      {peekItem && <InboxPeek item={peekItem} onClose={() => setPeekId(null)} />}
+      {peekItem && <InboxPeek item={peekItem} onClose={() => setPeekId(null)} actions={actions(peekItem, 'peek')} />}
     </Page>
   );
 }

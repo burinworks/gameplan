@@ -78,6 +78,20 @@
 .gp-inbox__anchor {
   position: relative;
 }
+.gp-inbox__todo.gp-btn {
+  display: inline-grid;
+  justify-items: center;
+}
+.gp-inbox__todo > span {
+  grid-area: 1 / 1;
+}
+.gp-inbox__todo[hidden] {
+  display: inline-grid;
+  visibility: hidden;
+}
+.gp-inbox__sizer {
+  visibility: hidden;
+}
 .gp-inbox__menu {
   position: absolute;
   top: 100%;

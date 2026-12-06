@@ -32,6 +32,8 @@ test('multiline capture → peek → task', async ({ page, engine }) => {
   await expect(box).toHaveValue('');
   const row = page.locator('.gp-inbox__row').filter({ hasText: 'Trip plan' });
   await expect(row.getByText('4 more lines')).toBeVisible();
+  const eyes = await page.getByRole('button', { name: 'View' }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x)));
+  expect(new Set(eyes).size).toBe(1);
   await row.getByRole('button', { name: 'View' }).click();
   await expect(page.getByRole('dialog', { name: 'Inbox item' })).toContainText('book hotel');
   await page.keyboard.press('Escape');

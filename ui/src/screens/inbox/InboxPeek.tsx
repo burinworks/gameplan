@@ -1,11 +1,11 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtActorAt } from '../../lib/format';
 import { Button } from '../../ui';
 import { Icon } from '../../ui/Icon';
 import { toast } from '../../ui/toast';
 
-export function InboxPeek({ item, onClose }: { item: { text: string; by: string; at: string }; onClose(): void }) {
+export function InboxPeek({ item, onClose, actions }: { item: { text: string; by: string; at: string }; onClose(): void; actions?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,7 +40,10 @@ export function InboxPeek({ item, onClose }: { item: { text: string; by: string;
         </div>
         <div className="gp-peek__foot">
           <span className="gp-peek__meta">{fmtActorAt(item.by, item.at, new Date())}</span>
-          <Button variant="secondary" label="Copy" onClick={() => void copy()} />
+          <div className="gp-inbox__actions">
+            <Button variant="quiet" className="gp-inbox__btn" label="Copy" onClick={() => void copy()} />
+            {actions}
+          </div>
         </div>
       </div>
     </div>,

@@ -202,6 +202,25 @@ describe('Inbox', () => {
       expect(screen.getAllByRole('button', { name: 'Add as to-dos' })).toHaveLength(1);
     });
 
+    it('the peek has Make task and Add as to-dos; Make task from the peek opens the milestone menu', async () => {
+      const user = userEvent.setup();
+      const { loc } = setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByRole('button', { name: 'View' }));
+      const peek = screen.getByRole('dialog', { name: 'Inbox item' });
+      expect(within(peek).getByRole('button', { name: 'Add as to-dos' })).toBeInTheDocument();
+      expect(within(peek).getByRole('button', { name: 'Make task' })).toHaveClass('gp-btn--primary');
+      await user.click(within(peek).getByRole('button', { name: 'Make task' }));
+      await user.click(await within(peek).findByRole('menuitem', { name: 'Alpha' }));
+      expect(loc.history!.at(-1)).toContain('inbox=m1');
+    });
+
+    it('to-do buttons keep one width so the View icons line up', async () => {
+      setup({}, [multiItem, inboxItems[0]!]);
+      await screen.findByText('Plan');
+      for (const b of screen.getAllByRole('button', { name: /^Add as to-do/ })) expect(b.querySelector('.gp-inbox__sizer')).toHaveTextContent('Add as to-dos');
+    });
+
     it('one extra line is singular', async () => {
       setup({}, [{ ...multiItem, text: 'Plan\na', lines: 2 }]);
       expect(await screen.findByText('1 more line')).toBeInTheDocument();
