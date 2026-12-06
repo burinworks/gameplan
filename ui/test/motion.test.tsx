@@ -10,9 +10,9 @@ afterEach(() => vi.useRealTimers());
 describe('usePresence', () => {
   it('keeps the node for the exit', () => {
     const { result, rerender } = renderHook(({ open }) => usePresence(open, 160), { initialProps: { open: true } });
-    expect(result.current).toEqual({ mounted: true, state: 'open' });
+    expect(result.current).toMatchObject({ mounted: true, state: 'open' });
     rerender({ open: false });
-    expect(result.current).toEqual({ mounted: true, state: 'closing' });
+    expect(result.current).toMatchObject({ mounted: true, state: 'closing' });
     act(() => void vi.advanceTimersByTime(160));
     expect(result.current.mounted).toBe(false);
   });
@@ -27,9 +27,16 @@ describe('usePresence', () => {
     rerender({ open: false });
     act(() => void vi.advanceTimersByTime(50));
     rerender({ open: true });
-    expect(result.current).toEqual({ mounted: true, state: 'open' });
+    expect(result.current).toMatchObject({ mounted: true, state: 'open' });
     act(() => void vi.advanceTimersByTime(200));
-    expect(result.current).toEqual({ mounted: true, state: 'open' });
+    expect(result.current).toMatchObject({ mounted: true, state: 'open' });
+  });
+
+  it('end() drops a closing node at once', () => {
+    const { result, rerender } = renderHook(({ open }) => usePresence(open, 160), { initialProps: { open: true } });
+    rerender({ open: false });
+    act(() => result.current.end());
+    expect(result.current.mounted).toBe(false);
   });
 
   it('skipNextExit unmounts at once, once', () => {
@@ -39,7 +46,7 @@ describe('usePresence', () => {
     expect(result.current.mounted).toBe(false);
     rerender({ open: true });
     rerender({ open: false });
-    expect(result.current).toEqual({ mounted: true, state: 'closing' });
+    expect(result.current).toMatchObject({ mounted: true, state: 'closing' });
   });
 });
 

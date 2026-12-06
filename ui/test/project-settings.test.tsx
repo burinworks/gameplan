@@ -128,7 +128,7 @@ describe('ProjectSettings design', () => {
     expect(within(pop).getAllByRole('radio')).toHaveLength(40);
     await user.click(within(pop).getByRole('radio', { name: 'Teal' }));
     await waitFor(() => expect(patchBody(fn, '/api/milestones/m1')).toEqual({ color: PALETTE_GRID[1]![6]!.hex }));
-    expect(screen.queryByRole('dialog', { name: 'Colour of Beta' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Colour of Beta' })).toBeNull());
   });
 
   it('shows a colour outside the palette as the selected swatch', async () => {

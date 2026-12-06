@@ -72,6 +72,53 @@ describe('primitives', () => {
     expect(container.querySelectorAll('.gp-seg__pill[aria-hidden="true"]')).toHaveLength(1);
   });
 
+  it('menu exits after a pick', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pick = vi.fn();
+    render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename', onSelect: pick }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    expect(pick).toHaveBeenCalled();
+    expect(document.querySelector('.gp-menu[data-state="closing"]')).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(120));
+    expect(document.querySelector('.gp-menu')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('menu Esc is instant, even mid-exit', () => {
+    render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename' }]} />);
+    const btn = screen.getByRole('button', { name: 'More' });
+    fireEvent.click(btn);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(document.querySelector('.gp-menu')).toBeNull();
+    expect(btn).toHaveFocus();
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(document.querySelector('.gp-menu[data-state="closing"]')).not.toBeNull();
+    fireEvent.keyDown(document.querySelector('.gp-menu')!, { key: 'Escape' });
+    expect(document.querySelector('.gp-menu')).toBeNull();
+  });
+
+  it('menu reopens during its exit without a copy', () => {
+    render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename' }]} />);
+    const btn = screen.getByRole('button', { name: 'More' });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(document.querySelectorAll('.gp-menu')).toHaveLength(1);
+    expect(document.querySelector('.gp-menu')).toHaveAttribute('data-state', 'open');
+  });
+
+  it('menu grows from its trigger side', () => {
+    const { unmount } = render(<Menu trigger="a" label="A" align="start" items={[{ label: 'x' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'A' }));
+    expect(screen.getByRole('menu')).toHaveAttribute('data-origin', 'top-left');
+    unmount();
+    render(<Menu trigger="b" label="B" align="end" items={[{ label: 'x' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'B' }));
+    expect(screen.getByRole('menu')).toHaveAttribute('data-origin', 'top-right');
+  });
+
   it('locked Checkbox is not focusable and ignores clicks', () => {
     const onChange = vi.fn();
     render(<Checkbox checked={false} state="locked" onChange={onChange} label="Step" />);

@@ -4,6 +4,7 @@ import type { Executor, Priority, TreeTask } from '../../api/types';
 import { Segmented, Toggle } from '../../ui';
 import './filters.css';
 import { useKeepInView } from '../../ui/keepInView';
+import { MOTION, skipNextExit, usePresence } from '../../ui/motion';
 
 export interface ProjectView {
   groupBy: 'milestone' | 'area';
@@ -123,7 +124,8 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
-  const open = pos !== null;
+  const [open, setOpen] = useState(false);
+  const presence = usePresence(open, MOTION.d1);
   useKeepInView(pop, open);
   const count = activeFilters(view);
 
@@ -131,8 +133,12 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
     const r = btn.current?.getBoundingClientRect();
     if (r) setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
   }, []);
-  const close = (refocus = true) => {
-    setPos(null);
+  const close = (refocus = true, instant = false) => {
+    if (instant) {
+      if (open) skipNextExit();
+      else presence.end();
+    }
+    setOpen(false);
     if (refocus) btn.current?.focus();
   };
 
@@ -143,7 +149,7 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
     if (!open) return;
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setPos(null);
+      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
     };
     window.addEventListener('mousedown', down);
     window.addEventListener('resize', place);
@@ -164,13 +170,18 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={count ? `Filters ${count}` : 'Filters'}
-        onClick={() => (open ? close() : place())}
+        onClick={() => {
+          if (open) return close();
+          place();
+          setOpen(true);
+        }}
       >
         <FilterGlyph />
         Filters
         {count > 0 && <span className="pj-filters__count num">{count}</span>}
       </button>
-      {open &&
+      {presence.mounted &&
+        pos &&
         createPortal(
           <div
             ref={pop}
@@ -178,11 +189,13 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
             role="dialog"
             aria-label="Filters"
             style={{ top: pos.top, right: pos.right }}
+            data-origin="top-right"
+            data-state={presence.state}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
-                close();
+                close(true, true);
               }
             }}
           >

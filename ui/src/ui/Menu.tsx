@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { useKeepInView } from './keepInView';
+import { MOTION, skipNextExit, usePresence } from './motion';
 
 export interface MenuItem {
   label: string;
@@ -25,11 +26,16 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
   const [pos, setPos] = useState<{ top: number; left?: number; right?: number; minWidth?: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const open = pos !== null;
+  const [open, setOpen] = useState(false);
+  const presence = usePresence(open, MOTION.d1);
   useKeepInView(list, open);
 
-  const close = (refocus = true) => {
-    setPos(null);
+  const close = (refocus = true, instant = false) => {
+    if (instant) {
+      if (open) skipNextExit();
+      else presence.end();
+    }
+    setOpen(false);
     if (refocus) btn.current?.focus();
   };
 
@@ -39,7 +45,7 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
     (list.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items?.[0])?.focus();
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!list.current?.contains(t) && !btn.current?.contains(t)) setPos(null);
+      if (!list.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
     };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
@@ -67,6 +73,7 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
   const toggle = () => {
     if (open) return close();
     place();
+    setOpen(true);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -75,12 +82,12 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
     if (e.key === 'Escape') {
       e.stopPropagation();
       e.preventDefault();
-      close();
+      close(true, true);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const d = e.key === 'ArrowDown' ? 1 : -1;
       els[(i + d + els.length) % els.length]?.focus();
-    } else if (e.key === 'Tab') close(false);
+    } else if (e.key === 'Tab') close(false, true);
   };
 
   return (
@@ -88,9 +95,20 @@ export function Menu({ trigger, label, items, align = 'end', triggerClassName, m
       <button ref={btn} type="button" className={triggerClassName ?? 'gp-btn gp-btn--icon'} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
         {trigger}
       </button>
-      {open &&
+      {presence.mounted &&
+        pos &&
         createPortal(
-          <div ref={list} className="gp-menu" role="menu" aria-label={label} style={{ top: pos.top, left: pos.left, right: pos.right, minWidth: pos.minWidth }} data-align={align} onKeyDown={onKeyDown}>
+          <div
+            ref={list}
+            className="gp-menu"
+            role="menu"
+            aria-label={label}
+            style={{ top: pos.top, left: pos.left, right: pos.right, minWidth: pos.minWidth }}
+            data-align={align}
+            data-origin={align === 'start' ? 'top-left' : 'top-right'}
+            data-state={presence.state}
+            onKeyDown={onKeyDown}
+          >
             {items.map((it) =>
               it.href ? (
                 <a key={it.label} role="menuitem" className="gp-menu__item" href={it.href} target="_blank" rel="noopener noreferrer" tabIndex={-1} onClick={() => close(false)}>

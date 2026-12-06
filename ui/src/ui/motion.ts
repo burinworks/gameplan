@@ -10,7 +10,7 @@ export function skipNextExit(): void {
   skipExit = true;
 }
 
-export function usePresence(open: boolean, exitMs: number): { mounted: boolean; state: PresenceState } {
+export function usePresence(open: boolean, exitMs: number): { mounted: boolean; state: PresenceState; end: () => void } {
   const [prev, setPrev] = useState(open);
   const [leaving, setLeaving] = useState(false);
   if (prev !== open) {
@@ -32,8 +32,9 @@ export function usePresence(open: boolean, exitMs: number): { mounted: boolean; 
     return () => clearTimeout(t);
   }, [leaving, exitMs]);
 
-  if (open) return { mounted: true, state: 'open' };
-  return { mounted: leaving, state: 'closing' };
+  const end = useCallback(() => setLeaving(false), []);
+  if (open) return { mounted: true, state: 'open', end };
+  return { mounted: leaving, state: 'closing', end };
 }
 
 export function useDeferredClose(onClose: () => void, exitMs: number): { closing: boolean; close: () => void } {

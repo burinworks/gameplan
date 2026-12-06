@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,7 +71,7 @@ describe('DateField', () => {
     expect(heads[0]).toBe('Su');
     expect(within(cal).getByText('December 2026')).toBeInTheDocument();
     await userEvent.click(within(cal).getByRole('button', { name: 'Tue, Dec 15' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Tue, Dec 15' })).toBeInTheDocument();
   });
   it('navigates months and supports inline calendars', async () => {

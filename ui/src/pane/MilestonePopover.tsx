@@ -12,6 +12,7 @@ import { START_AFTER_DUE } from './NewMilestone';
 import { addDays } from './dates';
 import './milestone-popover.css';
 import { useKeepInView } from '../ui/keepInView';
+import { MOTION, useDeferredClose } from '../ui/motion';
 
 export function suggestedDue(tree: ProjectTree | undefined): string {
   const tomorrow = addDays(today(), 1);
@@ -40,6 +41,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   const busy = useRef(false);
   const pop = useRef<HTMLDivElement>(null);
   useKeepInView(pop);
+  const leave = useDeferredClose(onClose, MOTION.d1);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
@@ -80,11 +82,11 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   useEffect(() => {
     const down = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
-      if (!pop.current?.contains(t) && !anchor.contains(t) && !t.closest?.('.gp-date__pop, .gp-cp')) onClose();
+      if (!pop.current?.contains(t) && !anchor.contains(t) && !t.closest?.('.gp-date__pop, .gp-cp')) leave.close();
     };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
-  }, [anchor, onClose]);
+  }, [anchor, leave.close]);
 
   const badStart = !!start && start > due;
   const valid = name.trim() !== '' && !badStart;
@@ -104,8 +106,9 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
       },
     );
   };
-  const cancel = () => {
-    onClose();
+  const cancel = (instant = false) => {
+    if (instant) onClose();
+    else leave.close();
     anchor.focus();
   };
 
@@ -116,11 +119,13 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
       role="dialog"
       aria-label="New milestone"
       style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, visibility: pos ? 'visible' : 'hidden' }}
+      data-origin={pos && pos.top < anchor.getBoundingClientRect().top ? 'bottom-right' : 'top-right'}
+      data-state={leave.closing ? 'closing' : 'open'}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
-          cancel();
+          cancel(true);
         } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           e.stopPropagation();
@@ -167,7 +172,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
         </p>
       )}
       <div className="gp-mp__foot">
-        <Button variant="secondary" label="Cancel" onClick={cancel} />
+        <Button variant="secondary" label="Cancel" onClick={() => cancel()} />
         <Button variant="primary" label="Create milestone" onClick={submit} disabled={!valid} />
       </div>
     </div>,

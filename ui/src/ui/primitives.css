@@ -614,6 +614,41 @@
   backdrop-filter: var(--gp-blur-menu);
   box-shadow: var(--gp-shadow-sheet);
 }
+.gp-menu,
+.gp-date__pop,
+.gp-cp,
+.gp-mp,
+.pj-filters {
+  transform-origin: top left;
+  transition:
+    opacity var(--gp-d-2) var(--gp-ease-out),
+    transform var(--gp-d-2) var(--gp-ease-out);
+}
+@starting-style {
+  .gp-menu,
+  .gp-date__pop,
+  .gp-cp,
+  .gp-mp,
+  .pj-filters {
+    opacity: 0;
+    transform: scale(var(--gp-pop-scale));
+  }
+}
+:is(.gp-menu, .gp-date__pop, .gp-cp, .gp-mp, .pj-filters)[data-origin='top-right'] {
+  transform-origin: top right;
+}
+:is(.gp-menu, .gp-date__pop, .gp-cp, .gp-mp, .pj-filters)[data-origin='bottom-left'] {
+  transform-origin: bottom left;
+}
+:is(.gp-menu, .gp-date__pop, .gp-cp, .gp-mp, .pj-filters)[data-origin='bottom-right'] {
+  transform-origin: bottom right;
+}
+:is(.gp-menu, .gp-date__pop, .gp-cp, .gp-mp, .pj-filters)[data-state='closing'] {
+  opacity: 0;
+  transform: scale(var(--gp-pop-scale));
+  transition-duration: var(--gp-d-1);
+  pointer-events: none;
+}
 .gp-menu__item {
   display: flex;
   align-items: center;

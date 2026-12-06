@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { PALETTE_GRID, type PaletteColour } from '../lib/palette';
 import './colour-picker.css';
 import { useKeepInView } from './keepInView';
+import { MOTION, skipNextExit, usePresence } from './motion';
 
 export interface ColourPickerProps {
   value: string;
@@ -15,15 +16,20 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
-  const open = pos !== null;
+  const [open, setOpen] = useState(false);
+  const presence = usePresence(open, MOTION.d1);
   useKeepInView(pop, open);
   const cur = value.toLowerCase();
   const inGrid = PALETTE_GRID.some((row) => row.some((c) => c.hex.toLowerCase() === cur));
   const custom: PaletteColour | null = cur.startsWith('#') && !inGrid ? { name: 'Current colour', hex: value } : null;
   const rows: PaletteColour[][] = [...(custom ? [[custom]] : []), ...PALETTE_GRID];
 
-  const close = (refocus = true) => {
-    setPos(null);
+  const close = (refocus = true, instant = false) => {
+    if (instant) {
+      if (open) skipNextExit();
+      else presence.end();
+    }
+    setOpen(false);
     if (refocus) btn.current?.focus();
   };
 
@@ -33,9 +39,9 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
     (pop.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? radios?.[0])?.focus();
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setPos(null);
+      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
     };
-    const away = () => setPos(null);
+    const away = () => close(false, true);
     document.addEventListener('mousedown', down);
     window.addEventListener('resize', away);
     return () => {
@@ -48,6 +54,7 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
     if (open) return close();
     const r = btn.current!.getBoundingClientRect();
     setPos({ top: r.bottom + 6, left: r.left - 8 });
+    setOpen(true);
   };
 
   const pick = (hex: string) => {
@@ -59,9 +66,9 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      return close();
+      return close(true, true);
     }
-    if (e.key === 'Tab') return close(false);
+    if (e.key === 'Tab') return close(false, true);
     const el = document.activeElement as HTMLElement | null;
     const r = Number(el?.dataset.row);
     const c = Number(el?.dataset.col);
@@ -93,9 +100,10 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
         style={{ ['--swatch' as string]: value }}
         onClick={toggle}
       />
-      {open &&
+      {presence.mounted &&
+        pos &&
         createPortal(
-          <div ref={pop} className="gp-cp" role="dialog" aria-label={label} style={{ top: pos.top, left: pos.left }} onKeyDown={onKeyDown}>
+          <div ref={pop} className="gp-cp" role="dialog" aria-label={label} style={{ top: pos.top, left: pos.left }} data-origin="top-left" data-state={presence.state} onKeyDown={onKeyDown}>
             {caption && <div className="gp-cp__caption">{caption}</div>}
             <div className="gp-cp__grid" role="radiogroup" aria-label="Colour">
               {rows.map((row, r) => (

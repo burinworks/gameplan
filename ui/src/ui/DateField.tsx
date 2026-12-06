@@ -5,6 +5,7 @@ import { today as todayLocal } from '../app/today';
 import { fmtDayDate } from '../lib/format';
 import { Icon } from './Icon';
 import { useKeepInView } from './keepInView';
+import { MOTION, skipNextExit, usePresence } from './motion';
 
 export interface DateFieldProps {
   value: string;
@@ -117,6 +118,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   useKeepInView(pop, open);
+  const presence = usePresence(open, MOTION.d1);
 
   const place = () => {
     const b = btn.current;
@@ -203,7 +205,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
       </div>
       {inlineCalendar && cal}
       {!inlineCalendar &&
-        open &&
+        presence.mounted &&
         pos &&
         createPortal(
           <div
@@ -212,10 +214,14 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
             role="dialog"
             aria-label={`${label} calendar`}
             style={{ top: pos.top, left: pos.left }}
+            data-origin={btn.current && pos.top < btn.current.getBoundingClientRect().top ? 'bottom-left' : 'top-left'}
+            data-state={presence.state}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.stopPropagation();
                 e.preventDefault();
+                if (open) skipNextExit();
+                else presence.end();
                 setOpen(false);
                 btn.current?.focus();
               }
