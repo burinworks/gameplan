@@ -7,7 +7,7 @@ import { paths } from '../../app/routes';
 import { useShortcut } from '../../app/shortcuts';
 import { fmtActorAt } from '../../lib/format';
 import { useCaptureField } from '../../lib/useCaptureField';
-import { Button, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
+import { Button, CaptureInput, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
 import './inbox.css';
 import { useKeepInView } from '../../ui/keepInView';
 
@@ -113,7 +113,7 @@ export function Inbox() {
   const capture = useCaptureField();
   const triage = useTriage();
   const revert = useRevert();
-  const captureRef = useRef<HTMLInputElement>(null);
+  const captureRef = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState<OpenMenu>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -188,10 +188,11 @@ export function Inbox() {
   return (
     <Page title="Inbox" count={items.length} roomy label="Inbox" className="gp-inbox" bodyClassName="gp-inbox__page">
       <div className="gp-inbox__capture">
-        <Field
+        <CaptureInput
+          variant="inline"
           value={capture.text}
           onChange={capture.setText}
-          onEnter={() => void capture.submit()}
+          onSubmit={() => void capture.submit()}
           label="Capture"
           icon="inbox"
           submitHint="Add"

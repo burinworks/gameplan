@@ -61,13 +61,14 @@ describe('Inbox', () => {
     expect(screen.getByRole('textbox', { name: 'Capture' })).toHaveFocus();
   });
 
-  it('shows the count in the header and the Add hint only while typing', async () => {
+  it('shows the count in the header and both hints, Add enabled once there is text', async () => {
     setup();
     await screen.findAllByRole('listitem');
     expect(screen.getByRole('heading', { name: /Inbox/ })).toHaveTextContent('4');
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.getByText('New line')).toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: 'Capture' }), 'x');
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
   });
 
   it('dismisses with an undo line', async () => {

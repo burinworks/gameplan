@@ -7,9 +7,8 @@
 .gp-inbox__capture {
   max-width: calc(var(--gp-sheetW) + var(--gp-sidebar) - var(--gp-s32));
 }
-.gp-inbox__capture .gp-field__box {
-  height: calc(var(--gp-s20) * 2);
-  padding: 0 var(--gp-s14);
+.gp-inbox__capture .gp-capture__box {
+  padding: var(--gp-s12) var(--gp-s14) 0;
   border-radius: var(--gp-r10);
 }
 .gp-inbox .gp-empty {

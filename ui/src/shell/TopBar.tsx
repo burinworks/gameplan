@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useCaptureField } from '../lib/useCaptureField';
+import { CaptureInput } from '../ui/CaptureInput';
 import { Icon } from '../ui/Icon';
 import './top-bar.css';
 
@@ -27,7 +28,7 @@ function useNarrow(ref: React.RefObject<HTMLElement | null>): boolean {
 function CaptureControl() {
   const [note, setNote] = useState<Note>(null);
   const cap = useCaptureField({ onAdded: () => setNote((n) => ({ kind: 'added', n: (n?.n ?? 0) + 1 })) });
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const narrow = useNarrow(input);
 
   useEffect(() => {
@@ -66,44 +67,32 @@ function CaptureControl() {
           {noteBody}
         </div>
       )}
-      <div className={`gp-topbar__capture${inside ? ' is-noted' : ''}`}>
-        <span className="gp-topbar__icon">{inside && note?.kind === 'added' ? <Icon name="check" size={14} /> : <Icon name="inbox" size={14} />}</span>
-        <input
-          ref={input}
-          className="gp-topbar__input"
-          dir="auto"
-          aria-label="Capture to Inbox"
-          placeholder={inside ? (note?.kind === 'removed' ? 'Removed' : 'Added to Inbox') : 'Capture to Inbox…'}
-          value={cap.text}
-          onChange={(e) => cap.setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void cap.submit();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              e.stopPropagation();
-              input.current?.blur();
-            }
-          }}
-        />
-        {inside && note?.kind === 'added' ? (
-          <button type="button" className="gp-topbar__undo" onClick={undo}>
-            Undo
-          </button>
-        ) : (
-          cap.text.trim() !== '' && (
-            <span className="gp-topbar__key" aria-hidden="true">
-              <Icon name="enter" size={11} />
-            </span>
-          )
-        )}
-        {inside && (
-          <span className="gp-topbar__sr" role="status">
-            {note?.kind === 'removed' ? 'Removed' : 'Added to Inbox'}
-          </span>
-        )}
-      </div>
+      <CaptureInput
+        className={`gp-topbar__capture${inside ? ' is-noted' : ''}`}
+        look="bar"
+        inputRef={input}
+        label="Capture to Inbox"
+        placeholder={inside ? (note?.kind === 'removed' ? 'Removed' : 'Added to Inbox') : 'Capture to Inbox…'}
+        icon={<span className="gp-topbar__icon">{inside && note?.kind === 'added' ? <Icon name="check" size={14} /> : <Icon name="inbox" size={14} />}</span>}
+        value={cap.text}
+        onChange={cap.setText}
+        onSubmit={() => void cap.submit()}
+        escapeBlurs
+        trailing={
+          inside ? (
+            <>
+              {note?.kind === 'added' && (
+                <button type="button" className="gp-topbar__undo" onClick={undo}>
+                  Undo
+                </button>
+              )}
+              <span className="gp-topbar__sr" role="status">
+                {note?.kind === 'removed' ? 'Removed' : 'Added to Inbox'}
+              </span>
+            </>
+          ) : undefined
+        }
+      />
     </>
   );
 }
