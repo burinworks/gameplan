@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { dragDates } from '../lib/timeline';
+import { MOTION } from '../ui/motion';
 
 export type Dates = { start: string; end: string };
 type Mode = 'move' | 'start' | 'end';
@@ -53,6 +54,22 @@ export function useBarDrag(opts: UseBarDragOpts) {
   const active = useRef<Active | null>(null);
   const suppressClick = useRef(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [settleId, setSettleId] = useState<string | null>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    [],
+  );
+  const settle = (id: string) => {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    setSettleId(id);
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null;
+      setSettleId(null);
+    }, MOTION.d2);
+  };
   const [link, setLink] = useState<LinkDrag | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
 
@@ -98,6 +115,7 @@ export function useBarDrag(opts: UseBarDragOpts) {
       stop();
       if (!moved) return;
       swallowClick();
+      settle(id);
       if (last && (last.start !== a.orig.start || last.end !== a.orig.end)) o.current.onCommit(id, last);
       else o.current.onPreview(id, null);
     };
@@ -174,5 +192,5 @@ export function useBarDrag(opts: UseBarDragOpts) {
     cleanup.current = stop;
   }, []);
 
-  return { dragId, link, barPointerDown, barKeyDown, barClick, handlePointerDown };
+  return { dragId, settleId, link, barPointerDown, barKeyDown, barClick, handlePointerDown };
 }

@@ -1209,3 +1209,28 @@
     opacity var(--gp-d-1) ease,
     grid-template-rows var(--gp-d-2) var(--gp-ease-out) var(--gp-d-1);
 }
+
+.gp-countv[data-changed] {
+  transition: opacity var(--gp-d-1) ease;
+}
+@starting-style {
+  .gp-countv[data-changed] {
+    opacity: 0;
+  }
+}
+.gp-empty__part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gp-s6);
+  transition:
+    opacity var(--gp-d-3) var(--gp-ease-out),
+    transform var(--gp-d-3) var(--gp-ease-out);
+  transition-delay: calc(var(--i, 0) * var(--gp-stagger));
+}
+@starting-style {
+  .gp-empty__part {
+    opacity: 0;
+    transform: translateY(calc(6px * var(--gp-shift)));
+  }
+}

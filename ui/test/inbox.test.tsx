@@ -227,6 +227,9 @@ describe('Inbox', () => {
       await user.click(screen.getByRole('button', { name: 'Copy' }));
       expect(writeText).toHaveBeenCalledWith('Plan\na\nb');
       expect(await screen.findByText('Copied')).toBeInTheDocument();
+      const copy = screen.getByRole('button', { name: 'Copy' });
+      expect(copy).toHaveAttribute('data-copied');
+      await waitFor(() => expect(copy).not.toHaveAttribute('data-copied'), { timeout: 2000 });
     });
 
     it('peek closes when the item disappears', async () => {

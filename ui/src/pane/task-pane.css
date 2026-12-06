@@ -411,9 +411,15 @@ textarea.gp-pane__input {
   overflow: hidden;
 }
 .gp-tp__bar-fill {
+  width: 100%;
   height: 100%;
   border-radius: var(--gp-r2);
   background: var(--gp-accent);
+  transform-origin: left;
+  transition: transform var(--gp-d-3) var(--gp-ease-out);
+}
+[dir='rtl'] .gp-tp__bar-fill {
+  transform-origin: right;
 }
 
 .gp-todos__list {

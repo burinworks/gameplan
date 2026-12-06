@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { AppActionsContext, useAppActions } from '../src/app/appActions';
 import { fmtDayDate } from '../src/lib/format';
-import { Chip, DateField, EmptyState, Field, Page, Select, Sheet, TokenField } from '../src/ui';
+import { Chip, CountValue, DateField, EmptyState, Field, Page, Select, Sheet, TokenField } from '../src/ui';
 
 describe('Field', () => {
   it('shows the Add hint only while typing, click and Enter submit', async () => {
@@ -155,5 +155,26 @@ describe('useAppActions', () => {
     );
     fireEvent.click(screen.getByText('go'));
     expect(openNewProject).toHaveBeenCalled();
+  });
+});
+
+describe('CountValue', () => {
+  it('fades only when the number changes', () => {
+    const { container, rerender } = render(<CountValue value={3} />);
+    expect(container.querySelector('.gp-countv')).not.toHaveAttribute('data-changed');
+    rerender(<CountValue value={3} />);
+    expect(container.querySelector('.gp-countv')).not.toHaveAttribute('data-changed');
+    rerender(<CountValue value={4} />);
+    expect(container.querySelector('.gp-countv')).toHaveAttribute('data-changed');
+    expect(container.querySelector('.gp-countv')).toHaveTextContent('4');
+  });
+});
+
+describe('EmptyState motion', () => {
+  it('staggers its two parts', () => {
+    const { container } = render(<EmptyState title="Inbox is empty" hint="Nothing here" action={{ label: 'Capture', onClick: () => {} }} />);
+    const parts = container.querySelectorAll<HTMLElement>('.gp-empty__part');
+    expect(parts).toHaveLength(2);
+    expect(parts[1]!.style.getPropertyValue('--i')).toBe('1');
   });
 });

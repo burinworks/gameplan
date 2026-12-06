@@ -2,6 +2,7 @@ export { Button, type ButtonProps } from './Button';
 export { ColourPicker, type ColourPickerProps } from './ColourPicker';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Chip, type ChipProps } from './Chip';
+export { CountValue } from './CountValue';
 export { DateField, addDays, type DateFieldProps } from './DateField';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Field, type FieldProps } from './Field';

@@ -13,14 +13,20 @@ export function EmptyState({ title, hint, icon, action, overlay }: EmptyStatePro
   return (
     <div className={`gp-empty${overlay ? ' gp-empty--overlay' : ''}`}>
       <div className="gp-empty__body">
-        {icon && (
-          <span className="gp-empty__icon">
-            <Icon name={icon} size={20} />
-          </span>
+        <div className="gp-empty__part" style={{ ['--i' as string]: 0 }}>
+          {icon && (
+            <span className="gp-empty__icon">
+              <Icon name={icon} size={20} />
+            </span>
+          )}
+          <p className="gp-empty__title">{title}</p>
+          {hint && <p className="gp-empty__hint">{hint}</p>}
+        </div>
+        {action && (
+          <div className="gp-empty__part" style={{ ['--i' as string]: 1 }}>
+            <Button variant="primary" label={action.label} onClick={action.onClick} />
+          </div>
         )}
-        <p className="gp-empty__title">{title}</p>
-        {hint && <p className="gp-empty__hint">{hint}</p>}
-        {action && <Button variant="primary" label={action.label} onClick={action.onClick} />}
       </div>
     </div>
   );

@@ -257,3 +257,24 @@
   color: var(--gp-text3);
 }
 
+
+.gp-copy {
+  display: inline-grid;
+  place-items: center;
+}
+.gp-copy__label,
+.gp-copy__done {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  transition: opacity var(--gp-d-2) ease;
+}
+.gp-copy__done {
+  opacity: 0;
+  color: var(--gp-ok);
+}
+.gp-copy[data-copied] .gp-copy__label {
+  opacity: 0;
+}
+.gp-copy[data-copied] .gp-copy__done {
+  opacity: 1;
+}

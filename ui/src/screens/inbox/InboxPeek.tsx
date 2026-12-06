@@ -1,8 +1,7 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtActor, fmtStamp } from '../../lib/format';
 import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
-import { Button } from '../../ui';
 import { Icon } from '../../ui/Icon';
 import { MOTION, useDeferredClose } from '../../ui/motion';
 import { toast } from '../../ui/toast';
@@ -11,6 +10,12 @@ export function InboxPeek({ item, onClose, actions }: { item: { text: string; by
   const box = useRef<HTMLDivElement>(null);
   const prefs = useDateTimePrefs();
   const leave = useDeferredClose(onClose, MOTION.d2);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), MOTION.copied);
+    return () => clearTimeout(t);
+  }, [copied]);
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -29,7 +34,10 @@ export function InboxPeek({ item, onClose, actions }: { item: { text: string; by
 
   const copy = () =>
     navigator.clipboard.writeText(item.text).then(
-      () => toast({ message: 'Copied' }),
+      () => {
+        setCopied(true);
+        toast({ message: 'Copied' });
+      },
       () => toast({ kind: 'error', message: "Couldn't copy" }),
     );
 
@@ -45,7 +53,12 @@ export function InboxPeek({ item, onClose, actions }: { item: { text: string; by
         <div className="gp-peek__foot">
           <span className="gp-peek__meta">{`${fmtActor(item.by)} · ${fmtStamp(item.at, new Date(), prefs)}`}</span>
           <div className="gp-inbox__actions">
-            <Button variant="quiet" className="gp-inbox__btn" label="Copy" onClick={() => void copy()} />
+            <button type="button" className="gp-btn gp-btn--quiet gp-inbox__btn gp-copy" data-copied={copied ? '' : undefined} onClick={() => void copy()}>
+              <span className="gp-copy__label">Copy</span>
+              <span className="gp-copy__done" aria-hidden="true">
+                <Icon name="check" size={14} />
+              </span>
+            </button>
             {actions}
           </div>
         </div>

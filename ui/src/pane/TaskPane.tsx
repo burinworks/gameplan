@@ -244,7 +244,7 @@ function TaskBody({
             {todos.length > 0 && (
               <div className="gp-tp__progress">
                 <div className="gp-tp__bar" role="progressbar" aria-label="To-do progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-                  <div className={`gp-tp__bar-fill${inReview ? ' is-review' : ''}`} style={{ width: `${pct}%` }} />
+                  <div className={`gp-tp__bar-fill${inReview ? ' is-review' : ''}`} style={{ transform: `scaleX(${pct / 100})` }} />
                 </div>
                 <span className="gp-tp__count num">{`${doneCount} / ${todos.length}`}</span>
               </div>

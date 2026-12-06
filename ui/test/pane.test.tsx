@@ -1251,6 +1251,14 @@ describe('Task pane: edit mode, durations, deliverables, to-do menu, log (QA rou
     }
   });
 
+  it('to-do progress eases with scaleX, not width', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos: [todo({ id: 'd1', done: true }), todo({ id: 'd2', ord: 1 })] }));
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    const fill = document.querySelector<HTMLElement>('.gp-tp__bar-fill')!;
+    expect(fill.style.transform).toBe('scaleX(0.5)');
+    expect(fill.style.width).toBe('');
+  });
+
   it('a new to-do eases in; the ones there on open do not', async () => {
     let todos = [todo({ id: 'd1', title: 'First' })];
     const detail = () => taskDetail({ todos });
