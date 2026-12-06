@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../../src/clock';
 import { useMemo, useRef, useState } from 'react';
 import type { TimelineRows } from '../../api/types';
 import { useLocation } from 'wouter';
@@ -10,7 +11,7 @@ import { fmtActor, fmtActorAt, fmtAgo, fmtHeaderDate, fmtRange, fmtTodos } from 
 import { weekStartOf } from '../../lib/timeline';
 import { Timeline, type TLRow } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
-import { Button, Chip, EmptyState, Field, Icon, Panel, Row } from '../../ui';
+import { Button, CaptureInput, Chip, EmptyState, Icon, Panel, Row } from '../../ui';
 import { FitList } from './FitList';
 import { PlanPicker } from './PlanPicker';
 import './home.css';
@@ -66,14 +67,14 @@ function PlanRow({ p, onOpen }: { p: PlanItem; onOpen: () => void }) {
 export function Home() {
   const home = useHome();
   const settings = useSettings();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const capture = useCaptureField({ onAdded: () => inputRef.current?.focus() });
   const [, navigate] = useLocation();
   const { openNewProject } = useAppActions();
   const [planning, setPlanning] = useState(false);
 
   const today = home.data?.today;
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
   const from = today ? addDays(weekStartOf(today, weekStart), -7) : undefined;
   const to = today ? addDays(today, 45) : undefined;
   const [grown, setGrown] = useState<{ from: string; to: string } | null>(null);
@@ -121,7 +122,7 @@ export function Home() {
           {fmtHeaderDate(h.today)}
         </h1>
         <div className="home__capture">
-          <Field label="Capture" variant="quiet" icon="inbox" submitHint="Add" placeholder="Capture to Inbox…" value={capture.text} onChange={capture.setText} onEnter={() => void capture.submit()} inputRef={inputRef} />
+          <CaptureInput label="Capture" look="quiet" icon="inbox" submitHint="Add" placeholder="Capture to Inbox…" value={capture.text} onChange={capture.setText} onSubmit={() => void capture.submit()} inputRef={inputRef} />
         </div>
       </header>
 

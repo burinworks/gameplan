@@ -215,8 +215,8 @@ describe('top bar search', () => {
 
 describe('/inbox?item=', () => {
   const items = [
-    { id: 'i1', text: 'First', by: 'you', at: '2026-11-26T09:00:00Z' },
-    { id: 'i2', text: 'Second', by: 'you', at: '2026-11-26T09:00:00Z' },
+    { id: 'i1', text: 'First', title: 'First', lines: 1, by: 'you', at: '2026-11-26T09:00:00Z' },
+    { id: 'i2', text: 'Second', title: 'Second', lines: 1, by: 'you', at: '2026-11-26T09:00:00Z' },
   ];
   const renderInbox = (search: string) => {
     mockFetch({ '/api/inbox': { count: 2, items }, '/api/projects': [] });

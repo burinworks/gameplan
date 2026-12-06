@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { Clock } from '../clock.js';
+import { asWeekStart, type Clock } from '../clock.js';
 import { planMilestone } from '../domain/plan.js';
 import { todoStates } from '../domain/derive.js';
 import { home, inbox, listProjects, milestoneDetail, projectTree, taskDetail, updates, type TreeMilestone, type TreeTask } from '../domain/queries.js';
@@ -10,6 +10,7 @@ import { search } from '../domain/search.js';
 import { searchAll } from '../domain/search-all.js';
 import { parseWhen } from '../domain/search-params.js';
 import { getSettings } from '../domain/settings.js';
+import { INBOX_MAX } from '../domain/inbox-text.js';
 import type { Store } from '../domain/store.js';
 import { listTemplates } from '../domain/templates.js';
 import { ATTACHMENT_KIND, ATTACHMENT_ROLE, EXECUTOR, GameplanError, MILESTONE_STATUS, PRIORITY, PROJECT_STATUS, TASK_STATUS, type Ctx } from '../domain/types.js';
@@ -243,7 +244,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           limit: a.limit ?? 20,
         },
         today(),
-        getSettings(db).week_start === 'sun' ? 'sun' : 'mon',
+        asWeekStart(getSettings(db).week_start),
       );
       return {
         total: r.total,
@@ -469,7 +470,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     },
   );
 
-  tool('capture', 'Put anything loose you notice here instead of creating tasks: one line for the user to triage later.', { text: z.string().min(1).max(500) }, (a) => {
+  tool('capture', 'Put anything loose here instead of creating tasks. One line or many; the user triages it later.', { text: z.string().min(1).max(INBOX_MAX) }, (a) => {
     const i = store.capture(ctx(), a.text);
     return { id: i.id };
   });
@@ -478,7 +479,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
 
   tool(
     'triage',
-    'Handle an inbox item: as task (needs milestone_id; title defaults to the item text), as todo (needs task_id), or dismiss.',
+    'Handle an inbox item: as task (needs milestone_id; title defaults to the item text), as todo (needs task_id), or dismiss. A multiline item needs title when as: task; as: todo makes one to-do per line (max 20).',
     {
       item_id: z.string(),
       as: z.enum(['task', 'todo', 'dismiss']),

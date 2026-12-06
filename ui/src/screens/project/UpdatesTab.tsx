@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { inboxTitle } from '../../../../src/domain/inbox-text';
 import { ApiError } from '../../api/client';
 import { useRevert, useUpdates } from '../../api/hooks';
 import type { UpdateRow } from '../../api/types';
@@ -97,7 +98,7 @@ export function describe(e: UpdateRow, now: string): Described {
     case 'log_deleted':
       return { verb: 'deleted a log entry on', target: label, conflicts: none };
     case 'captured':
-      return { verb: 'captured', target: `"${str(after.text) ?? label}"`, conflicts: none };
+      return { verb: 'captured', target: `"${str(inboxTitle(str(after.text) ?? '')) ?? label}"`, conflicts: none };
     case 'triaged':
       return { verb: 'triaged', target: `"${label}"`, conflicts: none };
     case 'archived':

@@ -38,6 +38,7 @@ No other sizes.
 | `menu` | `rgba(248,248,250,.80)` | `rgba(40,40,44,.78)` |
 | `bar` (menu bar strip) | `rgba(246,246,248,.60)` | `rgba(30,30,34,.60)` |
 | `scrim` | `rgba(20,20,30,.18)` | `rgba(0,0,0,.35)` |
+| `tint` (behind the peek popover, no blur) | `rgba(15,15,25,.14)` | `rgba(0,0,0,.30)` |
 | `pill` | `#ffffff` | `#3a3a3f` |
 | `input` (form field fill) | `#ffffff` | `rgba(255,255,255,.06)` |
 
@@ -132,6 +133,7 @@ Focus and selection rings (inset box-shadow widths): `--gp-ring: 2px`, `--gp-rin
 | `matchOffset` | 3 | Match underline offset |
 | `pane` | 344 | Task pane width |
 | `sheetW` | 560 | Sheet width |
+| `peekW` | 600 | Inbox peek popover width |
 | `day` | 16 | Timeline day width (Week) |
 | `rowPitch` | 46 | Timeline row height |
 

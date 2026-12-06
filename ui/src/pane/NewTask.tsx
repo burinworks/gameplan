@@ -1,6 +1,8 @@
+import { asWeekStart } from '../../../src/clock';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
-import { useAddDependency, useCreateTask, useProject, useSettings, useTriage, type CreateTaskBody } from '../api/hooks';
+import { useAddDependency, useCreateTask, useInbox, useProject, useSettings, useTriage, type CreateTaskBody } from '../api/hooks';
+import { inboxLines, isMultiline, plainToMd } from '../../../src/domain/inbox-text';
 import type { Executor, Priority, ProjectTree } from '../api/types';
 import { isTab, paths } from '../app/routes';
 import { today } from '../app/today';
@@ -45,6 +47,9 @@ function MilestoneFirst({ slug, tree, onCreated }: { slug: string; tree: Project
   );
 }
 
+const MAX_CHIPS = 5;
+const CHIP_CHARS = 60;
+
 export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { slug: string; milestoneId?: string; title?: string; inboxId?: string }) {
   const tree = useProject(slug).data;
   const close = useCloseTask();
@@ -67,6 +72,16 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const [todos, setTodos] = useState<FormTodo[]>([]);
   const [links, setLinks] = useState<FormLink[]>([]);
   const settings = useSettings();
+  const inbox = useInbox();
+  const item = inboxId ? inbox.data?.items.find((i) => i.id === inboxId) : undefined;
+  const multi = !!item && isMultiline(item.text);
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!item || !multi || seeded.current) return;
+    seeded.current = true;
+    setDescription((d) => d || plainToMd(item.text));
+  }, [item, multi]);
+  const chips = multi ? inboxLines(item.text).slice(0, MAX_CHIPS).map((l) => l.trim()) : [];
 
   const ms = milestone ?? tree?.milestones[0]?.id ?? '';
   const auto = defaultTaskStart(tree?.milestones.find((m) => m.id === ms)?.start, today());
@@ -80,7 +95,7 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   }, [start, end, ms, noMilestone]);
   useEffect(() => () => setDraftBar(null), []);
 
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
   const chosen = deps.filter((d) => !(d.kind === 'milestone' && d.id === ms));
   const targets = depTargets(tree, { milestoneId: ms }, new Set(chosen.map((d) => d.id)));
 
@@ -156,6 +171,18 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
       onSubmit={submit}
       onCancel={close}
       autoFocus
+      titlePlaceholder={multi ? 'Pick a title' : undefined}
+      belowTitle={
+        chips.length > 0 ? (
+          <div className="gp-tp__picks">
+            {chips.map((line, i) => (
+              <button key={i} type="button" className="gp-tp__pick" dir="auto" title={line} onClick={() => setTitle(line)}>
+                {line.length > CHIP_CHARS ? `${line.slice(0, CHIP_CHARS)}…` : line}
+              </button>
+            ))}
+          </div>
+        ) : undefined
+      }
       body={noMilestone ? <MilestoneFirst slug={slug} tree={tree} onCreated={setMilestone} /> : undefined}
     />
   );

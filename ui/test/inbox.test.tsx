@@ -1,14 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EventRow } from '../src/api/types';
 import { undoStack } from '../src/api/live';
 import { Inbox } from '../src/screens/inbox/Inbox';
 import { Toaster } from '../src/ui/Toaster';
-import { inboxItems, inboxPayload, projects, taskHits } from './fixtures/inbox';
+import { inboxItems, inboxPayload, multiItem, projects, taskHits } from './fixtures/inbox';
 import { mockFetch } from './setup';
 
 function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems) {
@@ -33,7 +33,7 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems)
       </Router>
     </QueryClientProvider>,
   );
-  return { fetchFn, loc };
+  return { fetchFn, loc, qc };
 }
 
 const ev = (id: string, entityId: string, kind: string, batchId: string): EventRow =>
@@ -49,8 +49,9 @@ describe('Inbox', () => {
   it('lists items with actor and age', async () => {
     setup();
     expect(await screen.findAllByRole('listitem')).toHaveLength(4);
-    expect(screen.getByText('You · 2h')).toBeInTheDocument();
-    expect(screen.getByText('claude-code · 5h')).toBeInTheDocument();
+    expect(screen.getAllByText(/^You · (today|yesterday) \d\d:\d\d$/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/^claude-code · (today|yesterday) \d\d:\d\d$/)).toBeInTheDocument();
+    expect(screen.getByText(/^You · \d\d\/\d\d\/\d{4} \d\d:\d\d$/)).toBeInTheDocument();
     expect(screen.getByText('اشتري الحليب')).toHaveAttribute('dir', 'auto');
   });
 
@@ -61,13 +62,14 @@ describe('Inbox', () => {
     expect(screen.getByRole('textbox', { name: 'Capture' })).toHaveFocus();
   });
 
-  it('shows the count in the header and the Add hint only while typing', async () => {
+  it('shows the count in the header and both hints, Add enabled once there is text', async () => {
     setup();
     await screen.findAllByRole('listitem');
     expect(screen.getByRole('heading', { name: /Inbox/ })).toHaveTextContent('4');
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.getByText('New line')).toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: 'Capture' }), 'x');
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
   });
 
   it('dismisses with an undo line', async () => {
@@ -145,5 +147,107 @@ describe('Inbox', () => {
     undoStack.push(ev('ev-cap', 'i9', 'created', 'b2'));
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(reverts(fetchFn)).toEqual(['/api/events/ev-i1/revert']));
+  });
+
+  describe('multiline items', () => {
+    it('row shows the first line and the line count', async () => {
+      setup({}, [multiItem]);
+      expect(await screen.findByText('Plan')).toBeInTheDocument();
+      expect(screen.getByText('2 more lines')).toBeInTheDocument();
+    });
+
+    it('View opens the full text; Esc closes; Space toggles it on the selected row', async () => {
+      const user = userEvent.setup();
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByText('Plan'));
+      const peek = screen.getByRole('dialog', { name: 'Inbox item' });
+      expect(peek).toHaveAttribute('aria-modal', 'true');
+      expect(peek.querySelector('.gp-selectable')!.textContent).toBe('Plan\na\nb');
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      act(() => (document.activeElement as HTMLElement | null)?.blur());
+      await user.keyboard('{ArrowDown}{ }');
+      expect(screen.getByRole('dialog', { name: 'Inbox item' })).toBeInTheDocument();
+      await user.keyboard('{ }');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('Copy puts the full text on the clipboard', async () => {
+      const user = userEvent.setup();
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByText('Plan'));
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(writeText).toHaveBeenCalledWith('Plan\na\nb');
+      expect(await screen.findByText('Copied')).toBeInTheDocument();
+    });
+
+    it('peek closes when the item disappears', async () => {
+      const user = userEvent.setup();
+      let items = [multiItem];
+      const { qc: client } = setup({ '/api/inbox': () => inboxPayload(items) }, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByText('Plan'));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      items = [];
+      await act(() => client.invalidateQueries({ queryKey: ['inbox'] }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('to-do button reads Add as to-dos for multiline, hidden over 20 lines', async () => {
+      setup({}, [multiItem, { ...multiItem, id: 'm2', lines: 21 }]);
+      await screen.findAllByText('Plan');
+      expect(screen.getAllByRole('button', { name: 'Add as to-dos' })).toHaveLength(1);
+    });
+
+    it('the peek has Make task and Add as to-dos; Make task from the peek opens the milestone menu', async () => {
+      const user = userEvent.setup();
+      const { loc } = setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByText('Plan'));
+      const peek = screen.getByRole('dialog', { name: 'Inbox item' });
+      expect(within(peek).getByRole('button', { name: 'Add as to-dos' })).toBeInTheDocument();
+      expect(within(peek).getByRole('button', { name: 'Make task' })).toHaveClass('gp-btn--primary');
+      await user.click(within(peek).getByRole('button', { name: 'Make task' }));
+      await user.click(await within(peek).findByRole('menuitem', { name: 'Alpha' }));
+      expect(loc.history!.at(-1)).toContain('inbox=m1');
+    });
+
+    it('there is no View button; Dismiss is a trash icon', async () => {
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      expect(screen.queryByRole('button', { name: 'View' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Dismiss' }).querySelector('path')).toHaveAttribute('d', expect.stringContaining('M4 7h16'));
+    });
+
+    it('to-do buttons keep one width so the icons line up', async () => {
+      setup({}, [multiItem, inboxItems[0]!]);
+      await screen.findByText('Plan');
+      for (const b of screen.getAllByRole('button', { name: /^Add as to-do/ })) expect(b.querySelector('.gp-inbox__sizer')).toHaveTextContent('Add as to-dos');
+    });
+
+    it('one extra line is singular', async () => {
+      setup({}, [{ ...multiItem, text: 'Plan\na', lines: 2 }]);
+      expect(await screen.findByText('1 more line')).toBeInTheDocument();
+    });
+
+    it('RTL first line keeps dir=auto', async () => {
+      setup({}, [{ ...multiItem, text: 'שלום\nhello', title: 'שלום', lines: 2 }]);
+      expect(await screen.findByText('שלום')).toHaveAttribute('dir', 'auto');
+    });
+
+    it('Make task on a multiline item puts only the inbox id in the URL', async () => {
+      const user = userEvent.setup();
+      const { loc } = setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByRole('button', { name: 'Make task' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Alpha' }));
+      const url = loc.history!.at(-1)!;
+      expect(url).toContain('inbox=m1');
+      expect(url).not.toContain('title=');
+    });
   });
 });

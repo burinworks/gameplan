@@ -5,13 +5,18 @@ import { useInbox, useProjects, useRevert, useSearch, useTriage, type TriageTarg
 import { undoStack } from '../../api/live';
 import { paths } from '../../app/routes';
 import { useShortcut } from '../../app/shortcuts';
-import { fmtActorAt } from '../../lib/format';
+import { fmtActor, fmtStamp } from '../../lib/format';
+import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
 import { useCaptureField } from '../../lib/useCaptureField';
-import { Button, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
+import { Button, CaptureInput, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
+import { InboxPeek } from './InboxPeek';
 import './inbox.css';
 import { useKeepInView } from '../../ui/keepInView';
 
-type OpenMenu = { id: string; kind: 'task' | 'todo' } | null;
+const MAX_TODO_LINES = 20;
+
+type Where = 'row' | 'peek';
+type OpenMenu = { id: string; kind: 'task' | 'todo'; where: Where } | null;
 
 function Popover({
   label,
@@ -113,19 +118,24 @@ export function Inbox() {
   const capture = useCaptureField();
   const triage = useTriage();
   const revert = useRevert();
-  const captureRef = useRef<HTMLInputElement>(null);
+  const captureRef = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState<OpenMenu>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [undo, setUndo] = useState<{ message: string; id: string } | null>(null);
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const prefs = useDateTimePrefs();
 
   const items = useMemo(() => (inbox.data?.items ?? []).filter((i) => !gone.has(i.id)), [inbox.data, gone]);
   const now = new Date();
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['inbox'] });
 
+  const peekItem = peekId ? items.find((i) => i.id === peekId) : undefined;
+
   const doTriage = (id: string, to: TriageTarget, message: string) => {
     setOpen(null);
+    if (id === peekId) setPeekId(null);
     triage.mutate(
       { id, to },
       {
@@ -138,9 +148,9 @@ export function Inbox() {
     );
   };
 
-  const makeTask = (id: string, slug: string, milestoneId: string, title: string) => {
+  const makeTask = (id: string, slug: string, milestoneId: string, title: string | undefined) => {
     setOpen(null);
-    navigate(paths.newTask(slug, { milestoneId, title, inboxId: id }));
+    navigate(paths.newTask(slug, { milestoneId, inboxId: id, ...(title ? { title } : {}) }));
   };
 
   const onUndo = () => {
@@ -162,17 +172,49 @@ export function Inbox() {
     });
   };
 
+  const toggle = (id: string, kind: 'task' | 'todo', where: Where) => setOpen(open?.id === id && open.kind === kind && open.where === where ? null : { id, kind, where });
+  const isOpen = (id: string, kind: 'task' | 'todo', where: Where) => open?.id === id && open.kind === kind && open.where === where;
+
+  const actions = (it: (typeof items)[number], where: Where) => {
+    const many = it.lines > 1;
+    return (
+      <>
+        <div className="gp-inbox__anchor">
+          <Button variant="primary" className="gp-inbox__btn" label="Make task" onClick={() => toggle(it.id, 'task', where)} />
+          {isOpen(it.id, 'task', where) && <MilestoneMenu onPick={(slug, mid) => makeTask(it.id, slug, mid, many ? undefined : it.text)} onClose={() => setOpen(null)} />}
+        </div>
+        <div className="gp-inbox__anchor">
+          <button
+            type="button"
+            className="gp-btn gp-btn--quiet gp-inbox__btn gp-inbox__todo"
+            hidden={it.lines > MAX_TODO_LINES || undefined}
+            onClick={() => toggle(it.id, 'todo', where)}
+          >
+            <span>{many ? 'Add as to-dos' : 'Add as to-do'}</span>
+            <span className="gp-inbox__sizer" aria-hidden="true">
+              Add as to-dos
+            </span>
+          </button>
+          {isOpen(it.id, 'todo', where) && (
+            <TaskMenu onPick={(taskId) => doTriage(it.id, { as: 'todo', taskId }, many ? 'Added as to-dos' : 'Added as to-do')} onClose={() => setOpen(null)} />
+          )}
+        </div>
+      </>
+    );
+  };
+
   const selIndex = items.findIndex((i) => i.id === selId);
   const move = (d: number) => {
     if (items.length === 0) return;
     const next = selIndex < 0 ? (d > 0 ? 0 : items.length - 1) : Math.min(items.length - 1, Math.max(0, selIndex + d));
     setSelId(items[next]!.id);
   };
-  const idle = () => open === null;
+  const idle = () => open === null && peekId === null;
   useShortcut('arrowdown', () => move(1), { when: idle });
   useShortcut('arrowup', () => move(-1), { when: idle });
-  useShortcut('t', () => selId && selIndex >= 0 && setOpen({ id: selId, kind: 'task' }), { when: () => idle() && selIndex >= 0 });
+  useShortcut('t', () => selId && selIndex >= 0 && setOpen({ id: selId, kind: 'task', where: 'row' }), { when: () => idle() && selIndex >= 0 });
   useShortcut('d', () => selId && doTriage(selId, { as: 'dismiss' }, 'Dismissed'), { when: () => idle() && selIndex >= 0 });
+  useShortcut(' ', () => selId && setPeekId(selId), { when: () => idle() && selIndex >= 0 });
 
   const wanted = new URLSearchParams(useUrlSearch()).get('item');
   useEffect(() => {
@@ -185,13 +227,18 @@ export function Inbox() {
     if (selId && selIndex < 0) setSelId(null);
   }, [selId, selIndex]);
 
+  useEffect(() => {
+    if (peekId && !peekItem) setPeekId(null);
+  }, [peekId, peekItem]);
+
   return (
     <Page title="Inbox" count={items.length} roomy label="Inbox" className="gp-inbox" bodyClassName="gp-inbox__page">
       <div className="gp-inbox__capture">
-        <Field
+        <CaptureInput
+          variant="inline"
           value={capture.text}
           onChange={capture.setText}
-          onEnter={() => void capture.submit()}
+          onSubmit={() => void capture.submit()}
           label="Capture"
           icon="inbox"
           submitHint="Add"
@@ -211,31 +258,24 @@ export function Inbox() {
         <ul className="gp-inbox__list">
           {items.map((it) => (
             <li key={it.id} id={`gp-inbox-${it.id}`} className={`gp-inbox__row${it.id === selId ? ' is-selected' : ''}${open?.id === it.id ? ' is-open' : ''}`} aria-current={it.id === selId || undefined}>
-              <div className="gp-inbox__text">
-                <span className="gp-inbox__body" dir="auto" title={it.text}>
-                  {it.text}
+              <button type="button" className="gp-inbox__text" onClick={() => setPeekId(it.id)}>
+                <span className="gp-inbox__title">
+                  <span className="gp-inbox__body" dir="auto" title={it.title}>
+                    {it.title}
+                  </span>
+                  {it.lines > 1 && <span className="gp-inbox__more">{it.lines - 1} more {it.lines === 2 ? 'line' : 'lines'}</span>}
                 </span>
-                <span className="gp-inbox__meta">{fmtActorAt(it.by, it.at, now)}</span>
-              </div>
+                <span className="gp-inbox__meta">{`${fmtActor(it.by)} · ${fmtStamp(it.at, now, prefs)}`}</span>
+              </button>
               <div className="gp-inbox__actions">
-                <div className="gp-inbox__anchor">
-                  <Button variant="secondary" className="gp-inbox__btn" label="Make task" onClick={() => setOpen(open?.id === it.id && open.kind === 'task' ? null : { id: it.id, kind: 'task' })} />
-                  {open?.id === it.id && open.kind === 'task' && (
-                    <MilestoneMenu onPick={(slug, mid) => makeTask(it.id, slug, mid, it.text)} onClose={() => setOpen(null)} />
-                  )}
-                </div>
-                <div className="gp-inbox__anchor">
-                  <Button variant="quiet" className="gp-inbox__btn" label="Add as to-do" onClick={() => setOpen(open?.id === it.id && open.kind === 'todo' ? null : { id: it.id, kind: 'todo' })} />
-                  {open?.id === it.id && open.kind === 'todo' && (
-                    <TaskMenu onPick={(taskId) => doTriage(it.id, { as: 'todo', taskId }, 'Added as to-do')} onClose={() => setOpen(null)} />
-                  )}
-                </div>
-                <Button variant="icon" className="gp-inbox__dismiss" icon="close" label="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
+                {actions(it, 'row')}
+                <Button variant="icon" className="gp-inbox__dismiss" icon="trash" label="Dismiss" title="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
               </div>
             </li>
           ))}
         </ul>
       )}
+      {peekItem && <InboxPeek item={peekItem} onClose={() => setPeekId(null)} actions={actions(peekItem, 'peek')} />}
     </Page>
   );
 }

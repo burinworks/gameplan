@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { addDays, isDate, type Clock } from '../clock.js';
+import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
 import { exportJson, exportMarkdown } from '../export.js';
 import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates } from '../domain/queries.js';
@@ -131,7 +131,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(search(db, p.get('q') ?? '', { limit: num('limit'), perType: num('per_type'), type: (type || undefined) as SearchType | undefined }));
   });
   app.get('/api/search/results', (c) =>
-    c.json(searchAll(db, parseSearchParams(new URLSearchParams(new URL(c.req.url).search)), today(), getSettings(db).week_start === 'sun' ? 'sun' : 'mon')),
+    c.json(searchAll(db, parseSearchParams(new URLSearchParams(new URL(c.req.url).search)), today(), asWeekStart(getSettings(db).week_start))),
   );
   app.get('/api/info', (c) => {
     const configuredPort = getSettings(db).port;

@@ -5,6 +5,8 @@ import { GameplanError, isAgent } from './types.js';
 export const DEFAULTS = {
   time_zone: 'Asia/Jerusalem',
   week_start: 'mon',
+  date_format: 'DD/MM/YYYY',
+  time_format: '24h',
   appearance: 'system',
   accent: '#2F6BF0',
   rescheduled_days: 14,
@@ -24,7 +26,9 @@ export type SettingsPatch = Partial<Settings>;
 export type AgentAction = 'archive' | 'create_project' | 'move_dates';
 
 const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
-  week_start: ['mon', 'sun'],
+  week_start: ['mon', 'sun', 'sat'],
+  date_format: ['system', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY', 'DD.MM.YYYY'],
+  time_format: ['system', '24h', '12h'],
   appearance: ['system', 'light', 'dark'],
 };
 

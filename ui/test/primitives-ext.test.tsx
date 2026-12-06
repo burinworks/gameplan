@@ -39,7 +39,7 @@ describe('fmtDayDate', () => {
 });
 
 describe('DateField', () => {
-  function Host({ min, weekStart }: { min?: string; weekStart?: 'mon' | 'sun' }) {
+  function Host({ min, weekStart }: { min?: string; weekStart?: 'mon' | 'sun' | 'sat' }) {
     const [v, setV] = useState('2026-12-04');
     return <DateField label="Due" value={v} onChange={setV} today="2026-11-27" min={min} weekStart={weekStart} />;
   }
@@ -56,6 +56,13 @@ describe('DateField', () => {
     render(<Host min="2026-12-04" />);
     expect(screen.getByRole('button', { name: 'Previous day' })).toBeDisabled();
   });
+  it('a Saturday week starts the calendar on Sa', async () => {
+    render(<Host weekStart="sat" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Fri, Dec 4' }));
+    const cal = screen.getByRole('dialog', { name: 'Due calendar' });
+    expect(within(cal).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']);
+  });
+
   it('picks from the calendar, ordered by week start', async () => {
     render(<Host weekStart="sun" />);
     await userEvent.click(screen.getByRole('button', { name: 'Fri, Dec 4' }));

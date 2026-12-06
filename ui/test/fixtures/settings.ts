@@ -3,6 +3,8 @@ import type { PublicSettings } from '../../src/api/types';
 export const settingsFixture: PublicSettings = {
   time_zone: 'Asia/Jerusalem',
   week_start: 'mon',
+  date_format: 'DD/MM/YYYY',
+  time_format: '24h',
   appearance: 'system',
   accent: '#2F6BF0',
   rescheduled_days: 14,

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { addDays, weekday } from '../clock.js';
+import { addDays, asWeekStart, startOfWeek, weekday } from '../clock.js';
 import { linkIsBad, milestoneHealth, milestoneSpan, rollup, taskHealth, taskProgress, todoStates, type Health, type Progress, type TodoState, type DepInfo } from './derive.js';
+import { inboxLines, inboxTitle } from './inbox-text.js';
 import type { Settings } from './settings.js';
 import {
   GameplanError,
@@ -357,9 +358,8 @@ export function getDayPlan(db: DatabaseSync, date: string): DayPlanItem[] {
   return (db.prepare('SELECT * FROM day_plan_items WHERE date = ? ORDER BY ord').all(date) as Row[]).map(toDayPlanItem);
 }
 
-function weekStartOf(today: string, start: 'mon' | 'sun' | string): string {
-  const wd = weekday(today);
-  return addDays(today, start === 'sun' ? -((wd + 1) % 7) : -wd);
+function weekStartOf(today: string, start: string): string {
+  return startOfWeek(today, asWeekStart(start));
 }
 
 export function home(db: DatabaseSync, today: string, settings: Settings) {
@@ -482,9 +482,13 @@ export function home(db: DatabaseSync, today: string, settings: Settings) {
   return { today, todayTasks, atRisk, rescheduled, plan, pickUp, alsoToday, needsReview, doneThisWeek };
 }
 
-export function inbox(db: DatabaseSync): { count: number; items: { id: string; text: string; by: string; at: string }[] } {
+export function inbox(db: DatabaseSync): { count: number; items: { id: string; text: string; by: string; at: string; title: string; lines: number }[] } {
   const rows = db.prepare('SELECT * FROM inbox_items WHERE triaged_at IS NULL AND archived_at IS NULL ORDER BY created_at DESC, rowid DESC').all() as Row[];
-  return { count: rows.length, items: rows.map((r) => ({ id: String(r.id), text: String(r.text), by: String(r.actor), at: String(r.created_at) })) };
+  const items = rows.map((r) => {
+    const text = String(r.text);
+    return { id: String(r.id), text, by: String(r.actor), at: String(r.created_at), title: inboxTitle(text), lines: inboxLines(text).length };
+  });
+  return { count: rows.length, items };
 }
 
 export function timeline(db: DatabaseSync, today: string, from: string, to: string) {

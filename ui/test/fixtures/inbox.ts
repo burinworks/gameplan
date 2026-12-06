@@ -1,11 +1,13 @@
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 export const inboxItems = [
-  { id: 'i1', text: 'Call the landlord about the lease', by: 'you', at: ago(2) },
-  { id: 'i2', text: 'Check retry logic in the sync client', by: 'ai:claude-code', at: ago(5) },
-  { id: 'i3', text: 'اشتري الحليب', by: 'you', at: ago(26) },
-  { id: 'i4', text: 'Draft release notes', by: 'you', at: ago(50) },
+  { id: 'i1', text: 'Call the landlord about the lease', title: 'Call the landlord about the lease', lines: 1, by: 'you', at: ago(2) },
+  { id: 'i2', text: 'Check retry logic in the sync client', title: 'Check retry logic in the sync client', lines: 1, by: 'ai:claude-code', at: ago(5) },
+  { id: 'i3', text: 'اشتري الحليب', title: 'اشتري الحليب', lines: 1, by: 'you', at: ago(26) },
+  { id: 'i4', text: 'Draft release notes', title: 'Draft release notes', lines: 1, by: 'you', at: ago(50) },
 ];
+
+export const multiItem = { id: 'm1', text: 'Plan\na\nb', title: 'Plan', lines: 3, by: 'you', at: ago(1) };
 
 export const inboxPayload = (items = inboxItems) => ({ count: items.length, items });
 

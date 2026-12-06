@@ -3,7 +3,7 @@ import { useHome } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { useCaptureField } from '../../lib/useCaptureField';
 import { native } from '../../shell/native';
-import { Field } from '../../ui/Field';
+import { CaptureInput } from '../../ui/CaptureInput';
 import '../../ui/primitives.css';
 import './menubar.css';
 
@@ -11,7 +11,7 @@ const MAX_PLAN = 3;
 
 export function MenuBar() {
   const home = useHome();
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const cap = useCaptureField({ toastErrors: false });
 
@@ -44,8 +44,9 @@ export function MenuBar() {
       return;
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.target === field.current && cap.text.includes('\n')) return;
     const stops = [field.current, ...Array.from(root.current?.querySelectorAll<HTMLButtonElement>('.gp-mb__row') ?? [])].filter(
-      (x): x is HTMLInputElement | HTMLButtonElement => !!x,
+      (x): x is HTMLTextAreaElement | HTMLButtonElement => !!x,
     );
     const at = stops.indexOf(document.activeElement as HTMLButtonElement);
     const next = e.key === 'ArrowDown' ? Math.min(at + 1, stops.length - 1) : Math.max(at - 1, 0);
@@ -60,7 +61,7 @@ export function MenuBar() {
   return (
     <div className="gp-mb" ref={root} onKeyDown={onKeyDown}>
       <div className="gp-mb__capture">
-        <Field
+        <CaptureInput
           inputRef={field}
           label="Capture to Inbox"
           placeholder="Capture to Inbox…"
@@ -69,7 +70,7 @@ export function MenuBar() {
           value={cap.text}
           autoFocus
           onChange={cap.setText}
-          onEnter={() => void capture()}
+          onSubmit={() => void capture()}
         />
         {cap.error && (
           <p className="gp-mb__error" role="alert">

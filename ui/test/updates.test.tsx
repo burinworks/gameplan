@@ -122,6 +122,12 @@ describe('Updates tab', () => {
     expect(within(row).queryByRole('button', { name: 'Revert' })).toBeNull();
   });
 
+  it('a multiline capture shows only its first line', async () => {
+    setup({ '/api/updates': [update({ id: 'e-ml', kind: 'captured', actor: 'you', entity: 'inbox', label: 'Trip plan', after: { text: 'Trip plan\nbook hotel' } })] });
+    expect(await screen.findByText('"Trip plan"')).toBeInTheDocument();
+    expect(screen.queryByText(/book hotel/)).toBeNull();
+  });
+
   it('a refused revert shows one message, not also the shared line', async () => {
     setup({ 'POST /api/events/e-move/revert': () => Response.json({ error: { code: 'conflict', message: 'stale' } }, { status: 409 }) });
     const row = (await screen.findByText('Signed npm 1.0 release')).closest('li')!;

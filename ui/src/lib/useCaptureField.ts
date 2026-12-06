@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { normalizeInboxText } from '../../../src/domain/inbox-text';
 import { api, ApiError } from '../api/client';
 import { setErrorLine } from '../api/hooks';
 import type { InboxItem } from '../api/types';
@@ -29,7 +30,7 @@ export function useCaptureField(opts?: { onAdded?: (item: InboxItem) => void; to
   const toastErrors = opts?.toastErrors !== false;
 
   const submit = useCallback(async () => {
-    const t = text.trim();
+    const t = normalizeInboxText(text);
     if (!t || busy.current) return;
     busy.current = true;
     setPending(true);

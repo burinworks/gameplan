@@ -1,7 +1,7 @@
 export type IconName =
   | 'home' | 'search' | 'inbox' | 'plus' | 'archive' | 'settings' | 'more' | 'check' | 'chevron'
   | 'link' | 'commit' | 'pr' | 'file' | 'ticket' | 'star' | 'close' | 'minus'
-  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert' | 'folder';
+  | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert' | 'folder' | 'trash';
 
 const PATHS: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
@@ -20,6 +20,7 @@ const PATHS: Record<IconName, string> = {
   ticket: 'M4 8a2 2 0 002-2h12a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 00-2 2H6a2 2 0 00-2-2v-2a2 2 0 000-4zM10 8v8',
   star: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5L12 16.3 7 19l1.1-5.5L4 9.7 9.6 9z',
   close: 'M6 6l12 12M18 6L6 18',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   minus: 'M6 12h12',
   enter: 'M19 6v6a2 2 0 01-2 2H5M9 10l-4 4 4 4',
   chevronDown: 'M6 9l6 6 6-6',

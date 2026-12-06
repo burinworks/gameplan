@@ -176,7 +176,7 @@ export const useMcpConnect = () => useQuery({ queryKey: ['mcpConnect'], queryFn:
 export const useRotateToken = () => useMutation({ mutationFn: () => api<McpConnect>('POST', '/api/mcp/token/rotate'), ...mut });
 
 export const useInbox = () =>
-  useQuery({ queryKey: ['inbox'], queryFn: () => api<{ count: number; items: { id: string; text: string; by: string; at: string }[] }>('GET', '/api/inbox') });
+  useQuery({ queryKey: ['inbox'], queryFn: () => api<{ count: number; items: { id: string; text: string; by: string; at: string; title: string; lines: number }[] }>('GET', '/api/inbox') });
 
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api<TemplateInfo[]>('GET', '/api/templates') });
 

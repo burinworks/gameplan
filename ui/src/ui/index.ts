@@ -5,6 +5,7 @@ export { Chip, type ChipProps } from './Chip';
 export { DateField, addDays, type DateFieldProps } from './DateField';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Field, type FieldProps } from './Field';
+export { CaptureInput, type CaptureInputProps } from './CaptureInput';
 export { Icon, type IconName } from './Icon';
 export { Menu, type MenuItem, type MenuProps } from './Menu';
 export { Page, type PageProps } from './Page';

@@ -50,6 +50,17 @@ export function weekday(d: string): number {
   return (new Date(toUtc(d)).getUTCDay() + 6) % 7;
 }
 
+export type WeekStart = 'mon' | 'sun' | 'sat';
+const WEEK_INDEX: Record<WeekStart, number> = { mon: 0, sun: 6, sat: 5 };
+
+export function asWeekStart(v: unknown): WeekStart {
+  return v === 'sun' || v === 'sat' ? v : 'mon';
+}
+
+export function startOfWeek(d: string, start: WeekStart): string {
+  return addDays(d, -((weekday(d) - WEEK_INDEX[start] + 7) % 7));
+}
+
 export function isValidTimeZone(tz: unknown): tz is string {
   if (typeof tz !== 'string' || !tz) return false;
   try {

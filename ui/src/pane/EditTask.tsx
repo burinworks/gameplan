@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../src/clock';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
@@ -123,7 +124,7 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
       onChange={(p) => setValues((v) => ({ ...v, ...p }))}
       depTargets={targets}
       addArea={addNew.area}
-      weekStart={settings.data?.week_start === 'sun' ? 'sun' : 'mon'}
+      weekStart={asWeekStart(settings.data?.week_start)}
       submitLabel="Save task"
       canSubmit={dirty && valid}
       onSubmit={() => void save()}
