@@ -162,10 +162,24 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 ## Motion
 | Token | Value | Use |
 |---|---|---|
-| `fast` | 160ms `cubic-bezier(.2,.8,.2,1)` | Hover, press, toggles |
-| `pane` | 220ms same curve | Pane, sheet, bar move |
+| `ease-out` | `cubic-bezier(.23,1,.32,1)` | Anything entering or answering |
+| `ease-in-out` | `cubic-bezier(.77,0,.175,1)` | Things moving on screen (segmented pill, chevrons, bar settle) |
+| `ease-drawer` | `cubic-bezier(.32,.72,0,1)` | Task pane |
+| `d-press` | 100ms | Press in |
+| `d-1` | 120ms | Hover colour, exits of small things |
+| `d-2` | 160ms | Press release, popover in, checks, exits of big things |
+| `d-3` | 220ms | Pane, sheet, toast in; progress values |
+| `d-seg` | 200ms | Segmented pill slide |
+| `d-tip` | 125ms | Tooltip in (after a 400ms first delay) |
+| `stagger` | 50ms | Empty states only |
+| `press-scale` / `pop-scale` | 0.97 | Button press; menus, sheets, tooltips grow from it. 1 under reduced motion |
+| `shift` | 1 | Multiplier for slide distances (`calc(8px * var(--gp-shift))`). 0 under reduced motion |
+| `fast` | `d-2` `ease-out` | Alias kept for older rules |
+| `pane` | `d-3` `ease-drawer` | Pane |
 | `highlight` | 1200ms ease-out | Agent-change fade |
 | `undo` | 6s | Undo window after soft delete |
+
+Component CSS never writes raw `ms`/`s` values; `ui/test/motion-tokens.test.ts` checks it. Colour changes use plain `ease`; never ease-in.
 
 ## Layering (z-index)
 `base 0` · `lift 2` (a dragged row over its siblings) · `timeline overlay 10` (today line, arrows) · `pane 20` · `menu 40` · `sheet 50` (+ scrim) · `tooltip 60`.

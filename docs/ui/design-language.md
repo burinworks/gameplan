@@ -47,10 +47,12 @@ One family: **Inter** (system-ui fallback). Hierarchy comes from size and weight
 
 ## Motion
 Motion explains change; it never performs.
-- Default 160ms ease-out for hover/press/open; 220ms for panes and sheets.
+- Fast and quiet: controls 100–160ms, popovers 160ms, pane/sheets/toasts 220ms. Nothing over 300ms. Exits are faster than entrances.
+- Buttons press to 0.97; menus grow from their trigger; rows fade and collapse when removed.
+- Never animated: keyboard list navigation, ⌘K and `/` opening search, Esc closing anything, typing, timeline scroll and zoom, pane tab switches, route changes.
 - Things that the AI changed while you watch (via SSE) get a brief highlight: the row's `sel` tint fades out over 1.2s. No toasts for agent activity — Updates tab holds the history.
 - Bars move to new dates with a 220ms slide, so a reschedule reads as movement, not a redraw.
-- Respect `prefers-reduced-motion`: replace slides with instant changes, keep the highlight fade.
+- Respect `prefers-reduced-motion`: drop scale and movement, keep fades and the highlight fade.
 
 ## Light and dark
 Both are first-class and designed together (every screen is drawn in both). Dark is not inverted light: tints go up (panel 3.5% vs 2.5%), project fills go up (22/34% vs 16/26%), state colours shift lighter (`risk` #FF7A70 vs #C8322B). Default follows the system.

@@ -107,8 +107,9 @@ html[data-shell='tauri'] body {
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --gp-fast: 0ms linear;
-    --gp-pane: 0ms linear;
+    --gp-press-scale: 1;
+    --gp-pop-scale: 1;
+    --gp-shift: 0;
   }
 }
 
