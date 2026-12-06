@@ -205,7 +205,6 @@
   background: var(--gp-sheet);
   box-shadow: var(--gp-shadow-sheet);
   color: var(--gp-text);
-  animation: gp-pop var(--gp-pane) both;
 }
 .gp-peek:focus {
   outline: none;
@@ -257,8 +256,4 @@
   font-size: var(--gp-fs-caption);
   color: var(--gp-text3);
 }
-@media (prefers-reduced-motion: reduce) {
-  .gp-peek {
-    animation: none;
-  }
-}
+

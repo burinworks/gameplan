@@ -119,7 +119,7 @@ describe('Sheet', () => {
     const onClose = vi.fn();
     render(<Sheet title="T" onClose={onClose} footer={<button>OK</button>}>x</Sheet>);
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 

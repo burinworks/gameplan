@@ -4,11 +4,13 @@ import { fmtActor, fmtStamp } from '../../lib/format';
 import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
 import { Button } from '../../ui';
 import { Icon } from '../../ui/Icon';
+import { MOTION, useDeferredClose } from '../../ui/motion';
 import { toast } from '../../ui/toast';
 
 export function InboxPeek({ item, onClose, actions }: { item: { text: string; by: string; at: string }; onClose(): void; actions?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const prefs = useDateTimePrefs();
+  const leave = useDeferredClose(onClose, MOTION.d2);
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -32,9 +34,9 @@ export function InboxPeek({ item, onClose, actions }: { item: { text: string; by
     );
 
   return createPortal(
-    <div className="gp-peek__tint" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="gp-peek__tint" data-state={leave.closing ? 'closing' : 'open'} onMouseDown={(e) => e.target === e.currentTarget && leave.close()}>
       <div ref={box} className="gp-peek" role="dialog" aria-modal="true" aria-label="Inbox item" tabIndex={-1} onKeyDown={onKeyDown}>
-        <button type="button" className="gp-peek__close" aria-label="Close" onClick={onClose}>
+        <button type="button" className="gp-peek__close" aria-label="Close" onClick={leave.close}>
           <Icon name="close" size={14} />
         </button>
         <div className="gp-peek__body gp-selectable" dir="auto" tabIndex={-1}>

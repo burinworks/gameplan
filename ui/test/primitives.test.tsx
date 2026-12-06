@@ -151,6 +151,25 @@ describe('primitives', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('Sheet close button exits before onClose; Esc closes at once', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Archive x?" onClose={onClose} footer={<button>Archive</button>}>
+        <input aria-label="name" />
+      </Sheet>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(document.querySelector('.gp-scrim[data-state="closing"]')).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(160));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    onClose.mockClear();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('Row long title carries the full text and dir=auto', () => {
     const long = 'A very long title '.repeat(10).trim();
     render(<Row title={long} meta="meta" />);

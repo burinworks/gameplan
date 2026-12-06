@@ -173,6 +173,19 @@ describe('Inbox', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('peek Close fades out; Esc is instant', async () => {
+      const user = userEvent.setup();
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByText('Plan'));
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(document.querySelector('.gp-peek__tint[data-state="closing"]')).not.toBeNull();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await user.click(screen.getByText('Plan'));
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('Copy puts the full text on the clipboard', async () => {
       const user = userEvent.setup();
       const writeText = vi.fn(() => Promise.resolve());
