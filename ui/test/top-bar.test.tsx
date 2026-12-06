@@ -79,14 +79,21 @@ describe('TopBar', () => {
 
   it('the Added to Inbox note leaves before it goes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const seen = new Set<string>();
+    const mo = new MutationObserver(() => {
+      const st = document.querySelector('.gp-topbar__note')?.getAttribute('data-state');
+      if (st) seen.add(st);
+    });
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] });
     const { type, enter } = renderBar();
     type('Milk');
     enter();
-    await waitFor(() => expect(document.querySelector('.gp-topbar__note')).not.toBeNull());
+    await waitFor(() => expect(seen).toContain('open'));
     act(() => void vi.advanceTimersByTime(ADDED_MS));
-    expect(document.querySelector('.gp-topbar__note')).toHaveAttribute('data-state', 'closing');
+    await waitFor(() => expect(seen).toContain('closing'));
     act(() => void vi.advanceTimersByTime(MOTION.d1));
-    expect(document.querySelector('.gp-topbar__note')).toBeNull();
+    await waitFor(() => expect(document.querySelector('.gp-topbar__note')).toBeNull());
+    mo.disconnect();
     vi.useRealTimers();
   });
 

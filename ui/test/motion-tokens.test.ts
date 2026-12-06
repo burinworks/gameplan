@@ -65,4 +65,14 @@ describe('motion tokens', () => {
     expect(body).toContain('--gp-shift: 0;');
     expect(body).not.toContain('0ms');
   });
+
+  it('reduced motion keeps only fade and colour transitions', () => {
+    const css = readFileSync(BASE, 'utf8');
+    const block = css.slice(css.indexOf('prefers-reduced-motion'));
+    const rule = /transition-property:([^;]+)!important;/.exec(block)?.[1] ?? '';
+    const props = rule.split(',').map((p) => p.trim());
+    expect(props).toContain('opacity');
+    for (const moving of ['transform', 'width', 'height', 'left', 'grid-template-rows', 'all']) expect(props).not.toContain(moving);
+    expect(block).toMatch(/gp-todo\[data-state='closing'\][^}]*animation:\s*gp-todo-fade/);
+  });
 });
