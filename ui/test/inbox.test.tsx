@@ -1,14 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EventRow } from '../src/api/types';
 import { undoStack } from '../src/api/live';
 import { Inbox } from '../src/screens/inbox/Inbox';
 import { Toaster } from '../src/ui/Toaster';
-import { inboxItems, inboxPayload, projects, taskHits } from './fixtures/inbox';
+import { inboxItems, inboxPayload, multiItem, projects, taskHits } from './fixtures/inbox';
 import { mockFetch } from './setup';
 
 function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems) {
@@ -33,7 +33,7 @@ function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems)
       </Router>
     </QueryClientProvider>,
   );
-  return { fetchFn, loc };
+  return { fetchFn, loc, qc };
 }
 
 const ev = (id: string, entityId: string, kind: string, batchId: string): EventRow =>
@@ -146,5 +146,76 @@ describe('Inbox', () => {
     undoStack.push(ev('ev-cap', 'i9', 'created', 'b2'));
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(reverts(fetchFn)).toEqual(['/api/events/ev-i1/revert']));
+  });
+
+  describe('multiline items', () => {
+    it('row shows the first line and the line count', async () => {
+      setup({}, [multiItem]);
+      expect(await screen.findByText('Plan')).toBeInTheDocument();
+      expect(screen.getByText('2 more lines')).toBeInTheDocument();
+    });
+
+    it('View opens the full text; Esc closes; Space toggles it on the selected row', async () => {
+      const user = userEvent.setup();
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByRole('button', { name: 'View' }));
+      const peek = screen.getByRole('dialog', { name: 'Inbox item' });
+      expect(peek).toHaveAttribute('aria-modal', 'true');
+      expect(peek.querySelector('.gp-selectable')!.textContent).toBe('Plan\na\nb');
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      act(() => (document.activeElement as HTMLElement | null)?.blur());
+      await user.keyboard('{ArrowDown}{ }');
+      expect(screen.getByRole('dialog', { name: 'Inbox item' })).toBeInTheDocument();
+      await user.keyboard('{ }');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('Copy puts the full text on the clipboard', async () => {
+      const user = userEvent.setup();
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(writeText).toHaveBeenCalledWith('Plan\na\nb');
+      expect(await screen.findByText('Copied')).toBeInTheDocument();
+    });
+
+    it('peek closes when the item disappears', async () => {
+      const user = userEvent.setup();
+      let items = [multiItem];
+      const { qc: client } = setup({ '/api/inbox': () => inboxPayload(items) }, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByRole('button', { name: 'View' }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      items = [];
+      await act(() => client.invalidateQueries({ queryKey: ['inbox'] }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('to-do button reads Add as to-dos for multiline, hidden over 20 lines', async () => {
+      setup({}, [multiItem, { ...multiItem, id: 'm2', lines: 21 }]);
+      await screen.findAllByText('Plan');
+      expect(screen.getAllByRole('button', { name: 'Add as to-dos' })).toHaveLength(1);
+    });
+
+    it('RTL first line keeps dir=auto', async () => {
+      setup({}, [{ ...multiItem, text: 'שלום\nhello', title: 'שלום', lines: 2 }]);
+      expect(await screen.findByText('שלום')).toHaveAttribute('dir', 'auto');
+    });
+
+    it('Make task on a multiline item puts only the inbox id in the URL', async () => {
+      const user = userEvent.setup();
+      const { loc } = setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByRole('button', { name: 'Make task' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Alpha' }));
+      const url = loc.history!.at(-1)!;
+      expect(url).toContain('inbox=m1');
+      expect(url).not.toContain('title=');
+    });
   });
 });

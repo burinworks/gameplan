@@ -13,6 +13,7 @@
   --gp-menu: rgba(248, 248, 250, 0.8);
   --gp-bar: rgba(246, 246, 248, 0.6);
   --gp-scrim: rgba(20, 20, 30, 0.18);
+  --gp-tint: rgba(15, 15, 25, 0.14);
   --gp-pill: #ffffff;
   --gp-input: #ffffff;
 
@@ -133,6 +134,7 @@
   --gp-quickRow: 40px;
   --gp-paneW: 344px;
   --gp-sheetW: 560px;
+  --gp-peekW: 600px;
   --gp-day: 16px;
   --gp-rowPitch: 46px;
 
@@ -199,6 +201,7 @@
   --gp-menu: rgba(40, 40, 44, 0.78);
   --gp-bar: rgba(30, 30, 34, 0.6);
   --gp-scrim: rgba(0, 0, 0, 0.35);
+  --gp-tint: rgba(0, 0, 0, 0.3);
   --gp-pill: #3a3a3f;
   --gp-input: rgba(255, 255, 255, 0.06);
 

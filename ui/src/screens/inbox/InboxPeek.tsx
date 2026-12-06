@@ -1,0 +1,49 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { fmtActorAt } from '../../lib/format';
+import { Button } from '../../ui';
+import { Icon } from '../../ui/Icon';
+import { toast } from '../../ui/toast';
+
+export function InboxPeek({ item, onClose }: { item: { text: string; by: string; at: string }; onClose(): void }) {
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    box.current?.focus();
+    return () => prev?.focus?.();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const onSelf = e.target === box.current || (e.target as HTMLElement).classList?.contains('gp-peek__body');
+    if (e.key === 'Escape' || (e.key === ' ' && onSelf)) {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    }
+  };
+
+  const copy = () =>
+    navigator.clipboard.writeText(item.text).then(
+      () => toast({ message: 'Copied' }),
+      () => toast({ kind: 'error', message: "Couldn't copy" }),
+    );
+
+  return createPortal(
+    <div className="gp-peek__tint" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={box} className="gp-peek" role="dialog" aria-modal="true" aria-label="Inbox item" tabIndex={-1} onKeyDown={onKeyDown}>
+        <button type="button" className="gp-peek__close" aria-label="Close" onClick={onClose}>
+          <Icon name="close" size={14} />
+        </button>
+        <div className="gp-peek__body gp-selectable" dir="auto" tabIndex={-1}>
+          {item.text}
+        </div>
+        <div className="gp-peek__foot">
+          <span className="gp-peek__meta">{fmtActorAt(item.by, item.at, new Date())}</span>
+          <Button variant="secondary" label="Copy" onClick={() => void copy()} />
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
