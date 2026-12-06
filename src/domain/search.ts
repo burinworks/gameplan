@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { inboxTitle } from './inbox-text.js';
 import type { SearchType } from './types.js';
 
 export interface SearchHit {
@@ -69,7 +70,7 @@ const ALIVE = (x: string) => `(${x}.archived_at IS NULL OR ${x}.archived_at = p.
 const L = (col: string) => `${col} LIKE :q ESCAPE '\\'`;
 
 export function searchRows(db: DatabaseSync, term: string): SearchRow[] {
-  return db
+  const rows = db
     .prepare(
       `SELECT 'project' AS type, p.id, p.name AS title, p.slug, p.name AS pname, p.status AS pstatus, p.archived_at AS parch, p.name AS path, p.ord AS o,
               NULL AS ms_id, NULL AS ms_name, NULL AS ms_color, NULL AS area_color, p.status AS status, NULL AS start, NULL AS "end", NULL AS due,
@@ -111,6 +112,11 @@ export function searchRows(db: DatabaseSync, term: string): SearchRow[] {
          FROM inbox_items i WHERE i.archived_at IS NULL AND ${L('i.text')}`,
     )
     .all({ q: likePattern(term) }) as unknown as SearchRow[];
+  return rows.map((r) => {
+    if (r.type !== 'inbox') return r;
+    const title = inboxTitle(r.title).slice(0, 80);
+    return { ...r, title, path: `Inbox › ${title}` };
+  });
 }
 
 export function bucket(r: SearchRow): 'open' | 'review' | 'done' {

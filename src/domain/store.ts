@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import { addDays, isDate, type Clock } from '../clock.js';
 import { newId, slugify } from '../ids.js';
 import { planMilestone } from './plan.js';
+import { INBOX_MAX, inboxLines, inboxTitle, isMultiline, normalizeInboxText, plainToMd } from './inbox-text.js';
 import { templateById, type Template } from './templates.js';
 import { assertAgentAllowed, getSettings, validateSettingsPatch, type Settings, type SettingsPatch } from './settings.js';
 import {
@@ -1012,13 +1013,13 @@ export class Store {
   }
 
   capture(ctx: Ctx, text: string): InboxItem {
-    if (typeof text !== 'string' || !text.trim()) throw new GameplanError('invalid', 'text is required');
-    const t = text.trim();
-    if (t.length > 500) throw new GameplanError('invalid', `an inbox item is at most 500 characters (got ${t.length})`);
+    const t = typeof text === 'string' ? normalizeInboxText(text) : '';
+    if (!t) throw new GameplanError('invalid', 'text is required');
+    if (t.length > INBOX_MAX) throw new GameplanError('invalid', `an inbox item is at most ${INBOX_MAX} characters (got ${t.length})`);
     return this.write(ctx, (c) => {
       const id = newId('inb');
       this.q('INSERT INTO inbox_items(id, text, actor, created_at) VALUES (?,?,?,?)').run(id, t, c.actor, this.clock.now());
-      this.record(c, { entity: 'inbox', entityId: id, projectId: null, label: t.slice(0, 80), kind: 'captured', after: { text: t, archivedAt: null } });
+      this.record(c, { entity: 'inbox', entityId: id, projectId: null, label: inboxTitle(t).slice(0, 80), kind: 'captured', after: { text: t, archivedAt: null } });
       return this.inboxItem(id);
     });
   }
@@ -1026,19 +1027,23 @@ export class Store {
   triageInbox(ctx: Ctx, id: string, to: TriageTarget): { item: InboxItem; created?: { entity: 'task' | 'todo'; id: string } } {
     return this.write(ctx, (c) => {
       const item = this.inboxItem(id);
-      if (item.triagedAt || item.archivedAt) throw new GameplanError('conflict', `inbox item "${item.text.slice(0, 40)}" was already ${item.triagedAt ? 'triaged' : 'dismissed'}`);
+      if (item.triagedAt || item.archivedAt) throw new GameplanError('conflict', `inbox item "${inboxTitle(item.text).slice(0, 40)}" was already ${item.triagedAt ? 'triaged' : 'dismissed'}`);
       const as = oneOf('as', to?.as, ['task', 'todo', 'dismiss'] as const);
       let created: { entity: 'task' | 'todo'; id: string } | undefined;
       let projectId: string | null = null;
       const now = this.clock.now();
       if (as === 'task') {
         const t = to as Extract<TriageTarget, { as: 'task' }>;
-        const task = this.createTask(c, t.milestoneId, { title: item.text, ...(t.task ?? {}) });
+        const multi = isMultiline(item.text);
+        if (multi && !t.task?.title?.trim()) throw new GameplanError('invalid', 'a multiline item needs a title');
+        const task = this.createTask(c, t.milestoneId, { title: item.text, ...(multi ? { description: plainToMd(item.text) } : {}), ...(t.task ?? {}) });
         created = { entity: 'task', id: task.id };
         projectId = this.projectIdOfTask(task.id);
       } else if (as === 'todo') {
         const t = to as Extract<TriageTarget, { as: 'todo' }>;
-        const [td] = this.addTodos(c, t.taskId, [{ title: item.text }]);
+        const lines = inboxLines(item.text).map((l) => l.trim());
+        if (lines.length > 20) throw new GameplanError('invalid', `too many lines for to-dos (${lines.length}, max 20)`);
+        const [td] = this.addTodos(c, t.taskId, lines.map((title) => ({ title })));
         created = { entity: 'todo', id: td!.id };
         projectId = this.projectIdOfTask(t.taskId);
       }
@@ -1049,7 +1054,7 @@ export class Store {
         entity: 'inbox',
         entityId: id,
         projectId,
-        label: item.text.slice(0, 80),
+        label: inboxTitle(item.text).slice(0, 80),
         kind: 'triaged',
         before: { triagedAt: null, archivedAt: null },
         after: { triagedAt: as === 'dismiss' ? null : now, archivedAt: as === 'dismiss' ? now : null, to: dest },

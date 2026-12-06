@@ -26,7 +26,8 @@ describe('inbox', () => {
       ['Ask Dana about the budget', 'you'],
     ]);
     expectCode(() => store.capture(YOU, '   '), 'invalid');
-    expectCode(() => store.capture(YOU, 'x'.repeat(501)), 'invalid', '500');
+    expectCode(() => store.capture(YOU, 'x'.repeat(20001)), 'invalid', 'at most 20000 characters (got 20001)');
+    expect(store.capture(YOU, 'x'.repeat(20000)).text).toHaveLength(20000);
   });
 
   it('triage to a task: title defaults to the text, item leaves the inbox', () => {
@@ -79,5 +80,53 @@ describe('inbox', () => {
     const { store, db } = base();
     const a = store.capture(YOU, 'Quarterly numbers for Dana');
     expect(search(db, 'quarterly')).toEqual([expect.objectContaining({ type: 'inbox', id: a.id, title: 'Quarterly numbers for Dana' })]);
+  });
+  it('keeps multiline text, labels events with the first line', () => {
+    const { store, db } = base();
+    const i = store.capture(YOU, 'Buy\r\nmilk  \neggs');
+    expect(i.text).toBe('Buy\nmilk\neggs');
+    const ev = db.prepare("SELECT label FROM events WHERE kind = 'captured' ORDER BY rowid DESC").get() as { label: string };
+    expect(ev.label).toBe('Buy');
+    expect(inbox(db).items[0]).toMatchObject({ title: 'Buy', lines: 3 });
+  });
+
+  it('whitespace-only capture is rejected', () => {
+    const { store } = base();
+    expectCode(() => store.capture(YOU, ' \n\r\n '), 'invalid', 'text is required');
+  });
+
+  it('multiline as task needs a title and fills the description', () => {
+    const { store, db, ms } = base();
+    const i = store.capture(YOU, 'Idea\nline two');
+    expectCode(() => store.triageInbox(YOU, i.id, { as: 'task', milestoneId: ms }), 'invalid', 'a multiline item needs a title');
+    expect(inbox(db).count).toBe(1);
+    const r = store.triageInbox(YOU, i.id, { as: 'task', milestoneId: ms, task: { title: 'line two' } });
+    expect(store.task(r.created!.id)).toMatchObject({ title: 'line two', description: 'Idea\n\nline two' });
+    const ev = db.prepare("SELECT label FROM events WHERE kind = 'triaged'").get() as { label: string };
+    expect(ev.label).toBe('Idea');
+  });
+
+  it('multiline as task keeps a description the caller gives', () => {
+    const { store, ms } = base();
+    const i = store.capture(YOU, 'Idea\nline two');
+    const r = store.triageInbox(YOU, i.id, { as: 'task', milestoneId: ms, task: { title: 'T', description: 'mine' } });
+    expect(store.task(r.created!.id).description).toBe('mine');
+  });
+
+  it('multiline as todo makes one to-do per line, max 20', () => {
+    const { store, t } = base();
+    const i = store.capture(YOU, 'a\n\nb\nc');
+    store.triageInbox(YOU, i.id, { as: 'todo', taskId: t.id });
+    expect(store.todosOf(t.id).map((x) => x.title)).toEqual(['a', 'b', 'c']);
+    const big = store.capture(YOU, Array.from({ length: 21 }, (_, n) => `l${n}`).join('\n'));
+    expectCode(() => store.triageInbox(YOU, big.id, { as: 'todo', taskId: t.id }), 'invalid', 'too many lines for to-dos (21, max 20)');
+  });
+
+  it('inbox hits show the first line', () => {
+    const { store, db } = base();
+    store.capture(YOU, 'Header\nneedle in line two');
+    const hit = search(db, 'needle').find((h) => h.type === 'inbox')!;
+    expect(hit.title).toBe('Header');
+    expect(hit.path).toBe('Inbox › Header');
   });
 });
