@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +50,19 @@ describe('primitives', () => {
     expect(sw).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(sw);
     expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('Checkbox draws its mark', async () => {
+    function Box() {
+      const [on, setOn] = useState(false);
+      return <Checkbox checked={on} onChange={setOn} label="Done" />;
+    }
+    const { container } = render(<Box />);
+    const cb = screen.getByRole('checkbox', { name: 'Done' });
+    expect(container.querySelector('.gp-check__mark')).not.toBeNull();
+    await userEvent.click(cb);
+    expect(cb).toHaveAttribute('aria-checked', 'true');
+    expect(container.querySelectorAll('.gp-check__mark')).toHaveLength(1);
   });
 
   it('locked Checkbox is not focusable and ignores clicks', () => {

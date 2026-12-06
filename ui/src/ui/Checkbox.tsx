@@ -1,5 +1,4 @@
 import type { TodoState } from '../api/types';
-import { Icon } from './Icon';
 
 export interface CheckboxProps {
   checked: boolean;
@@ -24,7 +23,9 @@ export function Checkbox({ checked, state, tone = 'ok', onChange, label }: Check
         if (!locked) onChange(!checked);
       }}
     >
-      {checked && <Icon name="check" size={11} />}
+      <svg className="gp-check__mark" width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} />
+      </svg>
     </button>
   );
 }

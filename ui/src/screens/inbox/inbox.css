@@ -31,9 +31,13 @@
   padding: 0 var(--gp-s12);
   border-radius: var(--gp-r10);
   border-bottom: 1px solid var(--gp-grid);
-  transition: background var(--gp-fast);
 }
-.gp-inbox__row:hover,
+@media (hover: hover) and (pointer: fine) {
+  .gp-inbox__row:hover {
+    background: var(--gp-sel);
+    transition: background var(--gp-d-1) ease;
+  }
+}
 .gp-inbox__row:focus-within,
 .gp-inbox__row.is-selected,
 .gp-inbox__row.is-open {
