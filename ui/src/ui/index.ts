@@ -18,3 +18,4 @@ export { Swatch } from './Swatch';
 export { Toggle } from './Toggle';
 export { TokenField, type TokenFieldProps } from './TokenField';
 export { Undo } from './Undo';
+export { MOTION, skipNextExit, useDeferredClose, useLeavingList, usePresence, type LeaveState, type PresenceState } from './motion';
