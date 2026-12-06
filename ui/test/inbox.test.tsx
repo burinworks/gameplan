@@ -135,6 +135,27 @@ describe('Inbox', () => {
     expect(url).toContain('title=Draft+release+notes');
   });
 
+  it('Esc closes Make task when its milestones load after it opens', async () => {
+    setup();
+    const user = userEvent.setup();
+    const row = (await screen.findByText('Draft release notes')).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Make task' }));
+    expect(await screen.findByRole('menuitem', { name: 'Beta' })).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'menuitem'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('Esc closes Make task while its milestones are still loading', async () => {
+    setup({ '/api/projects': () => new Promise(() => {}) });
+    const user = userEvent.setup();
+    const row = (await screen.findByText('Draft release notes')).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Make task' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('keeps the row and shows the conflict line on a 409', async () => {
     setup({ 'POST /api/inbox/i1/triage': () => Response.json({ error: { code: 'conflict', message: 'already triaged' } }, { status: 409 }) });
     const row = (await screen.findByText('Call the landlord about the lease')).closest('li')!;

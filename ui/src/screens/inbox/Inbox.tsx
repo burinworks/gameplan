@@ -33,8 +33,12 @@ function Popover({
   useKeepInView(box);
 
   useEffect(() => {
-    const first = box.current?.querySelector<HTMLElement>(search ? 'input' : '[role="menuitem"]');
-    first?.focus();
+    const el = box.current;
+    if (!el || (el.contains(document.activeElement) && document.activeElement !== el)) return;
+    (el.querySelector<HTMLElement>(search ? 'input' : '[role="menuitem"]') ?? el).focus();
+  });
+
+  useEffect(() => {
     const down = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) onClose();
     };
@@ -60,7 +64,7 @@ function Popover({
   };
 
   return (
-    <div ref={box} className="gp-inbox__menu" role="menu" aria-label={label} onKeyDown={onKeyDown}>
+    <div ref={box} className="gp-inbox__menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
       {search && <Field value={search.value} onChange={search.onChange} label={search.label} placeholder="Search tasks" />}
       {children}
     </div>
