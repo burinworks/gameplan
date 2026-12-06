@@ -1,3 +1,4 @@
+import { type WeekStart } from '../../../src/clock';
 import type { ReactNode } from 'react';
 import type { ProjectTree } from '../api/types';
 import { today } from '../app/today';
@@ -41,7 +42,7 @@ export function TaskForm({
   depTargets: (DepTarget & { group: string })[];
   onLength?: (days: number) => void;
   addArea: (name: string) => Promise<string>;
-  weekStart: 'mon' | 'sun';
+  weekStart: WeekStart;
   submitLabel: string;
   canSubmit: boolean;
   onSubmit: () => void;

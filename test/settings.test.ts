@@ -8,6 +8,18 @@ describe('settings', () => {
     expect(getSettings(db)).toEqual(DEFAULTS);
   });
 
+  it('date and time settings: defaults, options, Saturday week start', () => {
+    const { store, db } = setup();
+    expect(getSettings(db)).toMatchObject({ week_start: 'mon', date_format: 'DD/MM/YYYY', time_format: '24h' });
+    store.setSettings(YOU, { week_start: 'sat', date_format: 'YYYY-MM-DD', time_format: '12h' });
+    expect(getSettings(db)).toMatchObject({ week_start: 'sat', date_format: 'YYYY-MM-DD', time_format: '12h' });
+    for (const f of ['system', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY', 'DD.MM.YYYY']) store.setSettings(YOU, { date_format: f });
+    store.setSettings(YOU, { time_format: 'system' });
+    expectCode(() => store.setSettings(YOU, { date_format: 'YY/MM' }), 'invalid', 'date_format');
+    expectCode(() => store.setSettings(YOU, { time_format: '13h' }), 'invalid', 'time_format');
+    expectCode(() => store.setSettings(YOU, { week_start: 'fri' }), 'invalid', 'week_start');
+  });
+
   it('validates and persists patches', () => {
     const { store, db } = setup();
     expectCode(() => store.setSettings(YOU, { time_zone: 'Mars/Base' }), 'invalid');

@@ -44,7 +44,21 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
   gap: var(--gp-s4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.gp-inbox__text:focus-visible {
+  outline: none;
+  box-shadow: var(--gp-focus);
+  border-radius: var(--gp-r6);
 }
 .gp-inbox__body {
   overflow: hidden;

@@ -1,3 +1,4 @@
+import { type WeekStart } from '../../../src/clock';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useHighlight } from '../api/live';
@@ -130,7 +131,7 @@ export interface TimelineProps {
   to: string;
   today: string;
   zoom: Zoom;
-  weekStart: 'mon' | 'sun';
+  weekStart: WeekStart;
   showWeekends?: boolean;
   groups?: TLGroup[];
   onToggleGroup?: (groupId: string) => void;

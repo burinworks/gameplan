@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../../src/clock';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useAddDependency, useProject, useReschedule, useSettings } from '../../api/hooks';
 import type { TreeTask } from '../../api/types';
@@ -75,7 +76,7 @@ export function TimelineTab({
   const selectedGroupId = pane?.kind === 'group' && pane.group === groupBy ? pane.id : undefined;
   const tl = useRef<TimelineHandle>(null);
   useImperativeHandle(timelineRef, () => ({ scrollToToday: () => tl.current?.scrollToToday(), centreOn: (id: string) => tl.current?.centreOn(id) }), []);
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
   const draft = useDraftBar();
   const [stored, setStored] = useState(() => ({ slug, ids: loadCollapsed(slug) }));
   if (stored.slug !== slug) setStored({ slug, ids: loadCollapsed(slug) });

@@ -1,3 +1,4 @@
+import { type WeekStart } from '../../../src/clock';
 export type Zoom = 'day' | 'week' | 'month';
 export type TimelineVariant = 'home' | 'project';
 
@@ -65,8 +66,10 @@ export function dayWidth(zoom: Zoom, variant: TimelineVariant = 'home'): number 
   return (variant === 'project' ? PROJECT_DAY_W : DAY_W)[zoom];
 }
 
-export function weekStartOf(d: string, weekStart: 'mon' | 'sun'): string {
-  const startDow = weekStart === 'mon' ? 1 : 0;
+const JS_DOW: Record<WeekStart, number> = { mon: 1, sun: 0, sat: 6 };
+
+export function weekStartOf(d: string, weekStart: WeekStart): string {
+  const startDow = JS_DOW[weekStart];
   const back = (weekday(d) - startDow + 7) % 7;
   return addDays(d, -back);
 }
@@ -94,8 +97,8 @@ export interface Tick {
   month?: true;
 }
 
-export function weekTicks(from: string, to: string, dayW: number, weekStart: 'mon' | 'sun'): Tick[] {
-  const startDow = weekStart === 'mon' ? 1 : 0;
+export function weekTicks(from: string, to: string, dayW: number, weekStart: WeekStart): Tick[] {
+  const startDow = JS_DOW[weekStart];
   const last = dayIndex(from, to);
   const out: Tick[] = [];
   let prevMonth = -1;
@@ -131,8 +134,8 @@ export function monthTicks(from: string, to: string, dayW: number, today: string
   return out;
 }
 
-export function minorLines(from: string, to: string, dayW: number, weekStart: 'mon' | 'sun'): number[] {
-  const startDow = weekStart === 'mon' ? 1 : 0;
+export function minorLines(from: string, to: string, dayW: number, weekStart: WeekStart): number[] {
+  const startDow = JS_DOW[weekStart];
   const last = dayIndex(from, to);
   const out: number[] = [];
   for (let i = 0; i <= last; i++) {
@@ -142,7 +145,7 @@ export function minorLines(from: string, to: string, dayW: number, weekStart: 'm
   return out;
 }
 
-export function ticksFor(zoom: Zoom, from: string, to: string, dayW: number, weekStart: 'mon' | 'sun', today: string): Tick[] {
+export function ticksFor(zoom: Zoom, from: string, to: string, dayW: number, weekStart: WeekStart, today: string): Tick[] {
   if (zoom === 'day') return dayTicks(from, to, dayW);
   if (zoom === 'month') return monthTicks(from, to, dayW, today);
   return weekTicks(from, to, dayW, weekStart);

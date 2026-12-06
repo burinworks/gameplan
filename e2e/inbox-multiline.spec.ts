@@ -32,9 +32,9 @@ test('multiline capture → peek → task', async ({ page, engine }) => {
   await expect(box).toHaveValue('');
   const row = page.locator('.gp-inbox__row').filter({ hasText: 'Trip plan' });
   await expect(row.getByText('4 more lines')).toBeVisible();
-  const eyes = await page.getByRole('button', { name: 'View' }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x)));
+  const eyes = await page.getByRole('button', { name: 'Dismiss' }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x)));
   expect(new Set(eyes).size).toBe(1);
-  await row.getByRole('button', { name: 'View' }).click();
+  await row.getByText('Trip plan').click();
   await expect(page.getByRole('dialog', { name: 'Inbox item' })).toContainText('book hotel');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -57,7 +57,7 @@ test('long item scrolls inside the peek and the box stops at half the window', a
   await box.fill(Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n'));
   expect((await page.locator('.gp-inbox__capture').boundingBox())!.height).toBeLessThanOrEqual(400);
   await box.press('Enter');
-  await page.locator('.gp-inbox__row').filter({ hasText: 'line 0' }).getByRole('button', { name: 'View' }).click();
+  await page.locator('.gp-inbox__row').filter({ hasText: 'line 0' }).getByText('line 0', { exact: true }).click();
   const body = page.locator('[role="dialog"] .gp-selectable');
   expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   const dialog = (await page.getByRole('dialog').boundingBox())!;

@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../../src/clock';
 import { useMemo, useRef, useState } from 'react';
 import type { TimelineRows } from '../../api/types';
 import { useLocation } from 'wouter';
@@ -73,7 +74,7 @@ export function Home() {
   const [planning, setPlanning] = useState(false);
 
   const today = home.data?.today;
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
   const from = today ? addDays(weekStartOf(today, weekStart), -7) : undefined;
   const to = today ? addDays(today, 45) : undefined;
   const [grown, setGrown] = useState<{ from: string; to: string } | null>(null);

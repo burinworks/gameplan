@@ -1,12 +1,14 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { fmtActorAt } from '../../lib/format';
+import { fmtActor, fmtStamp } from '../../lib/format';
+import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
 import { Button } from '../../ui';
 import { Icon } from '../../ui/Icon';
 import { toast } from '../../ui/toast';
 
 export function InboxPeek({ item, onClose, actions }: { item: { text: string; by: string; at: string }; onClose(): void; actions?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const prefs = useDateTimePrefs();
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -39,7 +41,7 @@ export function InboxPeek({ item, onClose, actions }: { item: { text: string; by
           {item.text}
         </div>
         <div className="gp-peek__foot">
-          <span className="gp-peek__meta">{fmtActorAt(item.by, item.at, new Date())}</span>
+          <span className="gp-peek__meta">{`${fmtActor(item.by)} · ${fmtStamp(item.at, new Date(), prefs)}`}</span>
           <div className="gp-inbox__actions">
             <Button variant="quiet" className="gp-inbox__btn" label="Copy" onClick={() => void copy()} />
             {actions}

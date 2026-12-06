@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../src/clock';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCreateMilestone, useProject, useSettings } from '../api/hooks';
 import { today } from '../app/today';
@@ -96,7 +97,7 @@ export function NewMilestone({ slug }: { slug: string }) {
       />
       <section className="gp-tp__grid" aria-label="Details">
         <Row label="Start">
-          <DateField label="Start" value={start} onChange={setStart} weekStart={settings.data?.week_start === 'sun' ? 'sun' : 'mon'} />
+          <DateField label="Start" value={start} onChange={setStart} weekStart={asWeekStart(settings.data?.week_start)} />
         </Row>
         {startError && (
           <p className="gp-tp__field-error" role="alert">
@@ -104,7 +105,7 @@ export function NewMilestone({ slug }: { slug: string }) {
           </p>
         )}
         <Row label="Due">
-          <DateField label="Due" value={due} onChange={setPicked} required weekStart={settings.data?.week_start === 'sun' ? 'sun' : 'mon'} />
+          <DateField label="Due" value={due} onChange={setPicked} required weekStart={asWeekStart(settings.data?.week_start)} />
         </Row>
         <Row label="Status">
           <Segmented

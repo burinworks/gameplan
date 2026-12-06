@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../src/clock';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { useCreateProject, useSettings, useTemplates, type CreateProjectBody } from '../api/hooks';
@@ -60,7 +61,7 @@ export function NewProject({ onClose }: { onClose(): void }) {
   const [name, setName] = useState('');
   const [areas, setAreas] = useState<string[]>([]);
   const [repository, setRepository] = useState('');
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
 
   const list = templates.data ?? [];
   const tpl = list.find((t) => t.id === start);

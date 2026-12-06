@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { Clock } from '../clock.js';
+import { asWeekStart, type Clock } from '../clock.js';
 import { planMilestone } from '../domain/plan.js';
 import { todoStates } from '../domain/derive.js';
 import { home, inbox, listProjects, milestoneDetail, projectTree, taskDetail, updates, type TreeMilestone, type TreeTask } from '../domain/queries.js';
@@ -244,7 +244,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
           limit: a.limit ?? 20,
         },
         today(),
-        getSettings(db).week_start === 'sun' ? 'sun' : 'mon',
+        asWeekStart(getSettings(db).week_start),
       );
       return {
         total: r.total,

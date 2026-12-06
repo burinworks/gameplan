@@ -49,8 +49,9 @@ describe('Inbox', () => {
   it('lists items with actor and age', async () => {
     setup();
     expect(await screen.findAllByRole('listitem')).toHaveLength(4);
-    expect(screen.getByText('You · 2h')).toBeInTheDocument();
-    expect(screen.getByText('claude-code · 5h')).toBeInTheDocument();
+    expect(screen.getAllByText(/^You · (today|yesterday) \d\d:\d\d$/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/^claude-code · (today|yesterday) \d\d:\d\d$/)).toBeInTheDocument();
+    expect(screen.getByText(/^You · \d\d\/\d\d\/\d{4} \d\d:\d\d$/)).toBeInTheDocument();
     expect(screen.getByText('اشتري الحليب')).toHaveAttribute('dir', 'auto');
   });
 
@@ -159,7 +160,7 @@ describe('Inbox', () => {
       const user = userEvent.setup();
       setup({}, [multiItem]);
       await screen.findByText('Plan');
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByText('Plan'));
       const peek = screen.getByRole('dialog', { name: 'Inbox item' });
       expect(peek).toHaveAttribute('aria-modal', 'true');
       expect(peek.querySelector('.gp-selectable')!.textContent).toBe('Plan\na\nb');
@@ -178,7 +179,7 @@ describe('Inbox', () => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       setup({}, [multiItem]);
       await screen.findByText('Plan');
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByText('Plan'));
       await user.click(screen.getByRole('button', { name: 'Copy' }));
       expect(writeText).toHaveBeenCalledWith('Plan\na\nb');
       expect(await screen.findByText('Copied')).toBeInTheDocument();
@@ -189,7 +190,7 @@ describe('Inbox', () => {
       let items = [multiItem];
       const { qc: client } = setup({ '/api/inbox': () => inboxPayload(items) }, [multiItem]);
       await screen.findByText('Plan');
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByText('Plan'));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       items = [];
       await act(() => client.invalidateQueries({ queryKey: ['inbox'] }));
@@ -206,7 +207,7 @@ describe('Inbox', () => {
       const user = userEvent.setup();
       const { loc } = setup({}, [multiItem]);
       await screen.findByText('Plan');
-      await user.click(screen.getByRole('button', { name: 'View' }));
+      await user.click(screen.getByText('Plan'));
       const peek = screen.getByRole('dialog', { name: 'Inbox item' });
       expect(within(peek).getByRole('button', { name: 'Add as to-dos' })).toBeInTheDocument();
       expect(within(peek).getByRole('button', { name: 'Make task' })).toHaveClass('gp-btn--primary');
@@ -215,7 +216,14 @@ describe('Inbox', () => {
       expect(loc.history!.at(-1)).toContain('inbox=m1');
     });
 
-    it('to-do buttons keep one width so the View icons line up', async () => {
+    it('there is no View button; Dismiss is a trash icon', async () => {
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      expect(screen.queryByRole('button', { name: 'View' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Dismiss' }).querySelector('path')).toHaveAttribute('d', expect.stringContaining('M4 7h16'));
+    });
+
+    it('to-do buttons keep one width so the icons line up', async () => {
       setup({}, [multiItem, inboxItems[0]!]);
       await screen.findByText('Plan');
       for (const b of screen.getAllByRole('button', { name: /^Add as to-do/ })) expect(b.querySelector('.gp-inbox__sizer')).toHaveTextContent('Add as to-dos');

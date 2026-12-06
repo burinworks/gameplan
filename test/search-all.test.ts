@@ -85,6 +85,8 @@ describe('searchAll', () => {
     expect(titles(searchAll(db, { q: 'mike', when: '2weeks' }, today, 'mon')).sort()).toEqual(['Mike monday', 'Mike sunday']);
     expect(titles(searchAll(db, { q: 'mike', when: { from: '2026-11-24', to: '2026-11-29' } }, today, 'mon')).sort()).toEqual(['Mike late', 'Mike late done', 'Mike sunday']);
     expect(titles(searchAll(db, { q: 'mike', when: { from: '2026-12-22', to: '2026-12-30' } }, today, 'mon'))).toEqual(['Mike far']);
+    task({ title: 'Mike friday', start: '2026-11-27', end: '2026-11-27' });
+    expect(titles(searchAll(db, { q: 'mike', when: 'week' }, today, 'sat'))).toEqual(['Mike friday']);
   });
 
   it('archived projects: hidden, counted in archivedCount, shown with includeArchived', () => {

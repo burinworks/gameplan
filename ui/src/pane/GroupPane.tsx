@@ -1,3 +1,4 @@
+import { asWeekStart, type WeekStart } from '../../../src/clock';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useArchivedView, useCreateTask, useProject, useSettings, useUpdateMilestone } from '../api/hooks';
 import { highlight } from '../api/live';
@@ -77,7 +78,7 @@ export function GroupPane({
   colourOf: (t: TreeTask) => string;
   milestones?: { id: string; name: string; color: string; start: string | null }[];
   today?: string;
-  weekStart?: 'mon' | 'sun';
+  weekStart?: WeekStart;
   readOnly?: boolean;
   onFocusTask: (taskId: string) => void;
   onQuickTask: (input: QuickTaskInput) => Promise<{ id: string } | void>;
@@ -307,7 +308,7 @@ export function GroupPaneRoute({ slug, kind, id }: { slug: string; kind: 'milest
       tasks={found.tasks}
       colourOf={colourOf}
       milestones={open}
-      weekStart={settings.data?.week_start === 'sun' ? 'sun' : 'mon'}
+      weekStart={asWeekStart(settings.data?.week_start)}
       readOnly={archivedView || !!tree.project.archivedAt}
       onClose={close}
       onFocusTask={(taskId) => {

@@ -83,6 +83,20 @@ describe('AppSettings', () => {
     expect(await screen.findByText('~/.local/share/Gameplan')).toBeInTheDocument();
   });
 
+  it('date and time: Saturday week start, date format, 12-hour clock', async () => {
+    const f = setup();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Saturday' }));
+    await waitFor(() => expect(patches(f)).toContainEqual({ week_start: 'sat' }));
+    await userEvent.click(screen.getByRole('radio', { name: '12-hour' }));
+    await waitFor(() => expect(patches(f)).toContainEqual({ time_format: '12h' }));
+    await userEvent.click(screen.getByRole('button', { name: /Date format/ }));
+    await userEvent.click(await screen.findByText('2026-12-31'));
+    await waitFor(() => expect(patches(f)).toContainEqual({ date_format: 'YYYY-MM-DD' }));
+    await userEvent.click(screen.getByRole('button', { name: /Date format/ }));
+    expect(await screen.findByText('31 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText(/^System \(/)).toBeInTheDocument();
+  });
+
   it('switches appearance to dark and applies the theme', async () => {
     const f = setup();
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();

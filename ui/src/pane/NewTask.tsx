@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../src/clock';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAddDependency, useCreateTask, useInbox, useProject, useSettings, useTriage, type CreateTaskBody } from '../api/hooks';
@@ -94,7 +95,7 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   }, [start, end, ms, noMilestone]);
   useEffect(() => () => setDraftBar(null), []);
 
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
   const chosen = deps.filter((d) => !(d.kind === 'milestone' && d.id === ms));
   const targets = depTargets(tree, { milestoneId: ms }, new Set(chosen.map((d) => d.id)));
 

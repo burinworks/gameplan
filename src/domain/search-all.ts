@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { addDays, weekday } from '../clock.js';
+import { addDays, startOfWeek, weekday, type WeekStart } from '../clock.js';
 import { bucket, relevance, scoreOf, searchRows, toHit, TYPE_RANK, type SearchRow } from './search.js';
 import { GameplanError, type SearchQuery, type SearchResult, type SearchType } from './types.js';
 
@@ -7,10 +7,8 @@ export const SEARCH_TYPES: SearchType[] = ['task', 'milestone', 'todo', 'project
 export const MAX_SEARCH_LIMIT = 200;
 const PRIO_RANK: Record<string, number> = { p1: 0, p2: 1, p3: 2 };
 
-function weekEnd(today: string, weekStart: 'mon' | 'sun'): string {
-  const wd = weekday(today);
-  const start = addDays(today, weekStart === 'sun' ? -((wd + 1) % 7) : -wd);
-  return addDays(start, 6);
+function weekEnd(today: string, weekStart: WeekStart): string {
+  return addDays(startOfWeek(today, weekStart), 6);
 }
 
 function span(r: SearchRow): { from: string; to: string } | null {
@@ -19,7 +17,7 @@ function span(r: SearchRow): { from: string; to: string } | null {
   return from && to ? { from, to } : null;
 }
 
-function matchesWhen(r: SearchRow, when: NonNullable<SearchQuery['when']>, today: string, weekStart: 'mon' | 'sun'): boolean {
+function matchesWhen(r: SearchRow, when: NonNullable<SearchQuery['when']>, today: string, weekStart: WeekStart): boolean {
   const s = span(r);
   if (!s) return false;
   if (when === 'overdue') return s.to < today && bucket(r) !== 'done';
@@ -39,7 +37,7 @@ function nullsLast<T>(a: T | null, b: T | null, cmp: (x: T, y: T) => number): nu
   return cmp(a, b);
 }
 
-export function searchAll(db: DatabaseSync, query: SearchQuery, today: string, weekStart: 'mon' | 'sun'): SearchResult {
+export function searchAll(db: DatabaseSync, query: SearchQuery, today: string, weekStart: WeekStart): SearchResult {
   const limit = query.limit ?? 50;
   const offset = query.offset ?? 0;
   if (!Number.isInteger(limit) || limit < 0 || limit > MAX_SEARCH_LIMIT) throw new GameplanError('invalid', `limit must be 0–${MAX_SEARCH_LIMIT}`);

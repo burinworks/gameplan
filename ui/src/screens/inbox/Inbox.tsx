@@ -5,7 +5,8 @@ import { useInbox, useProjects, useRevert, useSearch, useTriage, type TriageTarg
 import { undoStack } from '../../api/live';
 import { paths } from '../../app/routes';
 import { useShortcut } from '../../app/shortcuts';
-import { fmtActorAt } from '../../lib/format';
+import { fmtActor, fmtStamp } from '../../lib/format';
+import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
 import { useCaptureField } from '../../lib/useCaptureField';
 import { Button, CaptureInput, EmptyState, Field, Page, Swatch, Undo } from '../../ui';
 import { InboxPeek } from './InboxPeek';
@@ -123,6 +124,7 @@ export function Inbox() {
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [undo, setUndo] = useState<{ message: string; id: string } | null>(null);
   const [peekId, setPeekId] = useState<string | null>(null);
+  const prefs = useDateTimePrefs();
 
   const items = useMemo(() => (inbox.data?.items ?? []).filter((i) => !gone.has(i.id)), [inbox.data, gone]);
   const now = new Date();
@@ -256,19 +258,18 @@ export function Inbox() {
         <ul className="gp-inbox__list">
           {items.map((it) => (
             <li key={it.id} id={`gp-inbox-${it.id}`} className={`gp-inbox__row${it.id === selId ? ' is-selected' : ''}${open?.id === it.id ? ' is-open' : ''}`} aria-current={it.id === selId || undefined}>
-              <div className="gp-inbox__text">
+              <button type="button" className="gp-inbox__text" onClick={() => setPeekId(it.id)}>
                 <span className="gp-inbox__title">
                   <span className="gp-inbox__body" dir="auto" title={it.title}>
                     {it.title}
                   </span>
                   {it.lines > 1 && <span className="gp-inbox__more">{it.lines - 1} more {it.lines === 2 ? 'line' : 'lines'}</span>}
                 </span>
-                <span className="gp-inbox__meta">{fmtActorAt(it.by, it.at, now)}</span>
-              </div>
+                <span className="gp-inbox__meta">{`${fmtActor(it.by)} · ${fmtStamp(it.at, now, prefs)}`}</span>
+              </button>
               <div className="gp-inbox__actions">
-                <Button variant="icon" className="gp-inbox__view" icon="eye" label="View" title="View" onClick={() => setPeekId(it.id)} />
                 {actions(it, 'row')}
-                <Button variant="icon" className="gp-inbox__dismiss" icon="close" label="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
+                <Button variant="icon" className="gp-inbox__dismiss" icon="trash" label="Dismiss" title="Dismiss" onClick={() => doTriage(it.id, { as: 'dismiss' }, 'Dismissed')} />
               </div>
             </li>
           ))}

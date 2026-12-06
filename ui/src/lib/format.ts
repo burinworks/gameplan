@@ -111,3 +111,72 @@ export function errorLine(e: { code: string; message: string }): string {
   if (e.code === 'forbidden') return cap(e.message);
   return cap(e.message.replace(/\.+$/, ''));
 }
+
+export type TimeFormat = '24h' | '12h';
+export interface DateTimePrefs {
+  dateFormat?: string;
+  timeFormat?: TimeFormat;
+}
+export const DEFAULT_DATE_FORMAT = 'DD/MM/YYYY';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export function fmtPattern(d: Date, pattern: string): string {
+  return pattern.replace(/YYYY|MMMM|MMM|MM|DD|D|M/g, (t) => {
+    switch (t) {
+      case 'YYYY':
+        return String(d.getFullYear());
+      case 'MMMM':
+        return MONTHS_LONG[d.getMonth()]!;
+      case 'MMM':
+        return MONTHS[d.getMonth()]!;
+      case 'MM':
+        return pad(d.getMonth() + 1);
+      case 'M':
+        return String(d.getMonth() + 1);
+      case 'DD':
+        return pad(d.getDate());
+      default:
+        return String(d.getDate());
+    }
+  });
+}
+
+export function fmtTime(d: Date, format: TimeFormat = '24h'): string {
+  if (format === '24h') return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const h = d.getHours() % 12 || 12;
+  return `${h}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
+}
+
+const localDay = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
+
+export function fmtStamp(iso: string, now: Date, prefs: DateTimePrefs = {}): string {
+  const t = new Date(iso);
+  const min = Math.floor((now.getTime() - t.getTime()) / 60_000);
+  if (min < 2) return 'now';
+  if (min < 60) return `${min} minutes ago`;
+  const time = fmtTime(t, prefs.timeFormat);
+  const days = localDay(now) - localDay(t);
+  if (days === 0) return `today ${time}`;
+  if (days === 1) return `yesterday ${time}`;
+  return `${fmtPattern(t, prefs.dateFormat ?? DEFAULT_DATE_FORMAT)} ${time}`;
+}
+
+export const DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY', 'DD.MM.YYYY'] as const;
+
+export function systemDatePattern(): string {
+  const parts = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(new Date(2026, 11, 31));
+  return parts.map((p) => (p.type === 'day' ? 'DD' : p.type === 'month' ? 'MM' : p.type === 'year' ? 'YYYY' : p.value)).join('');
+}
+
+export function systemTimeFormat(): TimeFormat {
+  const hc = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle;
+  return hc === 'h11' || hc === 'h12' ? '12h' : '24h';
+}
+
+export function resolvePrefs(dateFormat: string | undefined, timeFormat: string | undefined): DateTimePrefs {
+  return {
+    dateFormat: !dateFormat || dateFormat === 'system' ? (dateFormat ? systemDatePattern() : DEFAULT_DATE_FORMAT) : dateFormat,
+    timeFormat: timeFormat === 'system' ? systemTimeFormat() : timeFormat === '12h' ? '12h' : '24h',
+  };
+}

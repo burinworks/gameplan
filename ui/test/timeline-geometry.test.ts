@@ -140,6 +140,8 @@ describe('timeline geometry', () => {
   it('weekStartOf finds the first day of the week', () => {
     expect(weekStartOf('2026-11-27', 'mon')).toBe('2026-11-23');
     expect(weekStartOf('2026-11-27', 'sun')).toBe('2026-11-22');
+    expect(weekStartOf('2026-11-27', 'sat')).toBe('2026-11-21');
+    expect(weekStartOf('2026-11-28', 'sat')).toBe('2026-11-28');
     expect(weekStartOf('2026-11-23', 'mon')).toBe('2026-11-23');
     expect(weekStartOf('2026-11-22', 'mon')).toBe('2026-11-16');
   });

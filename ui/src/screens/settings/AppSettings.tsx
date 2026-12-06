@@ -1,15 +1,18 @@
+import { type WeekStart } from '../../../../src/clock';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { useAgents, useBackup, useBackupNow, useInfo, useMcpConnect, usePatchSettings, useRotateToken, useSettings, type McpConnect } from '../../api/hooks';
 import type { PublicSettings } from '../../api/types';
-import { errorLine, fmtAgo } from '../../lib/format';
+import { DATE_FORMATS, errorLine, fmtAgo, fmtPattern, systemDatePattern } from '../../lib/format';
 import { applyTheme } from '../../theme';
 import { useDraft } from '../../lib/draft';
-import { Button, Field, Page, Segmented, Sheet, Toggle } from '../../ui';
+import { Button, Field, Page, Segmented, Select, Sheet, Toggle } from '../../ui';
 import '../../ui/primitives.css';
 import { native } from '../../shell/native';
 import './settings.css';
+
+const SAMPLE_DAY = new Date(2026, 11, 31);
 
 const ACCENTS = [
   { name: 'Blue', hex: '#2F6BF0' },
@@ -273,12 +276,36 @@ export function AppSettings() {
               <SettingRow label="Week starts" error={errors.week_start}>
                 <Segmented
                   label="Week starts"
-                  value={s.week_start as 'mon' | 'sun'}
+                  value={s.week_start as WeekStart}
                   options={[
                     { value: 'mon', label: 'Monday' },
                     { value: 'sun', label: 'Sunday' },
+                    { value: 'sat', label: 'Saturday' },
                   ]}
                   onChange={(v) => set('week_start', v)}
+                />
+              </SettingRow>
+              <SettingRow label="Date format" error={errors.date_format}>
+                <Select
+                  label="Date format"
+                  value={s.date_format}
+                  options={[
+                    { value: 'system', label: `System (${fmtPattern(SAMPLE_DAY, systemDatePattern())})` },
+                    ...DATE_FORMATS.map((f) => ({ value: f, label: fmtPattern(SAMPLE_DAY, f) })),
+                  ]}
+                  onChange={(v) => set('date_format', v)}
+                />
+              </SettingRow>
+              <SettingRow label="Time format" error={errors.time_format}>
+                <Segmented
+                  label="Time format"
+                  value={s.time_format as 'system' | '24h' | '12h'}
+                  options={[
+                    { value: 'system', label: 'System' },
+                    { value: '24h', label: '24-hour' },
+                    { value: '12h', label: '12-hour' },
+                  ]}
+                  onChange={(v) => set('time_format', v)}
                 />
               </SettingRow>
               <SettingRow label="Time zone" error={errors.time_zone}>

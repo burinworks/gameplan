@@ -1,3 +1,4 @@
+import { asWeekStart } from '../../../src/clock';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -35,7 +36,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   const create = useCreateMilestone();
   const qc = useQueryClient();
   const settings = useSettings();
-  const weekStart = settings.data?.week_start === 'sun' ? 'sun' : 'mon';
+  const weekStart = asWeekStart(settings.data?.week_start);
   const busy = useRef(false);
   const pop = useRef<HTMLDivElement>(null);
   useKeepInView(pop);

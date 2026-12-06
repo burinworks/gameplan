@@ -1,3 +1,4 @@
+import { type WeekStart } from '../../../src/clock';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { today as todayLocal } from '../app/today';
@@ -11,14 +12,15 @@ export interface DateFieldProps {
   label: string;
   required?: boolean;
   min?: string;
-  weekStart?: 'mon' | 'sun';
+  weekStart?: WeekStart;
   inlineCalendar?: boolean;
   today?: string;
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAYS_MON = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-const WEEKDAYS_SUN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const JS_DOW: Record<WeekStart, number> = { mon: 1, sun: 0, sat: 6 };
+const headers = (w: WeekStart) => [...WEEKDAYS.slice(JS_DOW[w]), ...WEEKDAYS.slice(0, JS_DOW[w])];
 const DAY_MS = 86_400_000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -34,7 +36,7 @@ export function addDays(d: string, n: number): string {
   return iso(ms(d) + n * DAY_MS);
 }
 
-function Calendar({ value, min, weekStart, today, onPick }: { value: string; min?: string; weekStart: 'mon' | 'sun'; today: string; onPick: (d: string) => void }) {
+function Calendar({ value, min, weekStart, today, onPick }: { value: string; min?: string; weekStart: WeekStart; today: string; onPick: (d: string) => void }) {
   const [view, setView] = useState(() => value.slice(0, 7));
   const [focusDay, setFocusDay] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -46,7 +48,7 @@ function Calendar({ value, min, weekStart, today, onPick }: { value: string; min
 
   const [y, m] = view.split('-').map(Number) as [number, number];
   const first = Date.UTC(y, m - 1, 1);
-  const lead = (new Date(first).getUTCDay() - (weekStart === 'mon' ? 1 : 0) + 7) % 7;
+  const lead = (new Date(first).getUTCDay() - JS_DOW[weekStart] + 7) % 7;
   const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const shift = (n: number) => setView(iso(Date.UTC(y, m - 1 + n, 1)).slice(0, 7));
   const disabled = (d: string) => !!min && d < min;
@@ -77,7 +79,7 @@ function Calendar({ value, min, weekStart, today, onPick }: { value: string; min
         </button>
       </div>
       <div className="gp-cal__grid" ref={grid} role="grid" aria-label={`${MONTHS[m - 1]} ${y}`}>
-        {(weekStart === 'mon' ? WEEKDAYS_MON : WEEKDAYS_SUN).map((w) => (
+        {headers(weekStart).map((w) => (
           <span key={w} className="gp-cal__wd" role="columnheader">
             {w}
           </span>

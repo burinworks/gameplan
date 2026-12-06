@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { addDays, weekday } from '../clock.js';
+import { addDays, asWeekStart, startOfWeek, weekday } from '../clock.js';
 import { linkIsBad, milestoneHealth, milestoneSpan, rollup, taskHealth, taskProgress, todoStates, type Health, type Progress, type TodoState, type DepInfo } from './derive.js';
 import { inboxLines, inboxTitle } from './inbox-text.js';
 import type { Settings } from './settings.js';
@@ -358,9 +358,8 @@ export function getDayPlan(db: DatabaseSync, date: string): DayPlanItem[] {
   return (db.prepare('SELECT * FROM day_plan_items WHERE date = ? ORDER BY ord').all(date) as Row[]).map(toDayPlanItem);
 }
 
-function weekStartOf(today: string, start: 'mon' | 'sun' | string): string {
-  const wd = weekday(today);
-  return addDays(today, start === 'sun' ? -((wd + 1) % 7) : -wd);
+function weekStartOf(today: string, start: string): string {
+  return startOfWeek(today, asWeekStart(start));
 }
 
 export function home(db: DatabaseSync, today: string, settings: Settings) {
