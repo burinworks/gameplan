@@ -80,11 +80,20 @@ describe('TopBar', () => {
   it('the Added to Inbox note leaves before it goes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const seen = new Set<string>();
-    const mo = new MutationObserver(() => {
+    const note = (n: Node) => (n instanceof Element && n.classList.contains('gp-topbar__note') ? n : null);
+    const mo = new MutationObserver((records) => {
+      for (const r of records) {
+        const el = note(r.target);
+        if (el && r.oldValue) seen.add(r.oldValue);
+        for (const n of [...r.addedNodes, ...r.removedNodes]) {
+          const st = (note(n) ?? (n instanceof Element ? n.querySelector('.gp-topbar__note') : null))?.getAttribute('data-state');
+          if (st) seen.add(st);
+        }
+      }
       const st = document.querySelector('.gp-topbar__note')?.getAttribute('data-state');
       if (st) seen.add(st);
     });
-    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] });
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-state'] });
     const { type, enter } = renderBar();
     type('Milk');
     enter();

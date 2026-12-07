@@ -158,6 +158,23 @@ describe('top bar search', () => {
     expect(screen.queryByText(/Show all/)).toBeNull();
   });
 
+  it('once open, the panel stays put while typing and only its contents change', async () => {
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await userEvent.type(field(), 'npm');
+    expect(await screen.findByRole('option', { name: /Publish npm package/ })).toBeInTheDocument();
+    const panel = screen.getByRole('listbox', { name: 'Search results' });
+    await userEvent.type(field(), 'x');
+    expect(screen.getByRole('listbox', { name: 'Search results' })).toBe(panel);
+    expect(panel).toHaveTextContent('Publish npm package');
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+    expect(screen.getByRole('listbox', { name: 'Search results' })).toBe(panel);
+    await userEvent.type(field(), '{Backspace}');
+    expect(screen.getByRole('listbox', { name: 'Search results' })).toBe(panel);
+    expect(await screen.findByRole('option', { name: /Publish npm package/ })).toBeInTheDocument();
+    expect(screen.getByRole('listbox', { name: 'Search results' })).toBe(panel);
+  });
+
   it('a slow response for an older query never shows under a newer query', async () => {
     let releaseOld!: () => void;
     const old = new Promise<void>((r) => (releaseOld = r));

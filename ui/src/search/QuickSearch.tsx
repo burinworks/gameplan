@@ -115,12 +115,16 @@ export function SearchControl() {
 
   const result = useSearch(dropdown ? dq : '', { perType: 3 });
   const totalQ = useSearchTotal(dropdown ? dq : '');
-  const settled = dropdown && dq !== '' && dq === text.trim() && !result.isPlaceholderData && result.data !== undefined;
+  const typed = text.trim() !== '';
+  const data = dropdown && typed && dq !== '' ? result.data : undefined;
   const groups = useMemo(
-    () => (settled ? GROUPS.map((g) => ({ ...g, hits: result.data!.filter((h) => h.type === g.type) })).filter((g) => g.hits.length > 0) : []),
-    [settled, result.data],
+    () => (data ? GROUPS.map((g) => ({ ...g, hits: data.filter((h) => h.type === g.type) })).filter((g) => g.hits.length > 0) : []),
+    [data],
   );
-  const recent = dropdown && text.trim() === '' ? recentSearches.list() : [];
+  const recent = dropdown && !typed ? recentSearches.list() : [];
+  const [stay, setStay] = useState(false);
+  const panel = dropdown && (recent.length > 0 || data !== undefined || (stay && typed));
+  useEffect(() => setStay(panel), [panel]);
   const options: Option[] = useMemo(() => {
     if (recent.length) return recent.map((q) => ({ kind: 'recent', q }) as Option);
     const hits: Option[] = groups.flatMap((g) => g.hits.map((hit) => ({ kind: 'hit', hit }) as Option));
@@ -222,7 +226,7 @@ export function SearchControl() {
             dir="auto"
             role="combobox"
             aria-label="Search"
-            aria-expanded={dropdown && (options.length > 0 || settled)}
+            aria-expanded={panel}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={dropdown && options[active] ? optId(active) : undefined}
@@ -248,7 +252,7 @@ export function SearchControl() {
           )}
         </div>
       )}
-      {dropdown && (recent.length > 0 || settled) && (
+      {panel && (
         <div ref={popRef} className="gp-qs__pop" id={listId} role="listbox" aria-label="Search results">
           {recent.length > 0 && (
             <div role="group" aria-label="Recent">
@@ -277,7 +281,7 @@ export function SearchControl() {
               })}
             </div>
           )}
-          {settled && groups.length === 0 && <div className="gp-qs__none">No matches</div>}
+          {data !== undefined && groups.length === 0 && <div className="gp-qs__none">No matches</div>}
           {groups.map((g) => (
             <div key={g.type} role="group" aria-label={g.label}>
               <div className="gp-qs__label">{g.label}</div>
