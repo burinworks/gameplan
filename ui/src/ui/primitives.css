@@ -638,6 +638,9 @@
   backdrop-filter: var(--gp-blur-menu);
   box-shadow: var(--gp-shadow-sheet);
 }
+.gp-menu:focus {
+  outline: none;
+}
 .gp-menu,
 .gp-date__pop,
 .gp-cp,

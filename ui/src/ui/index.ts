@@ -10,6 +10,7 @@ export { CaptureInput, type CaptureInputProps } from './CaptureInput';
 export { Icon, type IconName } from './Icon';
 export { Menu, type MenuItem, type MenuProps } from './Menu';
 export { Page, type PageProps } from './Page';
+export { Popover, type PopoverProps } from './Popover';
 export { Panel, type PanelProps } from './Panel';
 export { Row, type RowProps } from './Row';
 export { Segmented, type SegmentedProps } from './Segmented';
