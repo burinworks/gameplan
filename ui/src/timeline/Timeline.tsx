@@ -184,6 +184,7 @@ function BarView({
   trackW,
   lane,
   dragging,
+  settling,
   linkTarget,
   selected,
   canLink,
@@ -200,6 +201,7 @@ function BarView({
   trackW: number;
   lane: number;
   dragging: boolean;
+  settling?: boolean;
   linkTarget: boolean;
   selected: boolean;
   canLink: boolean;
@@ -221,6 +223,7 @@ function BarView({
     diamond && 'has-diamond',
     bar.draggable && 'is-draggable',
     dragging && 'is-dragging',
+    settling && 'is-settling',
     changed && 'is-changed',
     linkTarget && 'is-link-target',
     selected && 'is-selected',
@@ -248,7 +251,7 @@ function BarView({
         onClick={onClick}
       >
         {bar.kind !== 'draft' && bar.progress > 0 && (
-          <span className="tl-progress" style={{ width: `${Math.min(100, Math.max(0, bar.progress))}%` }} />
+          <span className="tl-progress" style={{ transform: `scaleX(${Math.min(100, Math.max(0, bar.progress)) / 100})` }} />
         )}
         {bar.draggable && <span className="tl-edge tl-edge-l" style={{ width: edgeZone(w) }} aria-hidden="true" />}
         {bar.draggable && <span className="tl-edge tl-edge-r" style={{ width: edgeZone(w) }} aria-hidden="true" />}
@@ -755,6 +758,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                           trackW={totalW}
                           lane={laneOf.get(b.id) ?? 0}
                           dragging={drag.dragId === b.id}
+                          settling={drag.settleId === b.id}
                           linkTarget={drag.link?.target === b.id && drag.link.fromId !== b.id}
                           selected={selectedId === b.id}
                           canLink={canLinkAny && b.kind !== 'draft'}

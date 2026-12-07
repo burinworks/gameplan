@@ -6,7 +6,7 @@ import type { TaskDetail } from '../api/types';
 import { paths } from '../app/routes';
 import { today } from '../app/today';
 import { executorLabel, fmtDayDate, fmtLate, statusLabel } from '../lib/format';
-import { Button, Chip, Icon } from '../ui';
+import { Button, Chip, Icon, Tooltip } from '../ui';
 import { toast } from '../ui/toast';
 import { areaOptions, DepChips, PRIORITIES, ReadRow } from './Details';
 import { EditTask } from './EditTask';
@@ -141,9 +141,11 @@ function TaskBody({
             </button>
           )}
           {!readOnly && (
-            <button type="button" className="gp-tp__edit" aria-label="Edit task" title="Edit (E)" onClick={onEdit}>
-              <PaneIcon name="pencil" />
-            </button>
+            <Tooltip label="Edit (E)">
+              <button type="button" className="gp-tp__edit" aria-label="Edit task" onClick={onEdit}>
+                <PaneIcon name="pencil" />
+              </button>
+            </Tooltip>
           )}
           <Button variant="icon" icon="close" label="Close" onClick={() => close()} />
         </div>
@@ -156,17 +158,18 @@ function TaskBody({
           {statusLabel(task.status)}
         </Chip>
         {task.health === 'late' && task.daysLate ? <Chip tone="risk">{fmtLate(task.daysLate)}</Chip> : null}
-        <button
-          type="button"
-          className={`gp-tp__star${task.important ? ' is-on' : ''}`}
-          aria-label="Important"
-          title={task.important ? 'Important' : 'Mark as important'}
-          aria-pressed={task.important}
-          disabled={readOnly}
-          onClick={() => update.mutate({ id: task.id, patch: { important: !task.important } })}
-        >
-          <Icon name="star" size={14} />
-        </button>
+        <Tooltip label={task.important ? 'Important' : 'Mark as important'}>
+          <button
+            type="button"
+            className={`gp-tp__star${task.important ? ' is-on' : ''}`}
+            aria-label="Important"
+            aria-pressed={task.important}
+            disabled={readOnly}
+            onClick={() => update.mutate({ id: task.id, patch: { important: !task.important } })}
+          >
+            <Icon name="star" size={14} />
+          </button>
+        </Tooltip>
       </div>
 
       {review && <ReviewBar taskId={task.id} by={review.by} at={review.at} />}
@@ -241,7 +244,7 @@ function TaskBody({
             {todos.length > 0 && (
               <div className="gp-tp__progress">
                 <div className="gp-tp__bar" role="progressbar" aria-label="To-do progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-                  <div className={`gp-tp__bar-fill${inReview ? ' is-review' : ''}`} style={{ width: `${pct}%` }} />
+                  <div className={`gp-tp__bar-fill${inReview ? ' is-review' : ''}`} style={{ transform: `scaleX(${pct / 100})` }} />
                 </div>
                 <span className="gp-tp__count num">{`${doneCount} / ${todos.length}`}</span>
               </div>

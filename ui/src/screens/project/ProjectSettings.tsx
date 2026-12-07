@@ -9,7 +9,7 @@ import type { Executor, Priority, ProjectTree, TreeMilestone } from '../../api/t
 import { useArchivedFlag } from '../../app/archived';
 import { paths } from '../../app/routes';
 import { useDraft } from '../../lib/draft';
-import { Button, ColourPicker, DateField, Field, Icon, Page, Segmented } from '../../ui';
+import { Button, ColourPicker, DateField, Field, Icon, Page, Segmented, Tooltip } from '../../ui';
 import { AUTO_ORDER } from '../../lib/palette';
 import { areaColour } from '../../lib/areaColour';
 import { nextColour, repoFields } from '../../sheets/NewProject';
@@ -308,33 +308,34 @@ export function ProjectSettings({ slug }: { slug: string }) {
                   onDragLeave={() => setOver((o) => (o === a.id ? null : o))}
                   onDrop={(e) => drop(e, a.id)}
                 >
-                  <button
-                    type="button"
-                    className="ps-area__handle"
-                    draggable
-                    aria-label={`Reorder ${a.name}`}
-                    title="Drag, or use the arrow keys"
-                    onKeyDown={(e) => handleKey(e, a.id)}
-                    onDragStart={(e) => {
-                      dragFrom.current = a.id;
-                      e.dataTransfer.effectAllowed = 'move';
-                      const row = e.currentTarget.parentElement;
-                      if (row) e.dataTransfer.setDragImage(row, 0, 0);
-                    }}
-                    onDragEnd={() => {
-                      dragFrom.current = null;
-                      setOver(null);
-                    }}
-                  >
-                    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                      <circle cx="9" cy="6" r="1.6" />
-                      <circle cx="15" cy="6" r="1.6" />
-                      <circle cx="9" cy="12" r="1.6" />
-                      <circle cx="15" cy="12" r="1.6" />
-                      <circle cx="9" cy="18" r="1.6" />
-                      <circle cx="15" cy="18" r="1.6" />
-                    </svg>
-                  </button>
+                  <Tooltip label="Drag, or use the arrow keys">
+                    <button
+                      type="button"
+                      className="ps-area__handle"
+                      draggable
+                      aria-label={`Reorder ${a.name}`}
+                      onKeyDown={(e) => handleKey(e, a.id)}
+                      onDragStart={(e) => {
+                        dragFrom.current = a.id;
+                        e.dataTransfer.effectAllowed = 'move';
+                        const row = e.currentTarget.parentElement;
+                        if (row) e.dataTransfer.setDragImage(row, 0, 0);
+                      }}
+                      onDragEnd={() => {
+                        dragFrom.current = null;
+                        setOver(null);
+                      }}
+                    >
+                      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                        <circle cx="9" cy="6" r="1.6" />
+                        <circle cx="15" cy="6" r="1.6" />
+                        <circle cx="9" cy="12" r="1.6" />
+                        <circle cx="15" cy="12" r="1.6" />
+                        <circle cx="9" cy="18" r="1.6" />
+                        <circle cx="15" cy="18" r="1.6" />
+                      </svg>
+                    </button>
+                  </Tooltip>
                   <ColourButton label={`Colour of ${a.name}`} caption="Area colour" value={areaColour(a, p.areas)} onChange={(hex) => recolour(a.id, hex)} />
                   <InlineName label={`Area ${a.name}`} value={a.name} onSave={(v) => rename(a.id, v)} />
                   <span className="ps-item__count num">{a.tasks === 1 ? '1 task' : `${a.tasks} tasks`}</span>
@@ -344,7 +345,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
                     className="ps-area__delete"
                     label={`Delete ${a.name}`}
                     disabled={a.tasks > 0}
-                    title={a.tasks > 0 ? 'Move its tasks to another area first' : undefined}
+                    tooltip={a.tasks > 0 ? 'Move its tasks to another area first' : undefined}
                     onClick={() => removeArea(a.id)}
                   />
                 </div>

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { navigate as browserNavigate } from 'wouter/use-browser-location';
 import { useLocation, useSearch } from 'wouter';
 import { isTab, parsePane, paths, stripPane, type ProjectTab } from '../app/routes';
@@ -6,6 +6,7 @@ import { GroupPaneRoute } from './GroupPane';
 import { NewMilestone } from './NewMilestone';
 import { NewTask } from './NewTask';
 import { TaskPane } from './TaskPane';
+import { MOTION, usePresence } from '../ui/motion';
 import './pane.css';
 
 const tabOf = (pathname: string): ProjectTab => {
@@ -41,11 +42,15 @@ export function openTask(slug: string, id: string): void {
 
 export function Pane({ slug, readOnly, outsideProject }: { slug: string; readOnly?: boolean; outsideProject?: boolean }) {
   const search = useSearch();
-  const state = parsePane(search);
-  if (!state || (readOnly && (state.kind === 'newTask' || state.kind === 'newMilestone'))) return null;
-  if (outsideProject && state.kind !== 'task') return null;
+  const parsed = parsePane(search);
+  const live = !parsed || (readOnly && (parsed.kind === 'newTask' || parsed.kind === 'newMilestone')) || (outsideProject && parsed.kind !== 'task') ? null : parsed;
+  const last = useRef(live);
+  if (live) last.current = live;
+  const presence = usePresence(live !== null, MOTION.d2);
+  const state = live ?? last.current;
+  if (!presence.mounted || !state) return null;
   return (
-    <aside className="gp-pane" aria-label="Details">
+    <aside className="gp-pane" aria-label="Details" data-state={presence.state} inert={presence.state === 'closing' || undefined}>
       {state.kind === 'task' && <TaskPane key={state.taskId} taskId={state.taskId} slug={slug} readOnly={readOnly} initialTab={state.tab} outsideProject={outsideProject} />}
       {state.kind === 'newTask' && (
         <NewTask key={`${state.milestoneId}|${state.title}|${state.inboxId}`} slug={slug} milestoneId={state.milestoneId} title={state.title} inboxId={state.inboxId} />

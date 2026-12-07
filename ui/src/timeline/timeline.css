@@ -217,7 +217,7 @@
   flex: none;
   display: inline-flex;
   color: var(--gp-text3);
-  transition: transform var(--gp-fast);
+  transition: transform var(--gp-d-2) var(--gp-ease-in-out);
 }
 .tl-chev.is-open {
   transform: rotate(90deg);
@@ -296,6 +296,7 @@
 }
 
 .tl-today-line {
+  transition: opacity var(--gp-d-3) ease;
   position: absolute;
   top: var(--tl-strip);
   bottom: 0;
@@ -373,7 +374,18 @@
   overflow: visible;
   touch-action: none;
   cursor: default;
-  transition: box-shadow var(--gp-fast);
+  transition: box-shadow var(--gp-d-1) var(--gp-ease-out);
+}
+@starting-style {
+  .tl-bar.is-selected {
+    box-shadow: none;
+  }
+}
+.tl-bar.is-settling {
+  transition:
+    box-shadow var(--gp-d-1) var(--gp-ease-out),
+    left var(--gp-d-2) var(--gp-ease-in-out),
+    width var(--gp-d-2) var(--gp-ease-in-out);
 }
 .tl-bar.is-task {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-fill) 22%, transparent);
@@ -384,6 +396,7 @@
 .tl-bar.is-dragging {
   cursor: grabbing;
   z-index: 1;
+  box-shadow: var(--gp-shadow-lift);
 }
 .tl-bar.is-task::before,
 .tl-bar.is-draft::before {
@@ -439,7 +452,10 @@
   top: 0;
   bottom: 0;
   left: 0;
+  width: 100%;
   border-radius: inherit;
+  transform-origin: left;
+  transition: transform var(--gp-d-3) var(--gp-ease-out);
   background: color-mix(in srgb, var(--bar-fill) var(--prog), transparent);
   pointer-events: none;
 }
@@ -768,4 +784,10 @@
   width: calc(var(--gp-s32) * 1.5);
   margin-left: var(--gp-s6);
   background: color-mix(in srgb, var(--gp-p3) 55%, transparent);
+}
+
+@starting-style {
+  .tl-today-line {
+    opacity: 0;
+  }
 }

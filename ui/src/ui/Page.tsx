@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CountValue } from './CountValue';
 
 export interface PageProps {
   title: ReactNode;
@@ -22,7 +23,11 @@ export function Page({ title, count, breadcrumb, toolbar, actions, roomy, padded
           {breadcrumb && <div className="gp-page__crumb">{breadcrumb}</div>}
           <h1 className="gp-page__title" dir="auto">
             {title}
-            {count !== undefined && <span className="gp-page__count num">{count}</span>}
+            {count !== undefined && (
+              <span className="gp-page__count">
+                <CountValue value={count} />
+              </span>
+            )}
           </h1>
         </div>
         {toolbar && <div className="gp-page__toolbar">{toolbar}</div>}

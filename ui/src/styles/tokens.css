@@ -169,9 +169,21 @@
   --gp-blur-bar: blur(30px);
   --gp-blur-blob: 90px;
 
-  --gp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --gp-fast: 160ms var(--gp-ease);
-  --gp-pane: 220ms var(--gp-ease);
+  --gp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --gp-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --gp-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --gp-d-press: 100ms;
+  --gp-d-1: 120ms;
+  --gp-d-2: 160ms;
+  --gp-d-3: 220ms;
+  --gp-d-seg: 200ms;
+  --gp-d-tip: 125ms;
+  --gp-stagger: 50ms;
+  --gp-press-scale: 0.97;
+  --gp-pop-scale: 0.97;
+  --gp-shift: 1;
+  --gp-fast: var(--gp-d-2) var(--gp-ease-out);
+  --gp-pane: var(--gp-d-3) var(--gp-ease-drawer);
   --gp-highlight: 1200ms ease-out;
   --gp-undo: 6s;
 

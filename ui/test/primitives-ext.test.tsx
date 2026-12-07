@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { AppActionsContext, useAppActions } from '../src/app/appActions';
 import { fmtDayDate } from '../src/lib/format';
-import { Chip, DateField, EmptyState, Field, Page, Select, Sheet, TokenField } from '../src/ui';
+import { Chip, CountValue, DateField, EmptyState, Field, Page, Select, Sheet, TokenField } from '../src/ui';
 
 describe('Field', () => {
   it('shows the Add hint only while typing, click and Enter submit', async () => {
@@ -71,7 +71,7 @@ describe('DateField', () => {
     expect(heads[0]).toBe('Su');
     expect(within(cal).getByText('December 2026')).toBeInTheDocument();
     await userEvent.click(within(cal).getByRole('button', { name: 'Tue, Dec 15' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Tue, Dec 15' })).toBeInTheDocument();
   });
   it('navigates months and supports inline calendars', async () => {
@@ -119,7 +119,7 @@ describe('Sheet', () => {
     const onClose = vi.fn();
     render(<Sheet title="T" onClose={onClose} footer={<button>OK</button>}>x</Sheet>);
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 
@@ -155,5 +155,26 @@ describe('useAppActions', () => {
     );
     fireEvent.click(screen.getByText('go'));
     expect(openNewProject).toHaveBeenCalled();
+  });
+});
+
+describe('CountValue', () => {
+  it('fades only when the number changes', () => {
+    const { container, rerender } = render(<CountValue value={3} />);
+    expect(container.querySelector('.gp-countv')).not.toHaveAttribute('data-changed');
+    rerender(<CountValue value={3} />);
+    expect(container.querySelector('.gp-countv')).not.toHaveAttribute('data-changed');
+    rerender(<CountValue value={4} />);
+    expect(container.querySelector('.gp-countv')).toHaveAttribute('data-changed');
+    expect(container.querySelector('.gp-countv')).toHaveTextContent('4');
+  });
+});
+
+describe('EmptyState motion', () => {
+  it('staggers its two parts', () => {
+    const { container } = render(<EmptyState title="Inbox is empty" hint="Nothing here" action={{ label: 'Capture', onClick: () => {} }} />);
+    const parts = container.querySelectorAll<HTMLElement>('.gp-empty__part');
+    expect(parts).toHaveLength(2);
+    expect(parts[1]!.style.getPropertyValue('--i')).toBe('1');
   });
 });

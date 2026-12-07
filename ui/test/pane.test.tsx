@@ -10,6 +10,8 @@ import { addDays } from '../src/pane/dates';
 import { htmlToMd, mdToHtml } from '../src/pane/markdown';
 import { NewMilestone } from '../src/pane/NewMilestone';
 import { NewTask } from '../src/pane/NewTask';
+import { Pane } from '../src/pane/Pane';
+import { MOTION, skipNextExit } from '../src/ui/motion';
 import { TaskPane } from '../src/pane/TaskPane';
 import { readFileSync } from 'node:fs';
 import paneCss from '../src/pane/task-pane.css?raw';
@@ -52,6 +54,50 @@ const taskRoutes = (over: Parameters<typeof taskDetail>[0] = {}) => ({
   'POST /api/tasks/t1/reschedule': {},
   'POST /api/archive': { ok: true },
   'POST /api/restore': { ok: true },
+});
+
+describe('Pane motion', () => {
+  function mountPane() {
+    mockFetch({ ...taskRoutes(), '/api/tasks/t2': taskDetail({ id: 't2', title: 'Second' }) } as never);
+    const loc = memoryLocation({ path: '/p/acme/timeline', searchPath: 'task=t1' });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <Pane slug="acme" />
+        </Router>
+      </QueryClientProvider>,
+    );
+    return loc;
+  }
+
+  it('leaves on close with the last task still shown', async () => {
+    mountPane();
+    await screen.findByRole('button', { name: 'Edit task' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
+    const aside = screen.getByRole('complementary', { name: 'Details' });
+    expect(aside).toHaveAttribute('data-state', 'closing');
+    expect(within(aside).getByRole('button', { name: 'Edit task' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull(), { timeout: MOTION.d2 * 4 });
+  });
+
+  it('Esc-driven close is instant', async () => {
+    const loc = mountPane();
+    await screen.findByRole('button', { name: 'Edit task' });
+    act(() => {
+      skipNextExit();
+      loc.navigate('/p/acme/timeline');
+    });
+    expect(screen.queryByRole('complementary', { name: 'Details' })).toBeNull();
+  });
+
+  it('switching tasks keeps the same pane node', async () => {
+    const loc = mountPane();
+    await screen.findByRole('button', { name: 'Edit task' });
+    const before = screen.getByRole('complementary', { name: 'Details' });
+    act(() => loc.navigate('/p/acme/timeline?task=t2'));
+    expect(screen.getByRole('complementary', { name: 'Details' })).toBe(before);
+  });
 });
 
 describe('TaskPane', () => {
@@ -139,7 +185,7 @@ describe('TaskPane', () => {
       expect(screen.getByText('One')).toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: 'Entry actions' })[1]!);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      expect(screen.getByText('Entry deleted')).toBeInTheDocument();
+      expect(document.querySelector('.gp-toast[data-state="open"]')).toHaveTextContent('Entry deleted');
       expect(bodies(fetchMock, 'DELETE', '/api/log/l2')).toEqual([]);
       act(() => {
         vi.advanceTimersByTime(6100);
@@ -1184,6 +1230,54 @@ describe('Task pane: edit mode, durations, deliverables, to-do menu, log (QA rou
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a removed to-do fades and collapses; Undo brings it back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos: [todo({ id: 'd1', title: 'First' }), todo({ id: 'd2', title: 'Second', ord: 1 })] }));
+      fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+      const li = () => document.querySelector('[data-todo="d1"], [data-todo-leaving="d1"]');
+      expect(li()).toHaveAttribute('data-state', 'open');
+      fireEvent.click(screen.getAllByRole('button', { name: 'To-do actions' })[0]!);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      expect(li()).toHaveAttribute('data-state', 'closing');
+      act(() => void vi.advanceTimersByTime(MOTION.d1 + MOTION.d2));
+      expect(li()).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(li()).toHaveAttribute('data-state', 'open');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('to-do progress eases with scaleX, not width', async () => {
+    mount(<TaskPane taskId="t1" slug="acme" />, taskRoutes({ todos: [todo({ id: 'd1', done: true }), todo({ id: 'd2', ord: 1 })] }));
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    const fill = document.querySelector<HTMLElement>('.gp-tp__bar-fill')!;
+    expect(fill.style.transform).toBe('scaleX(0.5)');
+    expect(fill.style.width).toBe('');
+  });
+
+  it('a new to-do eases in; the ones there on open do not', async () => {
+    let todos = [todo({ id: 'd1', title: 'First' })];
+    const detail = () => taskDetail({ todos });
+    const { qc, fetchMock } = mount(<TaskPane taskId="t1" slug="acme" />, {
+      ...taskRoutes(),
+      '/api/tasks/t1': () => detail(),
+      'POST /api/tasks/t1/todos': () => {
+        todos = [...todos, todo({ id: 'd9', title: 'Fresh', ord: 1 })];
+        return [todos[1]];
+      },
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: /To-dos/ }));
+    expect(document.querySelector('[data-todo="d1"]')).toHaveAttribute('data-state', 'open');
+    const add = screen.getByRole('textbox', { name: /to-do/i });
+    fireEvent.change(add, { target: { value: 'Fresh' } });
+    fireEvent.keyDown(add, { key: 'Enter' });
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/tasks/t1/todos')).toHaveLength(1));
+    await act(() => qc.invalidateQueries());
+    await waitFor(() => expect(document.querySelector('[data-todo="d9"]')).toHaveAttribute('data-state', 'new'));
   });
 
   it('box-shadow rings use tokens, not raw widths', () => {

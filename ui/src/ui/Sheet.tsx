@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { MOTION, useDeferredClose } from './motion';
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -14,6 +15,7 @@ export interface SheetProps {
 export function Sheet({ title, onClose, children, footer }: SheetProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const leave = useDeferredClose(onClose, MOTION.d2);
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -56,13 +58,13 @@ export function Sheet({ title, onClose, children, footer }: SheetProps) {
   };
 
   return createPortal(
-    <div className="gp-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="gp-scrim" data-state={leave.closing ? 'closing' : 'open'} onMouseDown={(e) => e.target === e.currentTarget && leave.close()}>
       <div ref={ref} className="gp-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={onKeyDown}>
         <header className="gp-sheet__head">
           <h2 id={titleId} className="gp-sheet__title" dir="auto">
             {title}
           </h2>
-          <button type="button" className="gp-sheet__close" aria-label="Close" onClick={onClose}>
+          <button type="button" className="gp-sheet__close" aria-label="Close" onClick={leave.close}>
             <Icon name="close" size={14} />
           </button>
         </header>

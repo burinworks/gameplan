@@ -24,6 +24,7 @@ import { AppActionsContext } from './appActions';
 import { useArchivedFlag } from './archived';
 import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
 import { useShortcut } from './shortcuts';
+import { skipNextExit } from '../ui/motion';
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
   return <ProjectScreen slug={slug} tab={isTab(tab) ? tab : 'timeline'} />;
@@ -67,7 +68,10 @@ export function App() {
   });
   useShortcut('escape', () => {
     if (newProject) setNewProject(false);
-    else if (paneOpen) closePane();
+    else if (paneOpen) {
+      skipNextExit();
+      closePane();
+    }
     else if (onSearchPage) focusTopSearch();
   });
 

@@ -3,7 +3,7 @@ import { useAddTodos, usePatchTodo, useRemoveTodo, useReorder } from '../api/hoo
 import type { TreeTodo } from '../api/types';
 import { newKey, type FormTodo } from '../lib/taskSave';
 import { afterForSlot, arrange, firstBlockedStage, todoLevels, todoStages, type Slot } from '../lib/todoStages';
-import { Button, Checkbox, Icon, Menu, Undo } from '../ui';
+import { Button, Checkbox, Icon, Menu, MOTION, Undo, useLeavingList } from '../ui';
 import { PaneIcon } from './icons';
 import { useRowDrag } from './useRowDrag';
 
@@ -113,6 +113,31 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const [renaming, setRenaming] = useState<string | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const leaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = leaveTimers.current;
+    return () => timers.forEach((t) => clearTimeout(t));
+  }, []);
+  const entered = new Map(useLeavingList(todos, (t) => t.id, 0).map(({ item, state }) => [item.id, state]));
+  const startRemove = (id: string) => {
+    setPending((p) => [...p, id]);
+    setLeaving((l) => [...l, id]);
+    clearTimeout(leaveTimers.current.get(id));
+    leaveTimers.current.set(
+      id,
+      setTimeout(() => {
+        leaveTimers.current.delete(id);
+        setLeaving((l) => l.filter((x) => x !== id));
+      }, MOTION.d1 + MOTION.d2),
+    );
+  };
+  const keepRow = (id: string) => {
+    setPending((p) => p.filter((x) => x !== id));
+    setLeaving((l) => l.filter((x) => x !== id));
+    clearTimeout(leaveTimers.current.get(id));
+    leaveTimers.current.delete(id);
+  };
   useEffect(() => {
     setOrder(todos.map((t) => t.id));
     setAfterOver({});
@@ -177,70 +202,81 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
 
   const row = (t: TreeTodo, block: number) =>
     pending.includes(t.id) ? (
-      <Undo
-        key={t.id}
-        message="To-do removed"
-        onUndo={() => setPending((p) => p.filter((x) => x !== t.id))}
-        onExpire={() => {
-          setPending((p) => p.filter((x) => x !== t.id));
-          remove.mutate(t.id);
-        }}
-      />
+      <Fragment key={t.id}>
+        {leaving.includes(t.id) && item(t, block, 'closing')}
+        <Undo
+          message="To-do removed"
+          onUndo={() => keepRow(t.id)}
+          onExpire={() => {
+            keepRow(t.id);
+            remove.mutate(t.id);
+          }}
+        />
+      </Fragment>
     ) : (
       <Fragment key={t.id}>
-        <li
-          data-todo={t.id}
-          data-block={block}
-          className={`gp-todo is-${t.state}${drag.lifted === t.id ? ' is-lifted' : ''}${drag.lifted === t.id && drag.blocked ? ' is-blocked' : ''}${!readOnly ? ' is-movable' : ''}`}
-          style={drag.styleOf(t.id)}
-          onPointerDown={readOnly ? undefined : drag.onPointerDown(t.id)}
-        >
-          {!readOnly && (
-            <button
-              type="button"
-              className="gp-todo__grip"
-              data-drag-handle=""
-              aria-label={`Reorder ${t.title}`}
-              aria-describedby="gp-todo-drag-hint"
-              aria-pressed={drag.lifted === t.id && drag.mode === 'keyboard' ? true : undefined}
-              onKeyDown={drag.onHandleKeyDown(t.id)}
-              onBlur={drag.onHandleBlur}
-            >
-              <GripIcon />
-            </button>
-          )}
-          <Checkbox label={t.title} checked={t.done} state={readOnly ? 'locked' : t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
-          {renaming === t.id ? (
-            <RenameInput
-              initial={t.title}
-              onDone={(title) => {
-                setRenaming(null);
-                if (title && title !== t.title) patch.mutate({ id: t.id, patch: { title } });
-              }}
-            />
-          ) : (
-            <span className="gp-todo__title" dir="auto">
-              {t.title}
-            </span>
-          )}
-          {!readOnly && (
-            <span className="gp-todo__more">
-              <Menu
-                label="To-do actions"
-                triggerClassName="gp-todo__menu"
-                trigger={<Icon name="more" size={14} />}
-                items={[
-                  { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setRenaming(t.id) },
-                  { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setLinking(t.id) },
-                  { label: 'Remove', danger: true, leading: <PaneIcon name="trash" />, onSelect: () => setPending((p) => [...p, t.id]) },
-                ]}
-              />
-            </span>
-          )}
-        </li>
+        {item(t, block, entered.get(t.id) === 'new' ? 'new' : 'open')}
         {linking === t.id && <DependsOn todo={t} others={rows.filter((o) => o.id !== t.id)} onClose={() => setLinking(null)} />}
       </Fragment>
     );
+
+  const item = (t: TreeTodo, block: number, state: 'new' | 'open' | 'closing') => (
+    <li
+      key={t.id}
+      ref={state === 'closing' ? (el) => el?.style.setProperty('--gp-rowH', `${el.offsetHeight}px`) : undefined}
+      data-todo={state === 'closing' ? undefined : t.id}
+      data-todo-leaving={state === 'closing' ? t.id : undefined}
+      data-state={state}
+      inert={state === 'closing' || undefined}
+      data-block={block}
+      className={`gp-todo is-${t.state}${drag.lifted === t.id ? ' is-lifted' : ''}${drag.lifted === t.id && drag.blocked ? ' is-blocked' : ''}${!readOnly ? ' is-movable' : ''}`}
+      style={drag.styleOf(t.id)}
+      onPointerDown={readOnly ? undefined : drag.onPointerDown(t.id)}
+    >
+      {!readOnly && (
+        <button
+          type="button"
+          className="gp-todo__grip"
+          data-drag-handle=""
+          aria-label={`Reorder ${t.title}`}
+          aria-describedby="gp-todo-drag-hint"
+          aria-pressed={drag.lifted === t.id && drag.mode === 'keyboard' ? true : undefined}
+          onKeyDown={drag.onHandleKeyDown(t.id)}
+          onBlur={drag.onHandleBlur}
+        >
+          <GripIcon />
+        </button>
+      )}
+      <Checkbox label={t.title} checked={t.done} state={readOnly ? 'locked' : t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
+      {renaming === t.id ? (
+        <RenameInput
+          initial={t.title}
+          onDone={(title) => {
+            setRenaming(null);
+            if (title && title !== t.title) patch.mutate({ id: t.id, patch: { title } });
+          }}
+        />
+      ) : (
+        <span className="gp-todo__title" dir="auto">
+          {t.title}
+        </span>
+      )}
+      {!readOnly && (
+        <span className="gp-todo__more">
+          <Menu
+            label="To-do actions"
+            triggerClassName="gp-todo__menu"
+            trigger={<Icon name="more" size={14} />}
+            items={[
+              { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setRenaming(t.id) },
+              { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setLinking(t.id) },
+              { label: 'Remove', danger: true, leading: <PaneIcon name="trash" />, onSelect: () => startRemove(t.id) },
+            ]}
+          />
+        </span>
+      )}
+    </li>
+  );
 
   return (
     <>

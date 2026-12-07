@@ -17,7 +17,7 @@ export function Toaster() {
       }}
     >
       {toasts.map((t) => (
-        <div key={t.id} className={`gp-toast gp-toast--${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
+        <div key={t.id} className={`gp-toast gp-toast--${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'} data-state={t.leaving ? 'closing' : 'open'}>
           {t.kind === 'error' && (
             <span className="gp-toast__icon">
               <Icon name="alert" size={16} />

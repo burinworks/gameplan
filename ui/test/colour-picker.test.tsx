@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -50,7 +50,7 @@ describe('ColourPicker', () => {
     await user.click(screen.getByRole('button', { name: 'Colour of Beta' }));
     await user.keyboard('{ArrowRight}{Enter}');
     expect(onChange).toHaveBeenCalledWith(PALETTE_GRID[1]![1]!.hex);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('shows a colour outside the grid as a Current colour swatch', async () => {

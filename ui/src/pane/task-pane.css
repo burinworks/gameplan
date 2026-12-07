@@ -411,9 +411,15 @@ textarea.gp-pane__input {
   overflow: hidden;
 }
 .gp-tp__bar-fill {
+  width: 100%;
   height: 100%;
   border-radius: var(--gp-r2);
   background: var(--gp-accent);
+  transform-origin: left;
+  transition: transform var(--gp-d-3) var(--gp-ease-out);
+}
+[dir='rtl'] .gp-tp__bar-fill {
+  transform-origin: right;
 }
 
 .gp-todos__list {
@@ -454,6 +460,41 @@ textarea.gp-pane__input {
 }
 .gp-todos__list.is-settling .gp-todo {
   transition: none;
+}
+.gp-todo[data-state='new'] {
+  transition:
+    opacity var(--gp-d-2) var(--gp-ease-out),
+    transform var(--gp-d-2) var(--gp-ease-out);
+}
+@starting-style {
+  .gp-todo[data-state='new'] {
+    opacity: 0;
+    transform: translateY(calc(-4px * var(--gp-shift)));
+  }
+}
+.gp-todo[data-state='closing'] {
+  overflow: hidden;
+  pointer-events: none;
+  animation:
+    gp-todo-fade var(--gp-d-1) ease forwards,
+    gp-todo-collapse var(--gp-d-2) var(--gp-ease-out) var(--gp-d-1) forwards;
+}
+@keyframes gp-todo-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes gp-todo-collapse {
+  from {
+    height: var(--gp-rowH);
+    min-height: 0;
+    opacity: 0;
+  }
+  to {
+    height: 0;
+    min-height: 0;
+    opacity: 0;
+  }
 }
 .gp-todos__gap {
   flex: none;

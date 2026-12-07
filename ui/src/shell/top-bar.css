@@ -66,7 +66,20 @@
   gap: var(--gp-s6);
   font-size: var(--gp-fs-meta);
   color: var(--gp-text2);
-  animation: gp-topbar-in var(--gp-fast);
+  transition:
+    opacity var(--gp-d-2) var(--gp-ease-out),
+    transform var(--gp-d-2) var(--gp-ease-out);
+}
+@starting-style {
+  .gp-topbar__note {
+    opacity: 0;
+    transform: translateX(calc(8px * var(--gp-shift)));
+  }
+}
+.gp-topbar__note[data-state='closing'] {
+  opacity: 0;
+  transition-duration: var(--gp-d-1);
+  pointer-events: none;
 }
 .gp-topbar__check {
   display: inline-flex;
@@ -84,8 +97,10 @@
   font-weight: var(--gp-fw-medium);
   cursor: pointer;
 }
-.gp-topbar__undo:hover {
-  background: var(--gp-sel);
+@media (hover: hover) and (pointer: fine) {
+  .gp-topbar__undo:hover {
+    background: var(--gp-sel);
+  }
 }
 .gp-topbar__sr {
   position: absolute;
@@ -95,8 +110,4 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@keyframes gp-topbar-in {
-  from {
-    opacity: 0;
-  }
-}
+

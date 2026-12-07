@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useConfigureProject } from '../api/hooks';
 import type { Executor, Priority, ProjectTree } from '../api/types';
 import { executorLabel } from '../lib/format';
-import { Icon, Menu, type MenuItem, type SelectOption } from '../ui';
+import { Icon, Menu, Segmented, type MenuItem, type SelectOption } from '../ui';
 import { LENGTHS } from './dates';
 import { areaColour } from '../lib/areaColour';
 
@@ -62,36 +62,13 @@ export function ReadRow({ label, children }: { label: string; children: ReactNod
 }
 
 export function LengthPicker({ value, onChange }: { value: number | null; onChange: (days: number) => void }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const sel = LENGTHS.findIndex((n) => n === value);
-  const move = (e: KeyboardEvent, i: number) => {
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    const next = (i + d + LENGTHS.length) % LENGTHS.length;
-    onChange(LENGTHS[next]!);
-    refs.current[next]?.focus();
-  };
   return (
-    <div className="gp-seg" role="radiogroup" aria-label="Length">
-      {LENGTHS.map((n, i) => (
-        <button
-          key={n}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={i === sel}
-          tabIndex={i === (sel < 0 ? 0 : sel) ? 0 : -1}
-          className="gp-seg__opt"
-          onClick={() => onChange(n)}
-          onKeyDown={(e) => move(e, i)}
-        >
-          {`${n}d`}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Length"
+      value={String(value ?? '')}
+      onChange={(v) => onChange(Number(v))}
+      options={LENGTHS.map((n) => ({ value: String(n), label: `${n}d` }))}
+    />
   );
 }
 

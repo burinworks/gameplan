@@ -5,6 +5,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { ADDED_MS, REMOVED_MS, TopBar } from '../src/shell/TopBar';
+import { MOTION } from '../src/ui/motion';
 import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
 
@@ -76,6 +77,26 @@ describe('TopBar', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Added to Inbox');
   });
 
+  it('the Added to Inbox note leaves before it goes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const seen = new Set<string>();
+    const mo = new MutationObserver(() => {
+      const st = document.querySelector('.gp-topbar__note')?.getAttribute('data-state');
+      if (st) seen.add(st);
+    });
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] });
+    const { type, enter } = renderBar();
+    type('Milk');
+    enter();
+    await waitFor(() => expect(seen).toContain('open'));
+    act(() => void vi.advanceTimersByTime(ADDED_MS));
+    await waitFor(() => expect(seen).toContain('closing'));
+    act(() => void vi.advanceTimersByTime(MOTION.d1));
+    await waitFor(() => expect(document.querySelector('.gp-topbar__note')).toBeNull());
+    mo.disconnect();
+    vi.useRealTimers();
+  });
+
   it('blank text sends nothing', () => {
     const { type, enter, posts } = renderBar();
     type('   ');
@@ -128,6 +149,7 @@ describe('TopBar', () => {
     act(() => vi.advanceTimersByTime(ADDED_MS - 500));
     expect(screen.getByRole('status')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(600));
+    act(() => vi.advanceTimersByTime(MOTION.d1));
     expect(screen.queryByRole('status')).toBeNull();
     expect(REMOVED_MS).toBe(1500);
   });

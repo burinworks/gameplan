@@ -78,7 +78,38 @@ describe('Inbox', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(posts(fetchFn)).toContainEqual(['/api/inbox/i1/triage', { as: 'dismiss' }]));
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
-    expect(screen.queryByText('Call the landlord about the lease')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Call the landlord about the lease')).not.toBeInTheDocument());
+  });
+
+  it('a dismissed row fades and collapses, then goes', async () => {
+    setup();
+    const row = (await screen.findByText('Call the landlord about the lease')).closest('li')!;
+    expect(row).toHaveAttribute('data-state', 'open');
+    await userEvent.click(within(row).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(row).toHaveAttribute('data-state', 'closing'));
+    expect(row).toHaveAttribute('inert');
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+  });
+
+  it('d dismisses with the same row exit, and arrows skip the leaving row', async () => {
+    setup();
+    await screen.findAllByRole('listitem');
+    await userEvent.keyboard('{ArrowDown}d');
+    const row = screen.getByText('Call the landlord about the lease').closest('li')!;
+    await waitFor(() => expect(row).toHaveAttribute('data-state', 'closing'));
+    await userEvent.keyboard('{ArrowDown}');
+    expect(row).not.toHaveAttribute('aria-current');
+  });
+
+  it('a captured item eases in; rows there on load do not', async () => {
+    let items = [...inboxItems];
+    const added = { id: 'i9', text: 'Buy stamps', title: 'Buy stamps', lines: 1, by: 'you', at: new Date().toISOString() };
+    setup({ '/api/inbox': () => inboxPayload(items), 'POST /api/inbox': () => ((items = [added, ...items]), added) });
+    const rows = await screen.findAllByRole('listitem');
+    for (const r of rows) expect(r).toHaveAttribute('data-state', 'open');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Capture' }), 'Buy stamps{Enter}');
+    const fresh = (await screen.findByText('Buy stamps')).closest('li')!;
+    expect(fresh).toHaveAttribute('data-state', 'new');
   });
 
   it('adds as a to-do to a searched task', async () => {
@@ -102,6 +133,27 @@ describe('Inbox', () => {
     expect(url).toContain('milestone=g2');
     expect(url).toContain('inbox=i4');
     expect(url).toContain('title=Draft+release+notes');
+  });
+
+  it('Esc closes Make task when its milestones load after it opens', async () => {
+    setup();
+    const user = userEvent.setup();
+    const row = (await screen.findByText('Draft release notes')).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Make task' }));
+    expect(await screen.findByRole('menuitem', { name: 'Beta' })).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'menuitem'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('Esc closes Make task while its milestones are still loading', async () => {
+    setup({ '/api/projects': () => new Promise(() => {}) });
+    const user = userEvent.setup();
+    const row = (await screen.findByText('Draft release notes')).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Make task' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('keeps the row and shows the conflict line on a 409', async () => {
@@ -173,6 +225,19 @@ describe('Inbox', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('peek Close fades out; Esc is instant', async () => {
+      const user = userEvent.setup();
+      setup({}, [multiItem]);
+      await screen.findByText('Plan');
+      await user.click(screen.getByText('Plan'));
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(document.querySelector('.gp-peek__tint[data-state="closing"]')).not.toBeNull();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await user.click(screen.getByText('Plan'));
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('Copy puts the full text on the clipboard', async () => {
       const user = userEvent.setup();
       const writeText = vi.fn(() => Promise.resolve());
@@ -183,6 +248,9 @@ describe('Inbox', () => {
       await user.click(screen.getByRole('button', { name: 'Copy' }));
       expect(writeText).toHaveBeenCalledWith('Plan\na\nb');
       expect(await screen.findByText('Copied')).toBeInTheDocument();
+      const copy = screen.getByRole('button', { name: 'Copy' });
+      expect(copy).toHaveAttribute('data-copied');
+      await waitFor(() => expect(copy).not.toHaveAttribute('data-copied'), { timeout: 2000 });
     });
 
     it('peek closes when the item disappears', async () => {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -51,6 +52,73 @@ describe('primitives', () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
+  it('Checkbox draws its mark', async () => {
+    function Box() {
+      const [on, setOn] = useState(false);
+      return <Checkbox checked={on} onChange={setOn} label="Done" />;
+    }
+    const { container } = render(<Box />);
+    const cb = screen.getByRole('checkbox', { name: 'Done' });
+    expect(container.querySelector('.gp-check__mark')).not.toBeNull();
+    await userEvent.click(cb);
+    expect(cb).toHaveAttribute('aria-checked', 'true');
+    expect(container.querySelectorAll('.gp-check__mark')).toHaveLength(1);
+  });
+
+  it('Segmented has one pill', () => {
+    const { container } = render(
+      <Segmented label="Zoom" value="w" onChange={() => {}} options={[{ value: 'w', label: 'Week' }, { value: 'm', label: 'Month' }]} />,
+    );
+    expect(container.querySelectorAll('.gp-seg__pill[aria-hidden="true"]')).toHaveLength(1);
+  });
+
+  it('menu exits after a pick', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pick = vi.fn();
+    render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename', onSelect: pick }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    expect(pick).toHaveBeenCalled();
+    expect(document.querySelector('.gp-menu[data-state="closing"]')).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(120));
+    expect(document.querySelector('.gp-menu')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('menu Esc is instant, even mid-exit', () => {
+    render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename' }]} />);
+    const btn = screen.getByRole('button', { name: 'More' });
+    fireEvent.click(btn);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(document.querySelector('.gp-menu')).toBeNull();
+    expect(btn).toHaveFocus();
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(document.querySelector('.gp-menu[data-state="closing"]')).not.toBeNull();
+    fireEvent.keyDown(document.querySelector('.gp-menu')!, { key: 'Escape' });
+    expect(document.querySelector('.gp-menu')).toBeNull();
+  });
+
+  it('menu reopens during its exit without a copy', () => {
+    render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename' }]} />);
+    const btn = screen.getByRole('button', { name: 'More' });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(document.querySelectorAll('.gp-menu')).toHaveLength(1);
+    expect(document.querySelector('.gp-menu')).toHaveAttribute('data-state', 'open');
+  });
+
+  it('menu grows from its trigger side', () => {
+    const { unmount } = render(<Menu trigger="a" label="A" align="start" items={[{ label: 'x' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'A' }));
+    expect(screen.getByRole('menu')).toHaveAttribute('data-origin', 'top-left');
+    unmount();
+    render(<Menu trigger="b" label="B" align="end" items={[{ label: 'x' }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'B' }));
+    expect(screen.getByRole('menu')).toHaveAttribute('data-origin', 'top-right');
+  });
+
   it('locked Checkbox is not focusable and ignores clicks', () => {
     const onChange = vi.fn();
     render(<Checkbox checked={false} state="locked" onChange={onChange} label="Step" />);
@@ -81,6 +149,25 @@ describe('primitives', () => {
     expect(screen.getByLabelText('name')).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('Sheet close button exits before onClose; Esc closes at once', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Archive x?" onClose={onClose} footer={<button>Archive</button>}>
+        <input aria-label="name" />
+      </Sheet>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(document.querySelector('.gp-scrim[data-state="closing"]')).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(160));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    onClose.mockClear();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it('Row long title carries the full text and dir=auto', () => {

@@ -107,8 +107,17 @@ html[data-shell='tauri'] body {
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --gp-fast: 0ms linear;
-    --gp-pane: 0ms linear;
+    --gp-press-scale: 1;
+    --gp-pop-scale: 1;
+    --gp-shift: 0;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke, stroke-dashoffset !important;
+  }
+  .gp-todos__list .gp-todo[data-state='closing'] {
+    animation: gp-todo-fade var(--gp-d-1) ease forwards;
   }
 }
 

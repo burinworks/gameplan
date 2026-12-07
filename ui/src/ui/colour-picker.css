@@ -35,7 +35,6 @@
   -webkit-backdrop-filter: var(--gp-blur-menu);
   backdrop-filter: var(--gp-blur-menu);
   box-shadow: var(--gp-shadow-sheet);
-  animation: gp-pop var(--gp-fast) both;
 }
 .gp-cp__caption {
   margin-bottom: var(--gp-s8);

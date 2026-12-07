@@ -7,6 +7,7 @@ import { fmtDate, fmtPct } from '../lib/format';
 import { ArchiveProjectSheet } from '../screens/project/ArchiveProjectSheet';
 import { Button } from '../ui/Button';
 import { Icon, type IconName } from '../ui/Icon';
+import { CountValue } from '../ui/CountValue';
 import { Menu, type MenuItem } from '../ui/Menu';
 import './sidebar.css';
 
@@ -15,7 +16,11 @@ function NavLink({ to, icon, label, count, active, small }: { to: string; icon: 
     <Link href={to} className={`gp-nav${active ? ' is-current' : ''}${small ? ' gp-nav--small' : ''}`} aria-current={active ? 'page' : undefined}>
       <Icon name={icon} size={small ? 14 : 16} />
       <span className="gp-nav__label">{label}</span>
-      {count !== undefined && <span className="gp-nav__count num">{count}</span>}
+      {count !== undefined && (
+        <span className="gp-nav__count">
+          <CountValue value={count} />
+        </span>
+      )}
     </Link>
   );
 }
