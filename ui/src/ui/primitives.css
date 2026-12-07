@@ -1192,6 +1192,7 @@
     transform var(--gp-d-2) var(--gp-ease-out);
 }
 .gp-leave__clip {
+  min-width: 0;
   min-height: 0;
 }
 .gp-leave[data-state='closing'] .gp-leave__clip {

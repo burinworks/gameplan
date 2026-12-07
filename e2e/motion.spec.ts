@@ -103,3 +103,14 @@ test('inbox row menus are not clipped by the row', async ({ page, engine }) => {
     await expect(menu).toHaveCount(0);
   }
 });
+
+test('a long inbox title does not widen its row', async ({ page, engine }) => {
+  await page.request.post(`${engine.baseURL}/api/inbox`, { data: { text: 'Talk to the client about the delayed delivery and decide whether to cut scope or push the milestone. '.repeat(3) } });
+  await page.goto(`${engine.baseURL}/inbox`);
+  await page.locator('.gp-inbox__row').first().waitFor();
+  const [list, rows] = await page.evaluate(() => [
+    document.querySelector('.gp-inbox__list')!.getBoundingClientRect().width,
+    [...document.querySelectorAll('.gp-inbox__row')].map((r) => r.getBoundingClientRect().width),
+  ]);
+  for (const w of rows as number[]) expect(w).toBeLessThanOrEqual((list as number) + 0.5);
+});
