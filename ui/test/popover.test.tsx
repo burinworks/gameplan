@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,7 @@ describe('Popover', () => {
     await userEvent.click(screen.getByText('Open'));
     expect(screen.getByRole('menu')).toHaveFocus();
     rerender(<Harness items={['Late']} />);
-    expect(screen.getByRole('menuitem', { name: 'Late' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Late' })).toHaveFocus());
   });
 
   it('Esc closes at once and returns focus to the anchor', async () => {

@@ -119,6 +119,9 @@ html[data-shell='tauri'] body {
   .gp-todos__list .gp-todo[data-state='closing'] {
     animation: gp-todo-fade var(--gp-d-1) ease forwards;
   }
+  .gp-leave[data-state='closing'] {
+    animation: gp-leave-fade var(--gp-d-1) ease forwards;
+  }
 }
 
 @media (prefers-contrast: more) {

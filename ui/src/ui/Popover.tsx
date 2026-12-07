@@ -33,6 +33,7 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
   const box = useRef<HTMLDivElement>(null);
   const presence = usePresence(open, MOTION.d1);
   const [pos, setPos] = useState<Pos | null>(null);
+  const placed = pos !== null;
   const close = useRef(onClose);
   close.current = onClose;
   useKeepInView(box, open);
@@ -76,10 +77,16 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
   useEffect(() => {
     const el = box.current;
     if (!open || !el) return;
-    const active = document.activeElement;
-    if (active && active !== el && el.contains(active)) return;
-    firstFocus(el).focus();
-  });
+    const settle = () => {
+      const active = document.activeElement;
+      if (active && active !== el && el.contains(active)) return;
+      firstFocus(el).focus();
+    };
+    settle();
+    const mo = new MutationObserver(settle);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [open, placed]);
 
   const shut = (refocus: boolean) => {
     if (open) {

@@ -12,13 +12,18 @@ import { inboxItems, inboxPayload, multiItem, projects, taskHits } from './fixtu
 import { mockFetch } from './setup';
 
 function setup(routes: Parameters<typeof mockFetch>[0] = {}, items = inboxItems) {
+  let live = [...items];
+  const triaged = (id: string) => () => {
+    live = live.filter((i) => i.id !== id);
+    return { item: { id } };
+  };
   const fetchFn = mockFetch({
-    '/api/inbox': inboxPayload(items),
+    '/api/inbox': () => inboxPayload(live),
     '/api/projects': projects,
     '/api/search': taskHits,
-    'POST /api/inbox/i1/triage': { item: { id: 'i1' } },
-    'POST /api/inbox/i2/triage': { item: { id: 'i2' } },
-    'POST /api/inbox/i4/triage': { item: { id: 'i4' } },
+    'POST /api/inbox/i1/triage': triaged('i1'),
+    'POST /api/inbox/i2/triage': triaged('i2'),
+    'POST /api/inbox/i4/triage': triaged('i4'),
     'POST /api/events/ev-i1/revert': { ok: true },
     'POST /api/events/ev-cap/revert': { ok: true },
     ...routes,
@@ -280,7 +285,7 @@ describe('Inbox', () => {
       expect(within(peek).getByRole('button', { name: 'Add as to-dos' })).toBeInTheDocument();
       expect(within(peek).getByRole('button', { name: 'Make task' })).toHaveClass('gp-btn--primary');
       await user.click(within(peek).getByRole('button', { name: 'Make task' }));
-      await user.click(await within(peek).findByRole('menuitem', { name: 'Alpha' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Alpha' }));
       expect(loc.history!.at(-1)).toContain('inbox=m1');
     });
 
@@ -291,10 +296,12 @@ describe('Inbox', () => {
       expect(screen.getByRole('button', { name: 'Dismiss' }).querySelector('path')).toHaveAttribute('d', expect.stringContaining('M4 7h16'));
     });
 
-    it('to-do buttons keep one width so the icons line up', async () => {
+    it('each action sits in its own list column', async () => {
       setup({}, [multiItem, inboxItems[0]!]);
       await screen.findByText('Plan');
-      for (const b of screen.getAllByRole('button', { name: /^Add as to-do/ })) expect(b.querySelector('.gp-inbox__sizer')).toHaveTextContent('Add as to-dos');
+      for (const b of screen.getAllByRole('button', { name: 'Make task' })) expect(b).toHaveClass('gp-inbox__make');
+      for (const b of screen.getAllByRole('button', { name: /^Add as to-do/ })) expect(b).toHaveClass('gp-inbox__todo');
+      for (const b of screen.getAllByRole('button', { name: 'Dismiss' })) expect(b).toHaveClass('gp-inbox__dismiss');
     });
 
     it('one extra line is singular', async () => {

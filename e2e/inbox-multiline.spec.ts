@@ -86,3 +86,21 @@ test('top bar capture grows downward over the page and keeps its width', async (
   await expect(root.getByText('+1 line', { exact: true })).toBeVisible();
   await expect(root).not.toHaveClass(/is-expanded/);
 });
+
+test('a menu opened from the peek sits above it, and Esc returns to its button', async ({ page, engine }) => {
+  await page.request.post(`${engine.baseURL}/api/inbox`, { data: { text: 'Peek menu item' } });
+  await page.goto(`${engine.baseURL}/inbox`);
+  await page.locator('.gp-inbox__row').filter({ hasText: 'Peek menu item' }).getByText('Peek menu item').click();
+  const peek = page.getByRole('dialog', { name: 'Inbox item' });
+  const make = peek.getByRole('button', { name: 'Make task' });
+  await make.click();
+  const item = page.getByRole('menu', { name: 'Make task in' }).getByRole('menuitem').first();
+  await expect(item).toBeFocused();
+  const box = (await item.boundingBox())!;
+  const hit = await page.evaluate(([x, y]: number[]) => !!document.elementFromPoint(x!, y!)?.closest('[role="menu"]'), [box.x + box.width / 2, box.y + box.height / 2]);
+  expect(hit).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(peek).toBeVisible();
+  await expect(make).toBeFocused();
+});

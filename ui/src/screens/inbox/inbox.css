@@ -19,14 +19,15 @@
   max-width: calc(var(--gp-sheetW) + var(--gp-sidebar) - var(--gp-s32));
   margin: var(--gp-s8) 0 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  column-gap: var(--gp-s12);
 }
 .gp-inbox__row {
-  position: relative;
-  display: flex;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--gp-s12);
   min-height: calc(var(--gp-s28) * 2 + var(--gp-s2));
   padding: 0 var(--gp-s12);
   border-radius: var(--gp-r10);
@@ -40,11 +41,11 @@
 }
 .gp-inbox__row:focus-within,
 .gp-inbox__row.is-selected,
-.gp-inbox__row.is-open {
+.gp-inbox__row:has([aria-expanded='true']) {
   background: var(--gp-sel);
 }
 .gp-inbox__text {
-  flex: 1;
+  grid-column: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -87,52 +88,27 @@
   border-radius: var(--gp-r7);
   font-size: var(--gp-fs-meta);
 }
+.gp-inbox__make {
+  grid-column: 2;
+}
+.gp-inbox__todo {
+  grid-column: 3;
+}
+.gp-inbox__dismiss {
+  grid-column: 4;
+}
 .gp-inbox__dismiss.gp-btn {
   width: var(--gp-s28);
   height: var(--gp-s28);
   border-radius: var(--gp-r7);
   color: var(--gp-text3);
 }
-.gp-inbox__anchor {
-  position: relative;
-}
-.gp-inbox__todo.gp-btn {
-  display: inline-grid;
-  justify-items: center;
-}
-.gp-inbox__todo > span {
-  grid-area: 1 / 1;
-}
-.gp-inbox__todo[hidden] {
-  display: inline-grid;
-  visibility: hidden;
-}
-.gp-inbox__sizer {
-  visibility: hidden;
-}
 .gp-inbox__menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: var(--gp-z-menu);
-  display: flex;
-  flex-direction: column;
   gap: var(--gp-s2);
   width: max-content;
-  min-width: var(--gp-sidebar);
   max-width: calc(var(--gp-sidebar) * 1.6);
   max-height: 50vh;
   overflow-y: auto;
-  margin-top: var(--gp-s4);
-  padding: var(--gp-s4);
-  border-radius: var(--gp-r12);
-  background: var(--gp-menu);
-  -webkit-backdrop-filter: var(--gp-blur-menu);
-  backdrop-filter: var(--gp-blur-menu);
-  box-shadow: var(--gp-shadow-sheet);
-}
-.gp-inbox__menu:focus {
-  outline: none;
 }
 .gp-inbox__group {
   display: flex;
@@ -166,13 +142,6 @@
   .gp-inbox__row,
   .gp-inbox__actions {
     transition: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .gp-inbox__menu {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--gp-panelSolid);
   }
 }
 
