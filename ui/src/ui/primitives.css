@@ -627,7 +627,7 @@
 
 .gp-menu {
   position: fixed;
-  z-index: var(--gp-z-menu);
+  z-index: var(--gp-z-popover);
   display: flex;
   flex-direction: column;
   min-width: var(--gp-sidebar);
@@ -637,6 +637,9 @@
   -webkit-backdrop-filter: var(--gp-blur-menu);
   backdrop-filter: var(--gp-blur-menu);
   box-shadow: var(--gp-shadow-sheet);
+}
+.gp-menu:focus {
+  outline: none;
 }
 .gp-menu,
 .gp-date__pop,
@@ -1185,18 +1188,9 @@
 }
 
 .gp-leave {
-  display: grid;
-  grid-template-rows: 1fr;
   transition:
     opacity var(--gp-d-2) var(--gp-ease-out),
     transform var(--gp-d-2) var(--gp-ease-out);
-}
-.gp-leave__clip {
-  min-width: 0;
-  min-height: 0;
-}
-.gp-leave[data-state='closing'] .gp-leave__clip {
-  overflow: hidden;
 }
 @starting-style {
   .gp-leave[data-state='new'] {
@@ -1205,12 +1199,30 @@
   }
 }
 .gp-leave[data-state='closing'] {
-  opacity: 0;
-  grid-template-rows: 0fr;
+  overflow: hidden;
   pointer-events: none;
-  transition:
-    opacity var(--gp-d-1) ease,
-    grid-template-rows var(--gp-d-2) var(--gp-ease-out) var(--gp-d-1);
+  animation:
+    gp-leave-fade var(--gp-d-1) ease forwards,
+    gp-leave-collapse var(--gp-d-2) var(--gp-ease-out) var(--gp-d-1) forwards;
+}
+@keyframes gp-leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes gp-leave-collapse {
+  from {
+    height: var(--gp-leaveH);
+    min-height: 0;
+    opacity: 0;
+  }
+  to {
+    height: 0;
+    min-height: 0;
+    padding-block: 0;
+    border-width: 0;
+    opacity: 0;
+  }
 }
 
 .gp-countv[data-changed] {

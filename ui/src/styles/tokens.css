@@ -193,6 +193,7 @@
   --gp-z-pane: 20;
   --gp-z-menu: 40;
   --gp-z-sheet: 50;
+  --gp-z-popover: 55;
   --gp-z-tooltip: 60;
   --gp-z-toast: 70;
   --gp-toast-w: 380px;
