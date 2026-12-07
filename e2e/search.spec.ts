@@ -61,3 +61,16 @@ test('the window can be dragged by the top bar spacer', async ({ page, engine })
   await page.goto(engine.baseURL);
   await expect(page.locator('.gp-topbar__spacer')).toHaveAttribute('data-tauri-drag-region', 'true');
 });
+
+test('the quick search panel sits on the page card’s top edge', async ({ page, engine }) => {
+  await page.addInitScript(() => localStorage.setItem('gp.recentSearches', JSON.stringify(['draft'])));
+  await page.goto(`${engine.baseURL}/inbox`);
+  await page.getByRole('toolbar').getByRole('button', { name: 'Search' }).click();
+  const pop = page.locator('.gp-qs__pop');
+  await expect(pop).toBeVisible();
+  const [popTop, barBottom] = await page.evaluate(() => [
+    document.querySelector('.gp-qs__pop')!.getBoundingClientRect().top,
+    document.querySelector('.gp-topbar')!.getBoundingClientRect().bottom,
+  ]);
+  expect(popTop).toBeCloseTo(barBottom!, 0);
+});

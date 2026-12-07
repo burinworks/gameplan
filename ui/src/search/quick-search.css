@@ -89,7 +89,7 @@
 
 .gp-qs__pop {
   position: absolute;
-  top: calc(100% + (var(--gp-topbar) - var(--gp-barCtl)) / 2 + var(--gp-s4));
+  top: calc(100% + (var(--gp-topbar) - var(--gp-barCtl)) / 2);
   left: 0;
   z-index: var(--gp-z-menu);
   width: 100%;
