@@ -98,6 +98,7 @@ describe('TopBar', () => {
     type('Milk');
     enter();
     await waitFor(() => expect(seen).toContain('open'));
+    await act(async () => {});
     act(() => void vi.advanceTimersByTime(ADDED_MS));
     await waitFor(() => expect(seen).toContain('closing'));
     act(() => void vi.advanceTimersByTime(MOTION.d1));
