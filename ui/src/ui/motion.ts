@@ -5,9 +5,15 @@ export const MOTION = { press: 100, d1: 120, d2: 160, d3: 220, seg: 200, tipIn: 
 export type PresenceState = 'open' | 'closing';
 
 let skipExit = false;
+let skipTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function skipNextExit(): void {
   skipExit = true;
+  if (skipTimer) clearTimeout(skipTimer);
+  skipTimer = setTimeout(() => {
+    skipExit = false;
+    skipTimer = null;
+  }, 0);
 }
 
 export function usePresence(open: boolean, exitMs: number): { mounted: boolean; state: PresenceState; end: () => void } {
@@ -20,10 +26,7 @@ export function usePresence(open: boolean, exitMs: number): { mounted: boolean; 
 
   useLayoutEffect(() => {
     if (open) return;
-    if (skipExit) {
-      skipExit = false;
-      setLeaving(false);
-    }
+    if (skipExit) setLeaving(false);
   }, [open]);
 
   useEffect(() => {

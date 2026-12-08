@@ -85,13 +85,14 @@ describe('primitives', () => {
     vi.useRealTimers();
   });
 
-  it('menu Esc is instant, even mid-exit', () => {
+  it('menu Esc is instant, even mid-exit', async () => {
     render(<Menu trigger="⋯" label="More" items={[{ label: 'Rename' }]} />);
     const btn = screen.getByRole('button', { name: 'More' });
     fireEvent.click(btn);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(document.querySelector('.gp-menu')).toBeNull();
     expect(btn).toHaveFocus();
+    await act(() => new Promise((r) => setTimeout(r, 0)));
     fireEvent.click(btn);
     fireEvent.click(btn);
     expect(document.querySelector('.gp-menu[data-state="closing"]')).not.toBeNull();
