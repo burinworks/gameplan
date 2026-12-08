@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useKeepInView } from './keepInView';
 import { MOTION, skipNextExit, usePresence } from './motion';
 
-const GAP = 4;
+const EDGE = 8;
 const ITEMS = '[role^="menuitem"]';
 
 export interface PopoverProps {
@@ -14,6 +14,12 @@ export interface PopoverProps {
   role?: 'menu' | 'dialog';
   align?: 'start' | 'end';
   matchWidth?: boolean;
+  gap?: number;
+  nudge?: number;
+  focus?: string;
+  closeOnTab?: boolean;
+  ownsAnchor?: boolean;
+  onKeyDown?: (e: KeyboardEvent) => void;
   className?: string;
   children: ReactNode;
 }
@@ -23,14 +29,32 @@ interface Pos {
   left?: number;
   right?: number;
   minWidth?: number;
+  up: boolean;
 }
 
-function firstFocus(el: HTMLElement): HTMLElement {
-  return el.querySelector<HTMLElement>('input') ?? el.querySelector<HTMLElement>('[aria-checked="true"]') ?? el.querySelector<HTMLElement>(ITEMS) ?? el;
+function firstFocus(el: HTMLElement, focus?: string): HTMLElement {
+  return (focus ? el.querySelector<HTMLElement>(focus) : null) ?? el.querySelector<HTMLElement>('input') ?? el.querySelector<HTMLElement>('[aria-checked="true"]') ?? el.querySelector<HTMLElement>(ITEMS) ?? el;
 }
 
-export function Popover({ open, onClose, anchor, label, role = 'menu', align = 'end', matchWidth, className = 'gp-menu', children }: PopoverProps) {
+export function Popover({
+  open,
+  onClose,
+  anchor,
+  label,
+  role = 'menu',
+  align = 'end',
+  matchWidth,
+  gap = 4,
+  nudge = 0,
+  focus,
+  closeOnTab = role === 'menu',
+  ownsAnchor = true,
+  onKeyDown: onKey,
+  className = 'gp-menu',
+  children,
+}: PopoverProps) {
   const box = useRef<HTMLDivElement>(null);
+  const inside = useRef(false);
   const presence = usePresence(open, MOTION.d1);
   const [pos, setPos] = useState<Pos | null>(null);
   const placed = pos !== null;
@@ -43,26 +67,36 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
     if (!a) return;
     const r = a.getBoundingClientRect();
     const vw = document.documentElement.clientWidth || window.innerWidth;
+    const h = box.current?.offsetHeight ?? 0;
+    const w = Math.max(box.current?.offsetWidth ?? 0, matchWidth ? r.width : 0);
+    const fit = (x: number) => (w ? Math.max(EDGE, Math.min(x, vw - EDGE - w)) : x);
+    const below = r.bottom + gap;
+    const up = h > 0 && below + h > window.innerHeight - EDGE && r.top - gap - h >= EDGE;
+    const top = up ? r.top - gap - h : below;
     const minWidth = matchWidth ? r.width : undefined;
-    setPos(align === 'start' ? { top: r.bottom + GAP, left: r.left, minWidth } : { top: r.bottom + GAP, right: vw - r.right, minWidth });
-  }, [anchor, align, matchWidth]);
+    const next: Pos = align === 'start' ? { top, left: fit(r.left + nudge), minWidth, up } : { top, right: fit(vw - r.right - nudge), minWidth, up };
+    setPos((p) => (p && p.top === next.top && p.left === next.left && p.right === next.right && p.minWidth === next.minWidth ? p : next));
+  }, [anchor, align, matchWidth, gap, nudge]);
 
   useLayoutEffect(() => {
     if (open) place();
-  }, [open, place]);
+  }, [open, placed, place]);
 
   useEffect(() => {
     const a = anchor.current;
-    if (!a) return;
+    if (!a || !ownsAnchor) return;
     a.setAttribute('aria-haspopup', role);
     a.setAttribute('aria-expanded', String(open));
-  }, [anchor, role, open]);
+  }, [anchor, role, open, ownsAnchor]);
 
   useEffect(() => {
     if (!open) return;
+    inside.current = false;
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!box.current?.contains(t) && !anchor.current?.contains(t)) close.current();
+      const within = inside.current;
+      inside.current = false;
+      if (!within && !box.current?.contains(t) && !anchor.current?.contains(t)) close.current();
     };
     document.addEventListener('mousedown', down);
     window.addEventListener('resize', place);
@@ -80,10 +114,15 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
     const settle = () => {
       const active = document.activeElement;
       if (active && active !== el && el.contains(active)) return;
-      firstFocus(el).focus();
+      firstFocus(el, focus).focus();
     };
     settle();
-    const mo = new MutationObserver(settle);
+    if (role !== 'menu') return;
+    const late = () => {
+      const active = document.activeElement;
+      if (!active || active === el || active === document.body) settle();
+    };
+    const mo = new MutationObserver(late);
     mo.observe(el, { childList: true, subtree: true });
     return () => mo.disconnect();
   }, [open, placed]);
@@ -97,6 +136,7 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    onKey?.(e);
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -104,10 +144,10 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
       return;
     }
     if (e.key === 'Tab') {
-      shut(false);
+      if (closeOnTab) shut(false);
       return;
     }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (role !== 'menu' || e.defaultPrevented || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     const el = box.current;
     if (!el) return;
     const items = [...el.querySelectorAll<HTMLElement>(ITEMS)];
@@ -129,10 +169,11 @@ export function Popover({ open, onClose, anchor, label, role = 'menu', align = '
       tabIndex={-1}
       style={{ top: pos.top, left: pos.left, right: pos.right, minWidth: pos.minWidth }}
       data-align={align}
-      data-origin={align === 'start' ? 'top-left' : 'top-right'}
+      data-origin={`${pos.up ? 'bottom' : 'top'}-${align === 'start' ? 'left' : 'right'}`}
       data-state={presence.state}
       inert={presence.state === 'closing' || undefined}
       onKeyDown={onKeyDown}
+      onMouseDownCapture={() => void (inside.current = true)}
     >
       {children}
     </div>,

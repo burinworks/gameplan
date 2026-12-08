@@ -1,7 +1,6 @@
 import { asWeekStart } from '../../../src/clock';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useRef, useState } from 'react';
 import { useCreateMilestone, useSettings } from '../api/hooks';
 import type { ProjectTree } from '../api/types';
 import { today } from '../app/today';
@@ -11,8 +10,8 @@ import { ColourPicker } from '../ui/ColourPicker';
 import { START_AFTER_DUE } from './NewMilestone';
 import { addDays } from './dates';
 import './milestone-popover.css';
-import { useKeepInView } from '../ui/keepInView';
 import { MOTION, useDeferredClose } from '../ui/motion';
+import { Popover } from '../ui/Popover';
 
 export function suggestedDue(tree: ProjectTree | undefined): string {
   const tomorrow = addDays(today(), 1);
@@ -39,54 +38,26 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   const settings = useSettings();
   const weekStart = asWeekStart(settings.data?.week_start);
   const busy = useRef(false);
-  const pop = useRef<HTMLDivElement>(null);
-  useKeepInView(pop);
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
+  const [open, setOpen] = useState(true);
   const leave = useDeferredClose(onClose, MOTION.d1);
-  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [start, setStart] = useState('');
   const [colour, setColour] = useState<string | null>(null);
   const [status, setStatus] = useState<'planned' | 'active'>('planned');
   const [error, setError] = useState('');
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const due = picked ?? suggestedDue(tree);
   const defaultColour = useMemo(() => nextColour((tree?.milestones ?? []).map((m) => m.color)), [tree]);
   const chosen = colour ?? defaultColour;
 
-  const place = () => {
-    const r = anchor.getBoundingClientRect();
-    const el = pop.current;
-    const h = el?.offsetHeight ?? 0;
-    const gap = 6;
-    const edge = 8;
-    const width = Math.max(r.width, 320);
-    const below = r.bottom + gap;
-    const top = h && below + h > window.innerHeight - edge ? Math.max(edge, r.top - gap - h >= edge ? r.top - gap - h : window.innerHeight - edge - h) : below;
-    const left = Math.max(edge, Math.min(r.right - width, window.innerWidth - edge - width));
-    setPos((p) => (p && p.top === top && p.left === left && p.width === width ? p : { top, left, width }));
+  const esc = useRef(false);
+  const shut = () => {
+    setOpen(false);
+    if (esc.current) onClose();
+    else leave.close();
   };
-  useLayoutEffect(place);
-  useEffect(() => {
-    const again = () => place();
-    window.addEventListener('scroll', again, true);
-    window.addEventListener('resize', again);
-    return () => {
-      window.removeEventListener('scroll', again, true);
-      window.removeEventListener('resize', again);
-    };
-  }, []);
-
-  useEffect(() => nameRef.current?.focus(), [pos !== null]);
-  useEffect(() => {
-    const down = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (!pop.current?.contains(t) && !anchor.contains(t) && !t.closest?.('.gp-date__pop, .gp-cp')) leave.close();
-    };
-    document.addEventListener('mousedown', down);
-    return () => document.removeEventListener('mousedown', down);
-  }, [anchor, leave.close]);
 
   const badStart = !!start && start > due;
   const valid = name.trim() !== '' && !badStart;
@@ -106,27 +77,25 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
       },
     );
   };
-  const cancel = (instant = false) => {
-    if (instant) onClose();
-    else leave.close();
+  const cancel = () => {
+    shut();
     anchor.focus();
   };
 
-  return createPortal(
-    <div
-      ref={pop}
-      className="gp-mp"
+  return (
+    <Popover
+      open={open}
+      onClose={shut}
+      anchor={anchorRef}
+      label="New milestone"
       role="dialog"
-      aria-label="New milestone"
-      style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width, visibility: pos ? 'visible' : 'hidden' }}
-      data-origin={pos && pos.top < anchor.getBoundingClientRect().top ? 'bottom-right' : 'top-right'}
-      data-state={leave.closing ? 'closing' : 'open'}
+      gap={6}
+      matchWidth
+      ownsAnchor={false}
+      className="gp-mp"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          cancel(true);
-        } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && !(e.target instanceof HTMLButtonElement)) {
+        esc.current = e.key === 'Escape';
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           e.stopPropagation();
           submit();
@@ -135,7 +104,7 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
     >
       <label className="gp-mp__row">
         <span className="gp-mp__key">Name</span>
-        <input ref={nameRef} className="gp-pane__input" dir="auto" aria-label="Milestone name" placeholder="e.g. Beta release" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="gp-pane__input" dir="auto" aria-label="Milestone name" placeholder="e.g. Beta release" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="gp-mp__row">
         <span className="gp-mp__key">Start</span>
@@ -175,7 +144,6 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
         <Button variant="secondary" label="Cancel" onClick={() => cancel()} />
         <Button variant="primary" label="Create milestone" onClick={submit} disabled={!valid} />
       </div>
-    </div>,
-    document.body,
+    </Popover>
   );
 }

@@ -30,7 +30,7 @@
 
 .pj-filters {
   position: fixed;
-  z-index: var(--gp-z-menu);
+  z-index: var(--gp-z-popover);
   width: var(--gp-popW);
   box-sizing: border-box;
   display: flex;

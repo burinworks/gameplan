@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useRef, useState } from 'react';
 import type { Executor, Priority, TreeTask } from '../../api/types';
 import { Segmented, Toggle } from '../../ui';
 import './filters.css';
-import { useKeepInView } from '../../ui/keepInView';
-import { MOTION, skipNextExit, usePresence } from '../../ui/motion';
+import { Popover } from '../../ui/Popover';
 
 export interface ProjectView {
   groupBy: 'milestone' | 'area';
@@ -121,43 +119,9 @@ function Chips<T extends string>({ options, value, onChange }: { options: { valu
 }
 
 export function Filters({ view, onChange }: { view: ProjectView; onChange: (patch: Partial<ProjectView>) => void }) {
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const presence = usePresence(open, MOTION.d1);
-  useKeepInView(pop, open);
   const count = activeFilters(view);
-
-  const place = useCallback(() => {
-    const r = btn.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
-  }, []);
-  const close = (refocus = true, instant = false) => {
-    if (instant) {
-      if (open) skipNextExit();
-      else presence.end();
-    }
-    setOpen(false);
-    if (refocus) btn.current?.focus();
-  };
-
-  useLayoutEffect(() => {
-    if (open) pop.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
-    };
-    window.addEventListener('mousedown', down);
-    window.addEventListener('resize', place);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('resize', place);
-    };
-  }, [open, place]);
 
   const set = <K extends keyof ProjectView['show']>(k: K, v: boolean) => onChange({ show: { ...view.show, [k]: v } });
 
@@ -167,74 +131,48 @@ export function Filters({ view, onChange }: { view: ProjectView; onChange: (patc
         ref={btn}
         type="button"
         className={`gp-btn gp-btn--secondary pj-hbtn${open ? ' is-open' : ''}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
         aria-label={count ? `Filters ${count}` : 'Filters'}
-        onClick={() => {
-          if (open) return close();
-          place();
-          setOpen(true);
-        }}
+        onClick={() => setOpen((o) => !o)}
       >
         <FilterGlyph />
         Filters
         {count > 0 && <span className="pj-filters__count num">{count}</span>}
       </button>
-      {presence.mounted &&
-        pos &&
-        createPortal(
-          <div
-            ref={pop}
-            className="pj-filters"
-            role="dialog"
-            aria-label="Filters"
-            style={{ top: pos.top, right: pos.right }}
-            data-origin="top-right"
-            data-state={presence.state}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                close(true, true);
-              }
-            }}
-          >
-            <div className="pj-filters__grid">
-              <span className="pj-filters__lbl">Group by</span>
-              <Segmented
-                label="Group by"
-                options={[
-                  { value: 'milestone', label: 'Milestone' },
-                  { value: 'area', label: 'Area' },
-                ]}
-                value={view.groupBy}
-                onChange={(g) => onChange({ groupBy: g })}
-              />
-              <span className="pj-filters__lbl">Priority</span>
-              <Chips options={PRIORITIES} value={view.priority} onChange={(priority) => onChange({ priority })} />
-              <span className="pj-filters__lbl">Done by</span>
-              <Chips options={EXECUTORS} value={view.executor} onChange={(executor) => onChange({ executor })} />
-              <span className="pj-filters__lbl">Important only</span>
-              <Toggle label="Important only" checked={view.importantOnly} onChange={(importantOnly) => onChange({ importantOnly })} />
-            </div>
-            <div className="pj-filters__rule" />
-            <div className="pj-filters__show">
-              <span className="pj-filters__cap">Show on bars</span>
-              <span>Priority</span>
-              <Toggle label="Show priority" checked={view.show.priority} onChange={(v) => set('priority', v)} />
-              <span>Done by</span>
-              <Toggle label="Show done by" checked={view.show.executor} onChange={(v) => set('executor', v)} />
-              <span>Important</span>
-              <Toggle label="Show important" checked={view.show.important} onChange={(v) => set('important', v)} />
-            </div>
-            <div>
-              <button type="button" className="pj-filters__reset" onClick={() => onChange(CLEARED_FILTERS)}>
-                Reset
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
+      <Popover open={open} onClose={() => setOpen(false)} anchor={btn} label="Filters" role="dialog" gap={6} focus='[role="radio"][aria-checked="true"]' className="pj-filters">
+        <div className="pj-filters__grid">
+          <span className="pj-filters__lbl">Group by</span>
+          <Segmented
+            label="Group by"
+            options={[
+              { value: 'milestone', label: 'Milestone' },
+              { value: 'area', label: 'Area' },
+            ]}
+            value={view.groupBy}
+            onChange={(g) => onChange({ groupBy: g })}
+          />
+          <span className="pj-filters__lbl">Priority</span>
+          <Chips options={PRIORITIES} value={view.priority} onChange={(priority) => onChange({ priority })} />
+          <span className="pj-filters__lbl">Done by</span>
+          <Chips options={EXECUTORS} value={view.executor} onChange={(executor) => onChange({ executor })} />
+          <span className="pj-filters__lbl">Important only</span>
+          <Toggle label="Important only" checked={view.importantOnly} onChange={(importantOnly) => onChange({ importantOnly })} />
+        </div>
+        <div className="pj-filters__rule" />
+        <div className="pj-filters__show">
+          <span className="pj-filters__cap">Show on bars</span>
+          <span>Priority</span>
+          <Toggle label="Show priority" checked={view.show.priority} onChange={(v) => set('priority', v)} />
+          <span>Done by</span>
+          <Toggle label="Show done by" checked={view.show.executor} onChange={(v) => set('executor', v)} />
+          <span>Important</span>
+          <Toggle label="Show important" checked={view.show.important} onChange={(v) => set('important', v)} />
+        </div>
+        <div>
+          <button type="button" className="pj-filters__reset" onClick={() => onChange(CLEARED_FILTERS)}>
+            Reset
+          </button>
+        </div>
+      </Popover>
     </>
   );
 }

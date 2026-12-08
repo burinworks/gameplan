@@ -638,7 +638,7 @@
   backdrop-filter: var(--gp-blur-menu);
   box-shadow: var(--gp-shadow-sheet);
 }
-.gp-menu:focus {
+:is(.gp-menu, .gp-date__pop, .gp-cp, .gp-mp, .pj-filters):focus {
   outline: none;
 }
 .gp-menu,
@@ -922,7 +922,7 @@
 }
 .gp-date__pop {
   position: fixed;
-  z-index: var(--gp-z-menu);
+  z-index: var(--gp-z-popover);
   border-radius: var(--gp-r12);
   background: var(--gp-sheet);
   -webkit-backdrop-filter: var(--gp-blur-menu);
