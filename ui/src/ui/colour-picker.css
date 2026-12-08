@@ -28,7 +28,7 @@
 
 .gp-cp {
   position: fixed;
-  z-index: var(--gp-z-menu);
+  z-index: var(--gp-z-popover);
   padding: var(--gp-s12);
   border-radius: var(--gp-r10);
   background: var(--gp-menu);

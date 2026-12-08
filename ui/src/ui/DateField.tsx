@@ -1,11 +1,9 @@
 import { type WeekStart } from '../../../src/clock';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { today as todayLocal } from '../app/today';
 import { fmtDayDate } from '../lib/format';
 import { Icon } from './Icon';
-import { useKeepInView } from './keepInView';
-import { MOTION, skipNextExit, usePresence } from './motion';
+import { Popover } from './Popover';
 
 export interface DateFieldProps {
   value: string;
@@ -114,51 +112,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   const today = todayProp ?? todayLocal();
   const shown = value || (required ? (min && min > today ? min : today) : '');
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  useKeepInView(pop, open);
-  const presence = usePresence(open, MOTION.d1);
-
-  const place = () => {
-    const b = btn.current;
-    if (!b) return;
-    const r = b.getBoundingClientRect();
-    const el = pop.current;
-    const w = el?.offsetWidth ?? 0;
-    const h = el?.offsetHeight ?? 0;
-    const gap = 6;
-    const edge = 8;
-    const below = r.bottom + gap;
-    const top = h && below + h > window.innerHeight - edge && r.top - gap - h >= edge ? r.top - gap - h : below;
-    const right = r.left + Math.max(w, r.width);
-    const left = Math.max(edge, right > window.innerWidth - edge ? window.innerWidth - edge - Math.max(w, r.width) : r.left);
-    setPos((p) => (p && p.top === top && p.left === left ? p : { top, left }));
-  };
-  useLayoutEffect(() => {
-    if (open) place();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const again = () => place();
-    window.addEventListener('scroll', again, true);
-    window.addEventListener('resize', again);
-    return () => {
-      window.removeEventListener('scroll', again, true);
-      window.removeEventListener('resize', again);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    pop.current?.querySelector<HTMLElement>('[tabindex="0"].gp-cal__day')?.focus();
-    const down = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!pop.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
-    };
-    document.addEventListener('mousedown', down);
-    return () => document.removeEventListener('mousedown', down);
-  }, [open]);
 
   const set = (d: string) => {
     if (min && d < min) return;
@@ -166,13 +120,6 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   };
   const base = shown || today;
   const canPrev = !min || addDays(base, -1) >= min;
-
-  const toggle = () => {
-    if (open) return setOpen(false);
-    const r = btn.current!.getBoundingClientRect();
-    setPos({ top: r.bottom + 4, left: r.left });
-    setOpen(true);
-  };
 
   const cal = (
     <Calendar
@@ -193,7 +140,7 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
   return (
     <div className="gp-date" role="group" aria-label={label}>
       <div className="gp-date__row">
-        <button ref={btn} type="button" className="gp-date__value num" aria-haspopup={inlineCalendar ? undefined : 'dialog'} aria-expanded={inlineCalendar ? undefined : open} onClick={inlineCalendar ? undefined : toggle}>
+        <button ref={btn} type="button" className="gp-date__value num" onClick={inlineCalendar ? undefined : () => setOpen((o) => !o)}>
           {shown ? fmtDayDate(shown, today) : 'No date'}
         </button>
         <button type="button" className="gp-date__step" aria-label="Previous day" disabled={!canPrev} onClick={() => set(addDays(base, -1))}>
@@ -204,33 +151,11 @@ export function DateField({ value, onChange, label, required, min, weekStart = '
         </button>
       </div>
       {inlineCalendar && cal}
-      {!inlineCalendar &&
-        presence.mounted &&
-        pos &&
-        createPortal(
-          <div
-            ref={pop}
-            className="gp-date__pop"
-            role="dialog"
-            aria-label={`${label} calendar`}
-            style={{ top: pos.top, left: pos.left }}
-            data-origin={btn.current && pos.top < btn.current.getBoundingClientRect().top ? 'bottom-left' : 'top-left'}
-            data-state={presence.state}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                e.preventDefault();
-                if (open) skipNextExit();
-                else presence.end();
-                setOpen(false);
-                btn.current?.focus();
-              }
-            }}
-          >
-            {cal}
-          </div>,
-          document.body,
-        )}
+      {!inlineCalendar && (
+        <Popover open={open} onClose={() => setOpen(false)} anchor={btn} label={`${label} calendar`} role="dialog" align="start" gap={6} focus='[tabindex="0"].gp-cal__day' className="gp-date__pop">
+          {cal}
+        </Popover>
+      )}
     </div>
   );
 }
