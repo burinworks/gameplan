@@ -44,9 +44,26 @@ describe('usePresence', () => {
     skipNextExit();
     rerender({ open: false });
     expect(result.current.mounted).toBe(false);
+    act(() => void vi.advanceTimersByTime(0));
     rerender({ open: true });
     rerender({ open: false });
     expect(result.current).toMatchObject({ mounted: true, state: 'closing' });
+  });
+
+  it('a skip nothing used expires after the event', () => {
+    const { result, rerender } = renderHook(({ open }) => usePresence(open, 160), { initialProps: { open: true } });
+    skipNextExit();
+    act(() => void vi.advanceTimersByTime(0));
+    rerender({ open: false });
+    expect(result.current).toMatchObject({ mounted: true, state: 'closing' });
+  });
+
+  it('one skip covers every close in the same event', () => {
+    const { result, rerender } = renderHook(({ open }) => [usePresence(open, 160), usePresence(open, 160)], { initialProps: { open: true } });
+    skipNextExit();
+    rerender({ open: false });
+    expect(result.current[0]!.mounted).toBe(false);
+    expect(result.current[1]!.mounted).toBe(false);
   });
 });
 
