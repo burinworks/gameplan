@@ -3,6 +3,7 @@ import { useHome } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { useCaptureField } from '../../lib/useCaptureField';
 import { native } from '../../shell/native';
+import { useAppIcon } from '../../shell/appIcon';
 import { useDockBadge } from '../../shell/useDockBadge';
 import { CaptureInput } from '../../ui/CaptureInput';
 import '../../ui/primitives.css';
@@ -16,6 +17,7 @@ export function MenuBar() {
   const root = useRef<HTMLDivElement>(null);
   const cap = useCaptureField({ toastErrors: false });
   useDockBadge();
+  useAppIcon();
 
   useEffect(() => {
     field.current?.focus();

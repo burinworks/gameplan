@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gameplan_lib::{commands, engine, menu, windows};
+use gameplan_lib::{commands, dock, engine, menu, windows};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -25,7 +25,8 @@ fn main() {
             commands::hide_popover,
             commands::fit_popover,
             commands::quit,
-            commands::set_dock_badge
+            commands::set_dock_badge,
+            dock::set_app_icon
         ])
         .menu(menu::build)
         .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))

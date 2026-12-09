@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useSettings } from '../../../api/hooks';
 import { RowPanel, SettingRow, useSaveSettings } from '../rows';
-import { AccentStrip, ThemePicker } from '../rows/appearance';
+import { Tooltip } from '../../../ui';
+import { AccentStrip, APP_ICON_TIP, AppIconPicker, ThemePicker } from '../rows/appearance';
 import { TimelinePreview } from './TimelinePreview';
 
 export { ACCENTS } from '../rows/appearance';
@@ -43,6 +44,12 @@ export function AppearancePage() {
           <SettingRow id="today_line" />
           <SettingRow id="timeline_zoom" />
         </RowPanel>
+        <section className="gp-set-group" aria-label="App icon">
+          <Tooltip label={APP_ICON_TIP}>
+            <h3 className="gp-set-group__title">App icon</h3>
+          </Tooltip>
+          <AppIconPicker s={s} save={save} />
+        </section>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PublicSettings } from '../../../api/types';
+import { accentIconSvg, darkIconSvg } from '../../../shell/appIcon';
 import { applyTheme, themeFrom } from '../../../theme';
 import { ColourPicker, Segmented, Toggle, Tooltip } from '../../../ui';
 import type { RowCtx, RowDef, SettingsBody } from './types';
@@ -69,6 +70,52 @@ export function ThemePicker(c: Pick<RowCtx, 's' | 'save'>) {
               <Thumb mode={t.value} />
             )}
           </span>
+          <span className="gp-set-theme__label">{t.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const APP_ICONS = [
+  { value: 'default', label: 'Default' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'accent', label: 'Accent' },
+] as const;
+export const APP_ICON_TIP = "The Dock shows the standard icon while Gameplan isn't running";
+const DEFAULT_PLATE = 'linear-gradient(#5b8ff8, #2050c8)';
+
+function IconTile({ kind, accent }: { kind: string; accent: string }) {
+  if (kind === 'default') return <span className="gp-set-icon__pic" style={{ background: DEFAULT_PLATE }} aria-hidden="true"><IconBars /></span>;
+  const svg = kind === 'dark' ? darkIconSvg() : accentIconSvg(accent);
+  return <img className="gp-set-icon__img" alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />;
+}
+
+function IconBars() {
+  return (
+    <svg viewBox="100 100 824 824" width="100%" height="100%" aria-hidden="true">
+      <g fill="#fff">
+        <rect x="250" y="318" width="330" height="92" rx="46" />
+        <rect x="388" y="466" width="386" height="92" rx="46" fillOpacity="0.85" />
+        <rect x="310" y="614" width="250" height="92" rx="46" fillOpacity="0.7" />
+      </g>
+    </svg>
+  );
+}
+
+export function AppIconPicker(c: Pick<RowCtx, 's' | 'save'>) {
+  return (
+    <div className="gp-set-icons" role="radiogroup" aria-label="App icon">
+      {APP_ICONS.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="radio"
+          aria-checked={c.s.app_icon === t.value}
+          className="gp-set-theme gp-set-icon"
+          onClick={() => c.s.app_icon !== t.value && void c.save({ app_icon: t.value })}
+        >
+          <IconTile kind={t.value} accent={c.s.accent} />
           <span className="gp-set-theme__label">{t.label}</span>
         </button>
       ))}
@@ -304,6 +351,19 @@ export const appearanceRows: RowDef[] = [
         options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]}
         onChange={(v) => c.set('timeline_zoom', v)}
       />
+    ),
+  },
+  {
+    id: 'app_icon',
+    page: 'appearance',
+    part: 'App icon',
+    label: 'App icon',
+    keywords: ['dock', 'icon', 'logo'],
+    icon: 'appIcon',
+    tile: '#5B5BD6',
+    tooltip: APP_ICON_TIP,
+    render: (c) => (
+      <Segmented label="App icon" value={c.s.app_icon as 'default' | 'dark' | 'accent'} options={APP_ICONS.map((t) => ({ ...t }))} onChange={(v) => c.set('app_icon', v)} />
     ),
   },
 ];

@@ -307,3 +307,16 @@ describe('AI Agents', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ agents_need_review: false }));
   });
 });
+
+describe('App icon', () => {
+  it('App icon tiles save app_icon and the label carries the macOS note', async () => {
+    openSheet('appearance');
+    const group = await screen.findByRole('radiogroup', { name: 'App icon' });
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Default', 'Dark', 'Accent']);
+    expect(within(group).getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ app_icon: 'dark' }));
+    fireEvent.pointerEnter(screen.getByRole('heading', { name: 'App icon' }), { pointerType: 'mouse' });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent("The Dock shows the standard icon while Gameplan isn't running");
+  });
+});

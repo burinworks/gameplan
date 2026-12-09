@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod dock;
 pub mod engine;
 pub mod menu;
 pub mod tray;
