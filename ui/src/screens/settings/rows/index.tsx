@@ -9,9 +9,10 @@ import { Tile } from '../icons';
 import { appearanceRows } from './appearance';
 import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
+import { tasksRows } from './tasks';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows];
+export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...tasksRows];
 
 export const HighlightContext = createContext('');
 

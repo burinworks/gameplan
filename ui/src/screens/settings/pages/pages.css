@@ -360,3 +360,81 @@
   margin: 8px;
   color: var(--gp-text3);
 }
+.gp-set-dur {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.gp-set-dur__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 84px;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--gp-panel);
+  box-shadow: inset 0 0 0 0.5px var(--gp-edge);
+  font: inherit;
+  font-size: var(--gp-fs-small);
+  color: var(--gp-text);
+}
+.gp-set-dur__card[aria-checked='true'],
+.gp-set-dur__card.is-on {
+  box-shadow: inset 0 0 0 2px var(--gp-accent);
+}
+.gp-set-dur__grid {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 1px;
+  width: 100%;
+}
+.gp-set-dur__grid > span {
+  height: 8px;
+  border-radius: 1px;
+  background: var(--gp-sel);
+}
+.gp-set-dur__grid > span.is-on {
+  background: var(--gp-accent);
+}
+.gp-set-dur__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gp-set-dur__step button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gp-sel);
+  font: inherit;
+  color: var(--gp-text);
+}
+.gp-set-dur__step button:disabled {
+  opacity: 0.4;
+}
+.gp-set-dur__step input {
+  width: 40px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  text-align: center;
+  font: inherit;
+  background: var(--gp-input);
+  box-shadow: inset 0 0 0 1px var(--gp-field);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.gp-set-dur__step input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+.gp-set-dur__custom {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}

@@ -173,3 +173,48 @@ describe('Date & Time', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ show_weekends: false }));
   });
 });
+
+describe('Tasks & Inbox', () => {
+  it('Default task duration: presets 1/7/14 and a Custom stepper share default_task_days', async () => {
+    openSheet('tasks');
+    const group = await screen.findByRole('radiogroup', { name: 'Default task duration' });
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['1 day', '7 days', '14 days', 'Custom']);
+    await userEvent.click(within(group).getByRole('radio', { name: '7 days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ default_task_days: 7 }));
+    await userEvent.click(within(group).getByRole('radio', { name: 'Custom' }));
+    expect(within(group).getByRole('radio', { name: 'Custom' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(group).getByRole('button', { name: 'More days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ default_task_days: 8 }));
+    await userEvent.click(within(group).getByRole('button', { name: 'More days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ default_task_days: 9 }));
+  });
+
+  it('the stepper stops at 1', async () => {
+    openSheet('tasks', { default_task_days: 1 });
+    const group = await screen.findByRole('radiogroup', { name: 'Default task duration' });
+    expect(within(group).getByRole('button', { name: 'Fewer days' })).toBeDisabled();
+  });
+
+  it('a non-preset value selects Custom', async () => {
+    openSheet('tasks', { default_task_days: 3 });
+    const g2 = await screen.findByRole('radiogroup', { name: 'Default task duration' });
+    expect(within(g2).getByRole('radio', { name: 'Custom' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(g2).getByRole('spinbutton', { name: 'Custom duration in days' })).toHaveValue(3);
+  });
+
+  it('typing a custom number saves it on Enter, clamped to 1–365', async () => {
+    openSheet('tasks', { default_task_days: 3 });
+    const input = await screen.findByRole('spinbutton', { name: 'Custom duration in days' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '500{Enter}');
+    await waitFor(() => expect(lastPatch()).toEqual({ default_task_days: 365 }));
+  });
+
+  it('Show rescheduled tasks on Home from saves rescheduled_days; Remove completed Inbox items saves inbox_clear_days', async () => {
+    openSheet('tasks');
+    await userEvent.click(within(await findRow('Show rescheduled tasks on Home from')).getByRole('radio', { name: 'Last 30 days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ rescheduled_days: 30 }));
+    await userEvent.click(within(rowFor('Remove completed Inbox items')).getByRole('radio', { name: 'After 7 days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ inbox_clear_days: 7 }));
+  });
+});

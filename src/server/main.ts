@@ -8,6 +8,7 @@ import { systemClock } from '../clock.js';
 import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
 import { getSettings } from '../domain/settings.js';
+import { purgeInbox, startMaintenance } from '../maintenance.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
 import { createApp } from './app.js';
@@ -44,6 +45,7 @@ const store = new Store(db, clock);
 ensureMcpToken(store);
 const port = Number(process.env.GAMEPLAN_PORT ?? getSettings(db).port ?? 4747);
 const stopBackups = startBackups(db, backupDir, clock);
+const stopMaintenance = startMaintenance(db, clock, [(d, today, s) => void purgeInbox(d, today, s.inbox_clear_days)]);
 let closeMcp = (): void => {};
 const app = createApp({
   store,
@@ -90,6 +92,7 @@ const shutdown = () => {
   stopping = true;
   removeRuntime(runtimeFile, process.pid);
   stopBackups();
+  stopMaintenance();
   closeMcp();
   server.close();
   db.close();

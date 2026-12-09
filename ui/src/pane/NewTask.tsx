@@ -64,7 +64,7 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const [milestone, setMilestone] = useState<string | null>(milestoneId ?? null);
   const [area, setArea] = useState('');
   const [picked, setPicked] = useState<{ start: string; end: string } | null>(null);
-  const [len, setLen] = useState(1);
+  const [pickedLen, setLen] = useState<number | null>(null);
   const [priority, setPriority] = useState<Priority | null>(null);
   const [executor, setExecutor] = useState<Executor | null>(null);
   const [deps, setDeps] = useState<FormDep[]>([]);
@@ -72,6 +72,7 @@ export function NewTask({ slug, milestoneId, title: initialTitle, inboxId }: { s
   const [todos, setTodos] = useState<FormTodo[]>([]);
   const [links, setLinks] = useState<FormLink[]>([]);
   const settings = useSettings();
+  const len = pickedLen ?? settings.data?.default_task_days ?? 1;
   const inbox = useInbox();
   const item = inboxId ? inbox.data?.items.find((i) => i.id === inboxId) : undefined;
   const multi = !!item && isMultiline(item.text);

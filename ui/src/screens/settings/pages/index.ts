@@ -3,6 +3,7 @@ import type { SettingsPage } from '../sheetState';
 import { AppearancePage } from './AppearancePage';
 import { DateTimePage } from './DateTimePage';
 import { GeneralPage } from './GeneralPage';
+import { TasksPage } from './TasksPage';
 
 export const PAGE_COMPONENTS: Record<SettingsPage, (() => JSX.Element | null) | null> = {
   general: GeneralPage,
@@ -10,7 +11,7 @@ export const PAGE_COMPONENTS: Record<SettingsPage, (() => JSX.Element | null) | 
   notifications: null,
   shortcuts: null,
   'date-time': DateTimePage,
-  tasks: null,
+  tasks: TasksPage,
   agents: null,
   data: null,
 };
