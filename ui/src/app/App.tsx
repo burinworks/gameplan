@@ -17,7 +17,7 @@ import { EngineDown } from '../shell/EngineDown';
 import { onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { TopBar } from '../shell/TopBar';
-import { applyTheme } from '../theme';
+import { applyTheme, themeFrom } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
 import './app.css';
@@ -95,8 +95,8 @@ export function App() {
 
   const s = settings.data;
   useEffect(() => {
-    applyTheme({ appearance: (s?.appearance as 'system' | 'light' | 'dark' | undefined) ?? 'system', accent: s?.accent ?? '#2F6BF0' });
-  }, [s?.appearance, s?.accent]);
+    applyTheme(themeFrom(s));
+  }, [s?.appearance, s?.accent, s?.text_size, s?.compact, s?.reduce_motion, s?.transparency]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 

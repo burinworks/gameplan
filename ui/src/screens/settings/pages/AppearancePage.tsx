@@ -1,0 +1,39 @@
+import { useState } from 'react';
+import { useSettings } from '../../../api/hooks';
+import { RowPanel, SettingRow, useSaveSettings } from '../rows';
+import { AccentStrip, ThemePicker } from '../rows/appearance';
+
+export { ACCENTS } from '../rows/appearance';
+
+export function AppearancePage() {
+  const s = useSettings().data;
+  const [error, setError] = useState('');
+  const save = useSaveSettings(setError);
+  if (!s) return null;
+  return (
+    <div className="gp-set-cols">
+      <div className="gp-set-col">
+        <section className="gp-set-group" aria-label="Theme">
+          <h3 className="gp-set-group__title">Theme</h3>
+          <ThemePicker s={s} save={save} />
+        </section>
+        <section className="gp-set-group" aria-label="Accent colour">
+          <h3 className="gp-set-group__title">Accent colour</h3>
+          <AccentStrip s={s} save={save} />
+          {error && (
+            <p className="gp-set-row__error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+        <RowPanel title="Window">
+          <SettingRow id="text_size" />
+          <SettingRow id="compact" />
+          <SettingRow id="reduce_motion" />
+          <SettingRow id="transparency" />
+        </RowPanel>
+      </div>
+      <div className="gp-set-col" data-part="timeline" />
+    </div>
+  );
+}

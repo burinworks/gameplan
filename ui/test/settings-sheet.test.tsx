@@ -113,7 +113,7 @@ describe('Settings sheet', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Results for “dark”');
       expect(screen.queryByRole('tab', { selected: true })).toBeNull();
       expect(screen.getByText('Appearance', { selector: 'h3' })).toBeInTheDocument();
-      expect(screen.getByText('dark', { selector: 'mark' })).toBeInTheDocument();
+      expect(screen.getAllByText('dark', { selector: 'mark' }).length).toBeGreaterThan(0);
       expect(screen.getByText('theme control')).toBeInTheDocument();
     });
 

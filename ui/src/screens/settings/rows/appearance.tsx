@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from 'react';
+import type { PublicSettings } from '../../../api/types';
+import { applyTheme, themeFrom } from '../../../theme';
+import { ColourPicker, Segmented, Toggle, Tooltip } from '../../../ui';
+import type { RowCtx, RowDef, SettingsBody } from './types';
+
+export const ACCENTS = [
+  { name: 'Blue', hex: '#2F6BF0' },
+  { name: 'Indigo', hex: '#5B5BD6' },
+  { name: 'Purple', hex: '#8E5CE6' },
+  { name: 'Orchid', hex: '#B66AD0' },
+  { name: 'Pink', hex: '#D6409F' },
+  { name: 'Red', hex: '#E5484D' },
+  { name: 'Orange', hex: '#E8800F' },
+  { name: 'Amber', hex: '#D9892B' },
+  { name: 'Yellow', hex: '#C9A100' },
+  { name: 'Green', hex: '#2E9E58' },
+  { name: 'Teal', hex: '#3FA796' },
+  { name: 'Cyan', hex: '#1E96AC' },
+  { name: 'Graphite', hex: '#3a3a3f' },
+];
+
+const THEMES = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+] as const;
+
+type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'compact' | 'reduce_motion' | 'transparency';
+
+export function saveTheme(c: Pick<RowCtx, 's' | 'save'>, body: Pick<SettingsBody, ThemeKey>) {
+  const next = { ...c.s, ...body } as PublicSettings;
+  applyTheme(themeFrom(next));
+  void c.save(body).then((ok) => ok || applyTheme(themeFrom(c.s)));
+}
+
+function Thumb({ mode }: { mode: 'light' | 'dark' }) {
+  return (
+    <span className={`gp-set-thumb gp-set-thumb--${mode}`} aria-hidden="true">
+      <span className="gp-set-thumb__side" />
+      <span className="gp-set-thumb__card">
+        <span />
+        <span />
+        <span />
+      </span>
+    </span>
+  );
+}
+
+export function ThemePicker(c: Pick<RowCtx, 's' | 'save'>) {
+  return (
+    <div className="gp-set-themes" role="radiogroup" aria-label="Theme">
+      {THEMES.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="radio"
+          aria-checked={c.s.appearance === t.value}
+          className="gp-set-theme"
+          onClick={() => saveTheme(c, { appearance: t.value })}
+        >
+          <span className="gp-set-theme__pic">
+            {t.value === 'system' ? (
+              <span className="gp-set-thumb-split">
+                <Thumb mode="light" />
+                <Thumb mode="dark" />
+              </span>
+            ) : (
+              <Thumb mode={t.value} />
+            )}
+          </span>
+          <span className="gp-set-theme__label">{t.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function AccentStrip(c: Pick<RowCtx, 's' | 'save'>) {
+  const cur = c.s.accent.toLowerCase();
+  const custom = !ACCENTS.some((a) => a.hex.toLowerCase() === cur);
+  return (
+    <div className="gp-set-swatches" role="radiogroup" aria-label="Accent colour">
+      {ACCENTS.map((a) => (
+        <Tooltip key={a.hex} label={a.name}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={cur === a.hex.toLowerCase()}
+            aria-label={a.name}
+            className="gp-set-swatch"
+            style={{ background: a.hex, color: a.hex }}
+            onClick={() => saveTheme(c, { accent: a.hex })}
+          />
+        </Tooltip>
+      ))}
+      <span className={`gp-set-swatch-custom${custom ? ' is-on' : ''}`}>
+        <ColourPicker label="Custom colour" value={c.s.accent} onChange={(hex) => saveTheme(c, { accent: hex })} />
+      </span>
+    </div>
+  );
+}
+
+function GlassSlider(c: Pick<RowCtx, 's' | 'save'>) {
+  const input = useRef<HTMLInputElement>(null);
+  const [v, setV] = useState(c.s.transparency);
+  const latest = useRef(c);
+  latest.current = c;
+  useEffect(() => setV(c.s.transparency), [c.s.transparency]);
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const commit = () => {
+      const n = Number(el.value);
+      if (n !== latest.current.s.transparency) saveTheme(latest.current, { transparency: n });
+    };
+    el.addEventListener('change', commit);
+    return () => el.removeEventListener('change', commit);
+  }, []);
+  return (
+    <span className="gp-set-slider">
+      <span>Solid</span>
+      <input
+        ref={input}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        aria-label="Window transparency"
+        value={v}
+        onChange={(e) => {
+          const n = Number(e.currentTarget.value);
+          setV(n);
+          applyTheme(themeFrom({ ...c.s, transparency: n }));
+        }}
+      />
+      <span>Glass</span>
+    </span>
+  );
+}
+
+export const appearanceRows: RowDef[] = [
+  {
+    id: 'appearance',
+    page: 'appearance',
+    label: 'Theme',
+    keywords: ['dark mode', 'light', 'night', 'appearance'],
+    icon: 'contrast',
+    tile: '#2F6BF0',
+    render: (c) => (
+      <Segmented
+        label="Theme"
+        value={c.s.appearance as 'system' | 'light' | 'dark'}
+        options={THEMES.map((t) => ({ ...t }))}
+        onChange={(v) => saveTheme(c, { appearance: v })}
+      />
+    ),
+  },
+  {
+    id: 'accent',
+    page: 'appearance',
+    label: 'Accent colour',
+    keywords: ['color', 'colour', 'highlight', 'tint'],
+    icon: 'swatch',
+    tile: '#D6409F',
+    render: (c) => <AccentStrip {...c} />,
+  },
+  {
+    id: 'text_size',
+    page: 'appearance',
+    part: 'Window',
+    label: 'Text size',
+    keywords: ['font', 'bigger', 'smaller', 'zoom'],
+    icon: 'text',
+    tile: '#2F6BF0',
+    render: (c) => (
+      <Segmented
+        label="Text size"
+        value={c.s.text_size as 's' | 'm' | 'l'}
+        options={[
+          { value: 's', label: 'Small' },
+          { value: 'm', label: 'Medium' },
+          { value: 'l', label: 'Large' },
+        ]}
+        onChange={(v) => saveTheme(c, { text_size: v })}
+      />
+    ),
+  },
+  {
+    id: 'compact',
+    page: 'appearance',
+    part: 'Window',
+    label: 'Compact mode',
+    keywords: ['density', 'dense', 'spacing'],
+    icon: 'lines',
+    tile: '#5F6670',
+    render: (c) => <Toggle label="Compact mode" checked={c.s.compact} onChange={(v) => saveTheme(c, { compact: v })} />,
+  },
+  {
+    id: 'reduce_motion',
+    page: 'appearance',
+    part: 'Window',
+    label: 'Reduce motion',
+    keywords: ['animation', 'motion', 'accessibility'],
+    icon: 'pulse',
+    tile: '#8E5CE6',
+    render: (c) => (
+      <Segmented
+        label="Reduce motion"
+        value={c.s.reduce_motion as 'system' | 'on' | 'off'}
+        options={[
+          { value: 'system', label: 'System' },
+          { value: 'on', label: 'On' },
+          { value: 'off', label: 'Off' },
+        ]}
+        onChange={(v) => saveTheme(c, { reduce_motion: v })}
+      />
+    ),
+  },
+  {
+    id: 'transparency',
+    page: 'appearance',
+    part: 'Window',
+    label: 'Window transparency',
+    keywords: ['glass', 'blur', 'opacity', 'translucent'],
+    icon: 'layers',
+    tile: '#1E96AC',
+    tooltip: 'macOS Reduce transparency makes the window solid',
+    render: (c) => <GlassSlider {...c} />,
+  },
+];

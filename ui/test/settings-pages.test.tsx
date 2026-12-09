@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeSettings } from '../src/screens/settings/sheetState';
@@ -58,5 +58,48 @@ describe('General', () => {
     await userEvent.click(within(await findRow('Open at login')).getByRole('switch'));
     await waitFor(() => expect(bridge.setLoginItem).toHaveBeenCalledWith(false));
     expect(lastPatch()).toEqual({ open_at_login: false });
+  });
+});
+
+describe('Appearance', () => {
+  it('Accent colour has 13 presets in spec order plus a custom swatch', async () => {
+    openSheet('appearance');
+    const group = await screen.findByRole('radiogroup', { name: 'Accent colour' });
+    expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Blue', 'Indigo', 'Purple', 'Orchid', 'Pink', 'Red', 'Orange', 'Amber', 'Yellow', 'Green', 'Teal', 'Cyan', 'Graphite',
+    ]);
+    expect(within(group).getByRole('button', { name: 'Custom colour' })).toBeInTheDocument();
+    await userEvent.click(within(group).getByRole('radio', { name: 'Pink' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ accent: '#D6409F' }));
+  });
+
+  it('Theme is three thumbnails and saves appearance', async () => {
+    openSheet('appearance');
+    const group = await screen.findByRole('radiogroup', { name: 'Theme' });
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['System', 'Light', 'Dark']);
+    await userEvent.click(within(group).getByRole('radio', { name: 'Dark' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ appearance: 'dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('Text size, Compact mode and Reduce motion save their keys', async () => {
+    openSheet('appearance');
+    await userEvent.click(within(await findRow('Text size')).getByRole('radio', { name: 'Large' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ text_size: 'l' }));
+    await userEvent.click(within(rowFor('Compact mode')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ compact: true }));
+    await userEvent.click(within(rowFor('Reduce motion')).getByRole('radio', { name: 'On' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ reduce_motion: 'on' }));
+  });
+
+  it('Window transparency slider saves an integer 0–100 with Solid…Glass ends', async () => {
+    openSheet('appearance');
+    const row = await findRow('Window transparency');
+    expect(row).toHaveTextContent('Solid');
+    expect(row).toHaveTextContent('Glass');
+    const slider = within(row).getByRole('slider', { name: 'Window transparency' });
+    expect(slider).toHaveValue('60');
+    fireEvent.change(slider, { target: { value: '35' } });
+    await waitFor(() => expect(lastPatch()).toEqual({ transparency: 35 }));
   });
 });

@@ -1,3 +1,4 @@
+import { reducedMotion } from '../theme';
 import { type WeekStart } from '../../../src/clock';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -522,7 +523,9 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
       const p = pos.get(barId);
       if (!el || !p) return;
       const left = Math.max(0, p.x + p.w / 2 - el.clientWidth / 2);
-      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduce = document.documentElement.dataset.motion
+        ? reducedMotion()
+        : typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
       else el.scrollLeft = left;
       const main = mainRef.current;
