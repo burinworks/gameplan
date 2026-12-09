@@ -7,7 +7,7 @@ import { streamSSE } from 'hono/streaming';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
 import { exportJson, exportMarkdown } from '../export.js';
-import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates } from '../domain/queries.js';
+import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { revert } from '../domain/revert.js';
 import { search } from '../domain/search.js';
@@ -149,6 +149,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(getDayPlan(db, date));
   });
   app.get('/api/inbox', (c) => c.json(inbox(db)));
+  app.get('/api/badge', (c) => c.json(badgeCounts(db, today())));
   app.get('/api/templates', (c) => c.json(listTemplates()));
   app.get('/api/agents', (c) => c.json(db.prepare('SELECT name, first_seen AS firstSeen, last_seen AS lastSeen, calls FROM agent_clients ORDER BY last_seen DESC').all()));
   app.get('/api/export', (c) => {

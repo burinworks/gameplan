@@ -596,3 +596,14 @@ export function milestoneDetail(db: DatabaseSync, milestoneId: string, today: st
   if (!m) throw new GameplanError('not_found', `milestone ${milestoneId} not found`);
   return { ...m, project: { slug: tree.project.slug, name: tree.project.name, color: tree.project.color } };
 }
+
+export function badgeCounts(db: DatabaseSync, today: string): { inbox: number; overdue: number; review: number } {
+  const n = (sql: string, ...args: string[]) => Number((db.prepare(sql).get(...args) as { n: number }).n);
+  const live = `FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id
+    WHERE t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL AND p.status = 'active'`;
+  return {
+    inbox: n('SELECT COUNT(*) AS n FROM inbox_items WHERE triaged_at IS NULL AND archived_at IS NULL'),
+    overdue: n(`SELECT COUNT(*) AS n ${live} AND t."end" IS NOT NULL AND t."end" < ? AND t.status NOT IN ('done', 'cancelled', 'review')`, today),
+    review: n(`SELECT COUNT(*) AS n ${live} AND t.status = 'review'`),
+  };
+}

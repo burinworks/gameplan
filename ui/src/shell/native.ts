@@ -24,6 +24,7 @@ export const native = {
   hidePopover: (): Promise<void> => call('hide_popover'),
   fitPopover: (height: number): Promise<void> => call('fit_popover', { height }),
   quit: (): Promise<void> => call('quit'),
+  setDockBadge: (count: number | null): Promise<void> => call('set_dock_badge', { count }),
 };
 
 export function onNavigate(cb: (path: string) => void): () => void {

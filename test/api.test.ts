@@ -25,6 +25,18 @@ async function seeded() {
 }
 
 describe('http api', () => {
+  it('GET /api/badge counts inbox, overdue and review', async () => {
+    const { call, msId, taskId } = await seeded();
+    expect((await call('GET', '/api/badge')).body).toEqual({ inbox: 0, overdue: 0, review: 0 });
+    await call('POST', '/api/inbox', { text: 'one' });
+    await call('POST', '/api/inbox', { text: 'two' });
+    await call('POST', `/api/milestones/${msId}/tasks`, { title: 'Late', start: '2026-11-18', end: '2026-11-20' });
+    const done = await call('POST', `/api/milestones/${msId}/tasks`, { title: 'Late but done', start: '2026-11-18', end: '2026-11-20' });
+    await call('PATCH', `/api/tasks/${done.body.id}`, { status: 'done' });
+    await call('PATCH', `/api/tasks/${taskId}`, { status: 'review' });
+    expect((await call('GET', '/api/badge')).body).toEqual({ inbox: 2, overdue: 1, review: 1 });
+  });
+
   it('GET /api/info returns the database path and is host-guarded', async () => {
     const s = setup();
     const app = createApp({ store: s.store, db: s.db, clock: s.clock, dbPath: '/data/gp/gameplan.db', version: '9.9.9' });

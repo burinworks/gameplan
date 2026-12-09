@@ -164,6 +164,9 @@ export const useSearchResults = (s: SearchUrlState) => {
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<PublicSettings>('GET', '/api/settings') });
 
+export type BadgeCounts = { inbox: number; overdue: number; review: number };
+export const useBadge = (enabled = true) => useQuery({ queryKey: ['badge'], queryFn: () => api<BadgeCounts>('GET', '/api/badge'), enabled });
+
 export const useInfo = () =>
   useQuery({ queryKey: ['info'], queryFn: () => api<{ dbPath: string | null; version: string | null; port: number; configuredPort: number }>('GET', '/api/info') });
 
