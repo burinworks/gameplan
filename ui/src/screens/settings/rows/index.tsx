@@ -13,10 +13,11 @@ import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
 import { notificationsRows } from './notifications';
 import { shortcutsRows } from './shortcuts';
+import { storageRows } from './storage';
 import { tasksRows } from './tasks';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...dataRows];
+export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...storageRows, ...dataRows];
 
 export const HighlightContext = createContext('');
 
@@ -64,14 +65,14 @@ export function Highlight({ text, keywords = [] }: { text: string; keywords?: st
   );
 }
 
-export function RowShell({ def, disabled, error, children }: { def: RowDef; disabled: boolean; error?: string; children: ReactNode }) {
+export function RowShell({ def, disabled, error, tone, children }: { def: RowDef; disabled: boolean; error?: string; tone?: 'bad'; children: ReactNode }) {
   const label = (
     <span className="gp-set-row__label" dir="auto">
       <Highlight text={def.label} keywords={def.keywords} />
     </span>
   );
   return (
-    <div className="gp-set-row" data-row={def.id} aria-disabled={disabled || undefined}>
+    <div className={`gp-set-row${tone ? ` gp-set-row--${tone}` : ''}`} data-row={def.id} aria-disabled={disabled || undefined}>
       <span className="gp-set-row__lead">
         <Tile name={def.icon} colour={def.tile} />
         {def.tooltip ? <Tooltip label={def.tooltip}>{label}</Tooltip> : label}
@@ -92,6 +93,7 @@ function Row({ def, s }: { def: RowDef; s: PublicSettings }) {
   const [error, setError] = useState('');
   const save = useSaveSettings(setError);
   const disabled = def.disabled?.(s) ?? false;
+  const tone = def.useTone?.();
   const ctx: RowCtx = {
     s,
     save,
@@ -101,7 +103,7 @@ function Row({ def, s }: { def: RowDef; s: PublicSettings }) {
     disabled,
   };
   return (
-    <RowShell def={def} disabled={disabled} error={error || undefined}>
+    <RowShell def={def} disabled={disabled} error={error || undefined} tone={tone}>
       {def.render(ctx)}
     </RowShell>
   );

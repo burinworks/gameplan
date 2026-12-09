@@ -382,6 +382,21 @@ pub fn stop(app: &AppHandle) {
     append_log(&format!("[shell] engine process {pid} stopped by the app"));
 }
 
+pub fn restart(app: &AppHandle) -> Result<u16, String> {
+    stop(app);
+    app.state::<Engine>().inner.lock().unwrap().quitting = false;
+    let (tx, rx) = mpsc::channel();
+    spawn(app, Some(tx))?;
+    match rx.recv_timeout(READY_TIMEOUT) {
+        Ok(Ready::Up(info)) => {
+            windows::retarget(app, info.port);
+            Ok(info.port)
+        }
+        Ok(Ready::Failed(msg)) => Err(msg),
+        Err(_) => Err("Gameplan's engine didn't restart within 15 seconds.".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

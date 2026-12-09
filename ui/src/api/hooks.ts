@@ -170,6 +170,10 @@ export const useBadge = (enabled = true) => useQuery({ queryKey: ['badge'], quer
 export type BackupItem = { file: string; at: string; bytes: number };
 export const useBackups = () => useQuery({ queryKey: ['backups'], queryFn: () => api<{ dir: string | null; items: BackupItem[] }>('GET', '/api/backups') });
 
+export type VerifyResult = { ok: boolean; first?: string; at: string };
+export type StorageInfo = { dbPath: string; dbBytes: number; backupBytes: number; lastVerify: VerifyResult | null };
+export const useStorage = () => useQuery({ queryKey: ['storage'], queryFn: () => api<StorageInfo>('GET', '/api/storage') });
+
 export const useInfo = () =>
   useQuery({ queryKey: ['info'], queryFn: () => api<{ dbPath: string | null; version: string | null; port: number; configuredPort: number }>('GET', '/api/info') });
 

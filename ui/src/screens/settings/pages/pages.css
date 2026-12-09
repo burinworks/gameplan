@@ -687,3 +687,72 @@
   display: block;
   color: var(--gp-text2);
 }
+.gp-set-storage {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.gp-set-storage__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gp-set-storage__total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.gp-set-storage__total b {
+  font-size: var(--gp-fs-title);
+  font-weight: var(--gp-fw-semibold);
+}
+.gp-set-storage__total span {
+  color: var(--gp-text3);
+}
+.gp-set-storage__actions {
+  display: flex;
+  gap: 6px;
+}
+.gp-set-storage__bar {
+  display: flex;
+  height: 8px;
+  margin: 12px 0 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--gp-sel);
+}
+.gp-set-storage__bar > span:first-child {
+  background: var(--gp-accent);
+}
+.gp-set-storage__bar > span:last-child {
+  flex: 1;
+  background: color-mix(in srgb, var(--gp-accent) 35%, transparent);
+}
+.gp-set-storage__legend {
+  display: flex;
+  gap: 16px;
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text2);
+}
+.gp-set-storage__legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--gp-accent);
+}
+.gp-set-storage__legend i.is-backups {
+  background: color-mix(in srgb, var(--gp-accent) 35%, transparent);
+}
+.gp-set-storage__path {
+  display: block;
+  max-width: 100%;
+  margin-top: 8px;
+}
+.gp-set-value {
+  color: var(--gp-text2);
+}
+.gp-set-row--bad .gp-set-row__label {
+  color: var(--gp-risk);
+}

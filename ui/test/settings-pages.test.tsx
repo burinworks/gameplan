@@ -9,6 +9,9 @@ const bridge = vi.hoisted(() => ({
   setLoginItem: vi.fn(async () => undefined),
   setMenuBarIcon: vi.fn(async () => undefined),
   notifyPermission: vi.fn(async () => true),
+  pickFolder: vi.fn(async (): Promise<string | null> => null),
+  reveal: vi.fn(async (_p: string) => undefined),
+  restartEngine: vi.fn(async () => undefined),
   setHotkeys: vi.fn(async (_h: { capture: string | null; popover: string | null }): Promise<{ capture?: string; popover?: string }> => ({})),
 }));
 vi.mock('../src/shell/native', async (orig) => {
@@ -500,5 +503,78 @@ describe('Data › Restore, Import, Export', () => {
     openSheet('data', {}, { '/api/backups': backups });
     await userEvent.click(await screen.findByRole('button', { name: 'Export data…' }));
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['JSON', 'Markdown', 'CSV']);
+  });
+});
+
+describe('Data › Storage', () => {
+  const MB = 1024 * 1024;
+  const storage = (over: Record<string, unknown> = {}) => ({
+    dbPath: '/Users/sam/Library/Application Support/Gameplan/gameplan.db',
+    dbBytes: 4.2 * MB,
+    backupBytes: 38 * MB,
+    lastVerify: null,
+    ...over,
+  });
+  const base = (over: Record<string, unknown> = {}) => ({ '/api/backups': { dir: '/b', items: [] }, '/api/storage': storage(), ...over });
+  beforeEach(() => {
+    bridge.pickFolder.mockReset();
+    bridge.reveal.mockClear();
+    bridge.restartEngine.mockClear();
+  });
+
+  it('the storage card shows the total, the split, and Show in Finder reveals the database', async () => {
+    openSheet('data', {}, base());
+    const card = await screen.findByRole('region', { name: 'Storage' });
+    expect(await within(card).findByText('42 MB')).toBeInTheDocument();
+    expect(within(card).getByText('Database 4.2 MB')).toBeInTheDocument();
+    expect(within(card).getByText('Backups 38 MB')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Show in Finder' }));
+    expect(bridge.reveal).toHaveBeenCalledWith('/Users/sam/Library/Application Support/Gameplan/gameplan.db');
+  });
+
+  it('Optimize shows the new size; Verify shows OK', async () => {
+    const { fetch } = openSheet('data', {}, base({
+      'POST /api/storage/optimize': { before: 4.2 * MB, after: 3 * MB },
+      'POST /api/storage/verify': { ok: true, at: new Date().toISOString() },
+    }));
+    await userEvent.click(within(await findRow('Database size')).getByRole('button', { name: 'Optimize' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/storage/optimize'))).toBe(true));
+    await userEvent.click(within(rowFor('Verify database')).getByRole('button', { name: 'Verify' }));
+    expect(await within(rowFor('Verify database')).findByText('OK · today')).toBeInTheDocument();
+  });
+
+  it('a failed verify turns the row red with the first error and offers Restore from backup…', async () => {
+    openSheet('data', {}, base({ '/api/storage': storage({ lastVerify: { ok: false, first: 'row 12 missing from index t_v', at: new Date().toISOString() } }) }));
+    const row = await findRow('Verify database');
+    expect(await within(row).findByText('row 12 missing from index t_v')).toBeInTheDocument();
+    expect(row.closest('[data-row]') ?? row).toHaveClass('gp-set-row--bad');
+    expect(within(row).getByRole('button', { name: 'Restore from backup…' })).toBeInTheDocument();
+  });
+
+  it('Move… to a synced folder asks first, then moves and restarts the engine', async () => {
+    bridge.pickFolder.mockResolvedValueOnce('/Users/sam/Dropbox/gp');
+    const { fetch } = openSheet('data', {}, base({ 'POST /api/storage/move': { restart: true, dbPath: '/Users/sam/Dropbox/gp/gameplan.db' } }));
+    const card = await screen.findByRole('region', { name: 'Storage' });
+    await userEvent.click(await within(card).findByRole('button', { name: 'Move…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Move into a synced folder?' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Move anyway' }));
+    await waitFor(() => expect(bridge.restartEngine).toHaveBeenCalled());
+    const move = fetch.mock.calls.find(([u]) => String(u).endsWith('/api/storage/move'))!;
+    expect(JSON.parse((move[1] as RequestInit).body as string)).toEqual({ dir: '/Users/sam/Dropbox/gp' });
+  });
+
+  it('Move… cancelled in the picker does nothing', async () => {
+    bridge.pickFolder.mockResolvedValueOnce(null);
+    const { fetch } = openSheet('data', {}, base());
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Storage' })).findByRole('button', { name: 'Move…' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/storage/move'))).toBe(false);
+  });
+
+  it('Backup location › Change… saves the picked folder', async () => {
+    bridge.pickFolder.mockResolvedValueOnce('/Users/sam/Dropbox/Backups');
+    openSheet('data', {}, base());
+    await userEvent.click(within(await findRow('Backup location')).getByRole('button', { name: 'Change…' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ backup_dir: '/Users/sam/Dropbox/Backups' }));
   });
 });

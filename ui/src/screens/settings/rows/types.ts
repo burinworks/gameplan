@@ -26,5 +26,6 @@ export interface RowDef {
   tooltip?: string;
   hidden?: (s: PublicSettings) => boolean;
   disabled?: (s: PublicSettings) => boolean;
+  useTone?: () => 'bad' | undefined;
   render: (c: RowCtx) => ReactNode;
 }

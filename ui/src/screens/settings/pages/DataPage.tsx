@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBackupNow, useBackups, type BackupItem } from '../../../api/hooks';
 import { Menu } from '../../../ui';
 import { ImportSheet, readImportFile, type ImportFile } from '../ImportSheet';
 import { RestoreSheet } from '../RestoreSheet';
+import { StorageCard } from '../StorageCard';
+import { RESTORE_EVENT } from '../rows/storage';
 import { SettingsGlyph } from '../icons';
 import { RowPanel, SettingRow } from '../rows';
 
@@ -26,7 +28,7 @@ export function RecentBackups({ onRestore }: { onRestore: (b: BackupItem) => voi
   const items = backups.data?.items.slice(0, RECENT) ?? [];
   const today = new Date();
   return (
-    <section className="gp-set-panel gp-set-recent" aria-label="Recent backups">
+    <section className="gp-set-panel gp-set-recent" aria-label="Recent backups" id="gp-set-recent" tabIndex={-1}>
       <div className="gp-set-recent__head">
         <b>Recent backups</b>
         <button
@@ -107,9 +109,23 @@ function ImportExport() {
 
 export function DataPage() {
   const [restoring, setRestoring] = useState<BackupItem | null>(null);
+  useEffect(() => {
+    const go = () => {
+      const el = document.getElementById('gp-set-recent');
+      el?.scrollIntoView?.({ block: 'nearest' });
+      el?.focus();
+    };
+    window.addEventListener(RESTORE_EVENT, go);
+    return () => window.removeEventListener(RESTORE_EVENT, go);
+  }, []);
   return (
     <div className="gp-set-cols">
       <div className="gp-set-col">
+        <StorageCard />
+        <RowPanel>
+          <SettingRow id="db_size" />
+          <SettingRow id="db_verify" />
+        </RowPanel>
         <ImportExport />
       </div>
       <div className="gp-set-col">

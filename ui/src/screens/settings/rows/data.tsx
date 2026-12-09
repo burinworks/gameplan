@@ -1,4 +1,5 @@
 import { Segmented } from '../../../ui';
+import { pickBackupDir } from './storage';
 import type { RowDef } from './types';
 
 export const dataRows: RowDef[] = [
@@ -54,9 +55,19 @@ export const dataRows: RowDef[] = [
     icon: 'folder',
     tile: '#2F6BF0',
     render: (c) => (
-      <code className="gp-set-path" title={c.s.backup_dir ?? undefined} dir="auto">
-        {c.s.backup_dir ?? 'Default'}
-      </code>
+      <>
+        <code className="gp-set-path" title={c.s.backup_dir ?? undefined} dir="auto">
+          {c.s.backup_dir ?? 'Default'}
+        </code>
+        {c.s.backup_dir && (
+          <button type="button" className="gp-set__btn" onClick={() => void c.save({ backup_dir: null })}>
+            Use default
+          </button>
+        )}
+        <button type="button" className="gp-set__btn" onClick={() => void pickBackupDir(c.save)}>
+          Change…
+        </button>
+      </>
     ),
   },
 ];

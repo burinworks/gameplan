@@ -7,6 +7,7 @@ import { streamSSE } from 'hono/streaming';
 import type { Notice } from '../notify.js';
 import { FILE_RE } from '../backup.js';
 import { importJson, summarize } from '../import.js';
+import { moveDb, optimize, storageInfo, verify } from '../storage.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
@@ -38,6 +39,7 @@ export interface AppDeps {
   version?: string;
   port?: number;
   notices?: { on(fn: (n: Notice) => void): () => void };
+  storage?: { dbPath: string; pointerFile: string; backupDir: () => string };
 }
 
 const YOU: Ctx = { actor: 'you' };
@@ -67,8 +69,12 @@ export function createApp(deps: AppDeps): Hono {
   const { store, db } = deps;
   const app = new Hono();
   const today = () => store.today();
+  let moving = false;
 
   app.use('*', async (c, next) => {
+    if (moving && c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      return c.json({ error: { code: 'conflict', message: 'Gameplan is moving its database. It restarts in a moment.' } }, 409);
+    }
     if (c.req.path === '/mcp' || c.req.path.startsWith('/mcp/')) return next();
     const host = c.req.header('host') ?? new URL(c.req.url).host;
     const deny = (message: string) => c.json({ error: { code: 'forbidden', message } }, 403);
@@ -213,6 +219,26 @@ export function createApp(deps: AppDeps): Hono {
     const data = backupFile(c);
     deps.backups!.now();
     return c.json(importJson(db, data, 'replace'));
+  });
+  const storage = () => {
+    if (!deps.storage) throw new GameplanError('invalid', 'storage is not configured');
+    return deps.storage;
+  };
+  app.get('/api/storage', (c) => c.json(storageInfo(db, storage().dbPath, storage().backupDir())));
+  app.post('/api/storage/verify', (c) => c.json(verify(db, deps.clock)));
+  app.post('/api/storage/optimize', (c) => c.json(optimize(db, storage().dbPath)));
+  app.post('/api/storage/move', async (c) => {
+    const { dir } = await body<{ dir?: unknown }>(c);
+    if (typeof dir !== 'string' || !dir.startsWith('/') || dir.includes('\0')) throw new GameplanError('invalid', 'dir must be an absolute folder path');
+    const st = storage();
+    moving = true;
+    try {
+      const r = moveDb(db, st.dbPath, dir, st.pointerFile);
+      return c.json({ restart: true, dbPath: r.dbPath });
+    } catch (err) {
+      moving = false;
+      throw err;
+    }
   });
   app.post('/api/import', async (c) => {
     const mode = c.req.query('mode');

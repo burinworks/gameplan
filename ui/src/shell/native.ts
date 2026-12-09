@@ -42,6 +42,9 @@ export const native = {
     (await invokeValue<HotkeyErrors>('set_hotkeys', h, {})) ?? {},
   notify: (n: { title: string; body: string; path: string }): Promise<void> => call('notify', { title: n.title, body: n.body, path: n.path }),
   notifyPermission: async (): Promise<boolean> => (await invokeValue<boolean>('notify_permission', undefined, true)) ?? false,
+  pickFolder: async (): Promise<string | null> => invokeValue<string>('pick_folder'),
+  reveal: (path: string): Promise<void> => call('reveal_path', { path }),
+  restartEngine: (): Promise<void> => call('restart_engine'),
   setDockBadge: (count: number | null): Promise<void> => call('set_dock_badge', { count }),
 };
 

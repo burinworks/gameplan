@@ -30,6 +30,30 @@ pub fn fit_popover(app: AppHandle, height: f64) {
 }
 
 #[tauri::command]
+pub async fn pick_folder(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder()).await.ok()??;
+    picked.into_path().ok().map(|p| p.to_string_lossy().into_owned())
+}
+
+pub fn reveal_args(path: &str) -> [&str; 2] {
+    ["-R", path]
+}
+
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    if !path.starts_with('/') {
+        return Err("not an absolute path".into());
+    }
+    std::process::Command::new("open").args(reveal_args(&path)).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn restart_engine(app: AppHandle) -> Result<u16, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::restart(&app)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub fn quit(app: AppHandle) {
     app.exit(0);
 }
@@ -117,6 +141,10 @@ mod tests {
         assert!(show_main_at_start(true, false, true));
         assert!(show_main_at_start(false, true, true));
         assert!(show_main_at_start(true, true, false));
+    }
+    #[test]
+    fn reveal_selects_the_file_in_finder() {
+        assert_eq!(reveal_args("/a b/gameplan.db"), ["-R", "/a b/gameplan.db"]);
     }
     #[test]
     fn hotkeys_read_as_optional_strings() {
