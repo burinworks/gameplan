@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
-import { lastBackup, snapshot, startBackups } from '../backup.js';
+import { backupDir, lastBackup, listBackups, snapshot, startBackups } from '../backup.js';
 import { systemClock } from '../clock.js';
 import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
@@ -17,7 +17,6 @@ import { readyLine, removeRuntime, runtimePath, watchLifeline, writeRuntime } fr
 import { resolveUiDir } from './ui-dir.js';
 
 const dbPath = process.env.GAMEPLAN_DB ?? join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
-const backupDir = join(dirname(dbPath), 'backups');
 declare const __GAMEPLAN_VERSION__: string | undefined;
 const bundled = typeof __GAMEPLAN_VERSION__ !== 'undefined';
 const version = bundled
@@ -45,7 +44,8 @@ const clock = systemClock;
 const store = new Store(db, clock);
 ensureMcpToken(store);
 const port = Number(process.env.GAMEPLAN_PORT ?? getSettings(db).port ?? 4747);
-const stopBackups = startBackups(db, backupDir, clock);
+const backupsAt = () => backupDir(getSettings(db), dbPath);
+const stopBackups = startBackups(db, backupsAt, clock);
 const noticeSubs = new Set<(n: Notice) => void>();
 const notices = { on: (fn: (n: Notice) => void) => (noticeSubs.add(fn), () => void noticeSubs.delete(fn)) };
 const stopNotices = startNotices(db, clock, (n) => (noticeSubs.forEach((f) => f(n)), noticeSubs.size > 0), (fn) => store.onChange(fn));
@@ -61,11 +61,12 @@ const app = createApp({
   version,
   port,
   backups: {
-    last: () => lastBackup(backupDir),
+    last: () => lastBackup(backupsAt()),
     now: () => {
-      snapshot(db, backupDir, clock, true);
-      return lastBackup(backupDir);
+      snapshot(db, backupsAt(), clock, true);
+      return lastBackup(backupsAt());
     },
+    list: () => ({ dir: backupsAt(), items: listBackups(backupsAt()) }),
   },
   extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version })),
 });

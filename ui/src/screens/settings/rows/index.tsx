@@ -8,6 +8,7 @@ import { Tooltip } from '../../../ui';
 import { Tile } from '../icons';
 import { agentsRows } from './agents';
 import { appearanceRows } from './appearance';
+import { dataRows } from './data';
 import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
 import { notificationsRows } from './notifications';
@@ -15,7 +16,7 @@ import { shortcutsRows } from './shortcuts';
 import { tasksRows } from './tasks';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows];
+export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...dataRows];
 
 export const HighlightContext = createContext('');
 

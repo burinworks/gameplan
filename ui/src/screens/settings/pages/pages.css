@@ -637,3 +637,30 @@
 .gp-set-time:disabled {
   opacity: 0.45;
 }
+.gp-set-path {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--gp-mono);
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text2);
+}
+.gp-set-recent {
+  margin-top: 20px;
+}
+.gp-set-recent__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+.gp-set-recent__row {
+  justify-content: space-between;
+}
+.gp-set-recent__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gp-text2);
+}

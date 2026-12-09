@@ -167,6 +167,9 @@ export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () 
 export type BadgeCounts = { inbox: number; overdue: number; review: number };
 export const useBadge = (enabled = true) => useQuery({ queryKey: ['badge'], queryFn: () => api<BadgeCounts>('GET', '/api/badge'), enabled });
 
+export type BackupItem = { file: string; at: string; bytes: number };
+export const useBackups = () => useQuery({ queryKey: ['backups'], queryFn: () => api<{ dir: string | null; items: BackupItem[] }>('GET', '/api/backups') });
+
 export const useInfo = () =>
   useQuery({ queryKey: ['info'], queryFn: () => api<{ dbPath: string | null; version: string | null; port: number; configuredPort: number }>('GET', '/api/info') });
 

@@ -22,6 +22,7 @@ import { GameplanError, PROJECT_STATUS, type Ctx, type EventRow, type LogEntry, 
 export interface Backups {
   last(): { file: string; at: string } | null;
   now(): { file: string; at: string } | null;
+  list(): { dir: string; items: { file: string; at: string; bytes: number }[] };
 }
 
 export interface AppDeps {
@@ -189,6 +190,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(data);
   });
   app.get('/api/backup', (c) => c.json({ last: deps.backups?.last() ?? null }));
+  app.get('/api/backups', (c) => c.json(deps.backups?.list() ?? { dir: null, items: [] }));
 
   app.post('/api/projects', async (c) => c.json(store.createProject(YOU, await body(c)), 201));
   app.patch('/api/projects/:slug', async (c) => c.json(store.configureProject(YOU, c.req.param('slug'), await body(c))));

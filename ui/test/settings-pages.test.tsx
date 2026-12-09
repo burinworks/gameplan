@@ -423,3 +423,31 @@ describe('Notifications', () => {
     expect(screen.queryByText('Follow Focus mode')).toBeNull();
   });
 });
+
+describe('Data › Backups', () => {
+  const items = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ file: `gameplan-2026-12-0${9 - i}.json`, at: new Date(Date.UTC(2026, 11, 9 - i, 10)).toISOString(), bytes: 2048 }));
+  const routes = (n = 6) => ({
+    '/api/backups': { dir: '/Users/sam/Library/Application Support/Gameplan/backups', items: items(n) },
+    'POST /api/backup': { last: { file: 'gameplan-2026-12-09.json', at: new Date().toISOString() } },
+    '/api/backup': { last: null },
+  });
+
+  it('Recent backups shows the last 4 with Restore, Back up now in the header', async () => {
+    const { fetch } = openSheet('data', {}, routes());
+    const recent = await screen.findByRole('region', { name: 'Recent backups' });
+    await waitFor(() => expect(within(recent).getAllByRole('button', { name: 'Restore' })).toHaveLength(4));
+    await userEvent.click(within(recent).getByRole('button', { name: 'Back up now' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/api/backup') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
+  });
+
+  it('Automatic backups and Backups to keep save their keys; location shows Default', async () => {
+    openSheet('data', {}, routes(0));
+    await userEvent.click(within(await findRow('Automatic backups')).getByRole('radio', { name: 'Weekly' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ backup_every: 'weekly' }));
+    await userEvent.click(within(rowFor('Backups to keep')).getByRole('radio', { name: '100' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ backup_keep: 100 }));
+    expect(within(rowFor('Backup location')).getByText('Default')).toBeInTheDocument();
+    expect(within(await screen.findByRole('region', { name: 'Recent backups' })).getByText('No backups yet')).toBeInTheDocument();
+  });
+});
