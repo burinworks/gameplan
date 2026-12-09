@@ -123,3 +123,53 @@ describe('Appearance › Timeline', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ timeline_zoom: 'month' }));
   });
 });
+
+describe('Date & Time', () => {
+  it('working-days strip follows First day of week and toggles a day', async () => {
+    openSheet('date-time', { week_start: 'sun' });
+    const strip = await screen.findByRole('group', { name: 'Working days' });
+    const days = within(strip).getAllByRole('button');
+    expect(days.map((d) => d.dataset.day)).toEqual(['0', '1', '2', '3', '4', '5', '6']);
+    expect(days[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(days[0]).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(days[1]!);
+    await waitFor(() => expect(lastPatch()).toEqual({ working_days: [2, 3, 4, 5] }));
+    await userEvent.click(days[0]!);
+    await waitFor(() => expect(lastPatch()).toEqual({ working_days: [0, 2, 3, 4, 5] }));
+  });
+
+  it('the last working day cannot be turned off', async () => {
+    const { fetch } = openSheet('date-time', { working_days: [3] });
+    const strip = await screen.findByRole('group', { name: 'Working days' });
+    const wed = within(strip).getAllByRole('button').find((d) => d.dataset.day === '3')!;
+    await userEvent.click(wed);
+    expect(fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it('the clock card shows the date and time in the chosen formats with the zone', async () => {
+    openSheet('date-time', { date_format: 'YYYY-MM-DD', time_format: '24h' });
+    const card = await screen.findByTestId('clock-card');
+    expect(card).toHaveTextContent(/\d{4}-\d{2}-\d{2} · \d{2}:\d{2}/);
+    expect(card).toHaveTextContent('Asia/Jerusalem');
+  });
+
+  it('time zone menu opens with search focused, current zone pinned, then "Use system time zone"', async () => {
+    openSheet('date-time');
+    await userEvent.click(within(await findRow('Time zone')).getByRole('button', { name: /Time zone/ }));
+    const box = await screen.findByRole('searchbox', { name: 'Search time zones' });
+    expect(box).toHaveFocus();
+    const options = screen.getAllByRole('option');
+    expect(options[0]).toHaveTextContent('Jerusalem');
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options[1]).toHaveTextContent('Use system time zone');
+    await userEvent.type(box, 'berl');
+    await userEvent.click(screen.getByRole('option', { name: /Berlin/ }));
+    await waitFor(() => expect(lastPatch()).toEqual({ time_zone: 'Europe/Berlin' }));
+  });
+
+  it('Show non-working days saves show_weekends', async () => {
+    openSheet('date-time');
+    await userEvent.click(within(await findRow('Show non-working days')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ show_weekends: false }));
+  });
+});

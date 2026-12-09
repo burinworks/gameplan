@@ -273,6 +273,7 @@ export function Home() {
           barColour={settings.data?.bar_colour as BarColour | undefined}
           gridLines={settings.data?.grid_lines as GridLines | undefined}
           todayLine={settings.data?.today_line}
+          workingDays={settings.data?.working_days}
           onOpen={(id) => {
             const slug = byMilestone.get(id);
             if (slug) navigate(paths.project(slug));

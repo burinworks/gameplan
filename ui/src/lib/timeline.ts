@@ -153,18 +153,11 @@ export function ticksFor(zoom: Zoom, from: string, to: string, dayW: number, wee
 
 export const EXTEND_DAYS: Record<Zoom, number> = { day: 42, week: 91, month: 365 };
 
-export function weekendCols(from: string, to: string, dayW: number): { x: number; w: number }[] {
+export function offDayCols(from: string, to: string, dayW: number, workingDays: number[]): { left: number; width: number }[] {
+  const work = new Set(workingDays);
   const last = dayIndex(from, to);
-  const out: { x: number; w: number }[] = [];
-  for (let i = 0; i <= last; i++) {
-    const dow = weekday(addDays(from, i));
-    if (dow === 6) {
-      const days = i + 1 <= last ? 2 : 1;
-      out.push({ x: i * dayW, w: days * dayW });
-    } else if (dow === 0 && i === 0) {
-      out.push({ x: 0, w: dayW });
-    }
-  }
+  const out: { left: number; width: number }[] = [];
+  for (let i = 0; i <= last; i++) if (!work.has(weekday(addDays(from, i)))) out.push({ left: i * dayW, width: dayW });
   return out;
 }
 

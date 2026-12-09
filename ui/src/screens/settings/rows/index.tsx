@@ -7,10 +7,11 @@ import { errorLine } from '../../../lib/format';
 import { Tooltip } from '../../../ui';
 import { Tile } from '../icons';
 import { appearanceRows } from './appearance';
+import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows];
+export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows];
 
 export const HighlightContext = createContext('');
 

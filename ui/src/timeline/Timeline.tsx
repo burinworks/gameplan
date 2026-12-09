@@ -30,7 +30,7 @@ import {
   riskPath,
   ticksFor,
   todayX,
-  weekendCols,
+  offDayCols,
   type TimelineVariant,
   type Zoom,
 } from '../lib/timeline';
@@ -174,6 +174,7 @@ export interface TimelineProps {
   barColour?: BarColour;
   gridLines?: GridLines;
   todayLine?: boolean;
+  workingDays?: number[];
 }
 
 export interface TimelineHandle {
@@ -184,6 +185,7 @@ export interface TimelineHandle {
 export const groupAnchor = (groupId: string): string => `group:${groupId}`;
 
 const LINK_GAP = LABEL_GAP;
+const DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5];
 const LABEL_W: Record<TimelineVariant, number> = { home: 170, project: 236 };
 const MARK_R = 8;
 
@@ -363,6 +365,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     barColour = 'project',
     gridLines = 'weeks',
     todayLine = true,
+    workingDays = DEFAULT_WORKING_DAYS,
   },
   ref,
 ) {
@@ -548,7 +551,11 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     if (!selectedId) return undefined;
     return rows.find((r) => r.bars.some((b) => b.id === selectedId))?.id;
   }, [rows, selectedId]);
-  const weekends = useMemo(() => (showWeekends && zoom !== 'month' ? weekendCols(from, to, dayW) : []), [showWeekends, zoom, from, to, dayW]);
+  const workKey = workingDays.join(',');
+  const weekends = useMemo(
+    () => (showWeekends && zoom !== 'month' ? offDayCols(from, to, dayW, workKey.split(',').map(Number)) : []),
+    [showWeekends, zoom, from, to, dayW, workKey],
+  );
   const tIdx = dayIndex(from, today);
   const showToday = tIdx >= 0 && tIdx <= last;
   const tx = todayX(from, today, dayW);
@@ -722,7 +729,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
               style={{ width: totalW, minHeight: HEADER_H + bodyH }}
             >
               {weekends.map((c) => (
-                <span key={c.x} className="tl-weekend" style={{ left: c.x, width: c.w }} />
+                <span key={c.left} className="tl-weekend" style={{ left: c.left, width: c.width }} />
               ))}
               {minors.map((x) => (
                 <span key={`m${x}`} className="tl-minor" style={{ left: x }} />

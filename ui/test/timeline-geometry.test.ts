@@ -7,7 +7,7 @@ import {
   dragDates,
   labelFits,
   todayX,
-  weekendCols,
+  offDayCols,
   weekTicks,
   weekStartOf,
   dayTicks,
@@ -105,11 +105,15 @@ describe('timeline geometry', () => {
     expect(riskPath({ x2: 300, top: 60 }, { x: 200, y: 19, r: 8 })).toBe('M300 60 V19 H208');
   });
 
-  it('weekendCols spans Sat+Sun', () => {
-    const cols = weekendCols(FROM, TO, 16);
-    expect(cols[0]).toEqual({ x: 80, w: 32 });
-    expect(cols[1]).toEqual({ x: 192, w: 32 });
-    expect(cols).toHaveLength(8);
+  it('offDayCols marks Sat+Sun with the default Mon–Fri week', () => {
+    const cols = offDayCols(FROM, TO, 16, [1, 2, 3, 4, 5]);
+    expect(cols[0]).toEqual({ left: 80, width: 16 });
+    expect(cols[1]).toEqual({ left: 96, width: 16 });
+    expect(cols).toHaveLength(16);
+  });
+
+  it('offDayCols marks Fri+Sat when working days are Sun–Thu', () => {
+    expect(offDayCols('2026-12-06', '2026-12-12', 10, [0, 1, 2, 3, 4]).map((c) => c.left)).toEqual([50, 60]);
   });
 
   it('dragDates moves and resizes on whole days', () => {

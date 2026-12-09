@@ -313,6 +313,7 @@ export function TimelineTab({
           barColour={settings.data?.bar_colour as BarColour | undefined}
           gridLines={settings.data?.grid_lines as GridLines | undefined}
           todayLine={settings.data?.today_line}
+          workingDays={settings.data?.working_days}
         initialScrollToToday
         onToggleGroup={toggle}
         onOpen={(id) => {
