@@ -1,0 +1,110 @@
+.gp-set-scrim {
+  background: rgba(0, 0, 0, 0.32);
+}
+.gp-sheet.gp-set-sheet {
+  flex-direction: row;
+  width: min(max(820px, 90vw), calc(100vw - 32px));
+  height: min(max(560px, 90vh), calc(100vh - 32px));
+  max-width: none;
+  max-height: none;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--gp-card);
+}
+.gp-set-nav {
+  flex: none;
+  width: 230px;
+  box-sizing: border-box;
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--gp-panel);
+  border-right: 1px solid var(--gp-grid);
+}
+.gp-set-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-set-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: var(--gp-fs-small);
+  color: var(--gp-text);
+  text-align: left;
+  cursor: default;
+}
+.gp-set-nav__item[aria-selected='true'] {
+  background: var(--gp-sel);
+  font-weight: var(--gp-fw-medium);
+}
+.gp-set-nav__item:focus-visible {
+  outline: var(--gp-ring) solid var(--gp-accent);
+  outline-offset: -2px;
+}
+.gp-set-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border-radius: 6px;
+}
+.gp-set-tile--22 {
+  width: 22px;
+  height: 22px;
+}
+.gp-set-tile--24 {
+  width: 24px;
+  height: 24px;
+}
+.gp-set-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gp-set-main__head {
+  flex: none;
+  height: 58px;
+  box-sizing: border-box;
+  padding: 0 16px 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gp-set-main__title {
+  margin: 0;
+  font-size: var(--gp-fs-heading);
+  font-weight: var(--gp-fw-semibold);
+  letter-spacing: var(--gp-tracking-heading);
+}
+.gp-set-main__close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--gp-text2);
+  background: var(--gp-sel);
+}
+.gp-set-main__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 40px 24px;
+}
+.gp-set-main__inner {
+  max-width: 620px;
+}
+.gp-set-main__inner:has(.gp-set-cols) {
+  max-width: 900px;
+}

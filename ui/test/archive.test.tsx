@@ -9,7 +9,6 @@ import { App } from '../src/app/App';
 import { errorLine } from '../src/lib/format';
 import { Archived } from '../src/screens/archive/Archived';
 import { ProjectSettings } from '../src/screens/project/ProjectSettings';
-import { AppSettings } from '../src/screens/settings/AppSettings';
 import { Sidebar } from '../src/shell/Sidebar';
 import { settingsFixture } from './fixtures/settings';
 import { tree } from './fixtures/projects';
@@ -235,16 +234,6 @@ describe('Project settings', () => {
     await user.click(screen.getByRole('button', { name: 'Add milestone' }));
     await user.type(screen.getByRole('textbox', { name: 'New milestone' }), 'M3{Enter}');
     await waitFor(() => expect(callsTo(fn, 'POST', '/api/projects/alpha/milestones')).toEqual([{ name: 'M3' }]));
-  });
-});
-
-describe('App settings', () => {
-  it('no longer offers Show paused projects', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    mockFetch({ '/api/settings': settingsFixture, '/api/info': { port: 4747, configuredPort: 4747 }, '/api/agents': [] });
-    mount(<AppSettings />);
-    expect(await screen.findByText('Show weekends on timelines')).toBeInTheDocument();
-    expect(screen.queryByText('Show paused projects')).toBeNull();
   });
 });
 

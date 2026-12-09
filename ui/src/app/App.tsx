@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
 import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
-import { AppSettings } from '../screens/settings/AppSettings';
+import { SettingsSheet } from '../screens/settings/SettingsSheet';
+import { isSettingsPage, openSettings } from '../screens/settings/sheetState';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
@@ -26,6 +27,15 @@ import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './rout
 import { useShortcut } from './shortcuts';
 import { skipNextExit } from '../ui/motion';
 
+function SettingsLink({ page, back }: { page?: string; back: string }) {
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    openSettings(isSettingsPage(page) ? page : undefined);
+    navigate(back, { replace: true });
+  }, [page, back, navigate]);
+  return null;
+}
+
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
   return <ProjectScreen slug={slug} tab={isTab(tab) ? tab : 'timeline'} />;
 }
@@ -44,6 +54,11 @@ export function App() {
   const archivedView = useArchivedFlag(slug);
   const closePane = useCloseTask();
   const { openNewTask } = usePaneNav();
+  const lastScreen = useRef(paths.home);
+  const onSettingsRoute = loc === '/settings' || loc.startsWith('/settings/');
+  useEffect(() => {
+    if (!onSettingsRoute) lastScreen.current = loc + (search ? `?${search}` : '');
+  }, [loc, search, onSettingsRoute]);
 
   const actions = useMemo(() => ({ openNewProject: () => setNewProject(true), openSearch: openTopSearch }), []);
 
@@ -56,6 +71,7 @@ export function App() {
 
   useShortcut('mod+k', openTopSearch);
   useShortcut('/', openTopSearch);
+  useShortcut('mod+,', () => openSettings());
   useShortcut('mod+shift+n', () => setNewProject(true));
   useShortcut('mod+n', () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
   const tabKey = (tab: ProjectTab) => () => slug && navigate(paths.project(slug, tab));
@@ -100,9 +116,7 @@ export function App() {
               <Route path="/search">
                 <SearchScreen />
               </Route>
-              <Route path={paths.settings}>
-                <AppSettings />
-              </Route>
+              <Route path="/settings/:page?">{(p) => <SettingsLink page={p.page} back={lastScreen.current} />}</Route>
               <Route path="/p/:slug/settings">{(p) => <ProjectSettings slug={p.slug} />}</Route>
               <Route path="/p/:slug/:tab?">{(p) => <ProjectRoute slug={p.slug} tab={p.tab} />}</Route>
               <Route>
@@ -120,6 +134,7 @@ export function App() {
         </div>
         </div>
       </div>
+      <SettingsSheet />
       {newProject && <NewProject onClose={() => setNewProject(false)} />}
     </div>
     </AppActionsContext.Provider>

@@ -102,7 +102,7 @@ export function MenuBar() {
       <button type="button" className="gp-mb__row" onClick={() => open()}>
         <span className="gp-mb__title">Open Gameplan</span>
       </button>
-      <button type="button" className="gp-mb__row" onClick={() => open(paths.settings)}>
+      <button type="button" className="gp-mb__row" onClick={() => open(paths.settings())}>
         <span className="gp-mb__title">Settings…</span>
       </button>
       <button type="button" className="gp-mb__row" onClick={() => void native.quit()}>

@@ -1,4 +1,5 @@
 import type { SearchType } from '../api/types';
+import type { SettingsPage } from '../screens/settings/sheetState';
 
 export type ProjectTab = 'timeline' | 'list' | 'updates';
 export type PaneTab = 'details' | 'todos' | 'log';
@@ -11,7 +12,7 @@ export const paths = {
   home: '/',
   inbox: '/inbox',
   archive: '/archive',
-  settings: '/settings',
+  settings: (page?: SettingsPage) => (page ? `/settings/${page}` : '/settings'),
   menubar: '/menubar',
   projectSettings: (slug: string) => `/p/${enc(slug)}/settings`,
   project: (slug: string, tab: ProjectTab = 'timeline') => `/p/${enc(slug)}/${tab}`,
