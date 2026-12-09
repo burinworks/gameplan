@@ -6,13 +6,14 @@ import type { PublicSettings } from '../../../api/types';
 import { errorLine } from '../../../lib/format';
 import { Tooltip } from '../../../ui';
 import { Tile } from '../icons';
+import { agentsRows } from './agents';
 import { appearanceRows } from './appearance';
 import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
 import { tasksRows } from './tasks';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...tasksRows];
+export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...tasksRows, ...agentsRows];
 
 export const HighlightContext = createContext('');
 

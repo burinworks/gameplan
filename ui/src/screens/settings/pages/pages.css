@@ -438,3 +438,47 @@
   font: inherit;
   color: inherit;
 }
+.gp-set-apps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gp-set-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--gp-panel);
+  box-shadow: inset 0 0 0 0.5px var(--gp-edge);
+}
+.gp-set-app__avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: var(--gp-fw-semibold);
+  font-size: var(--gp-fs-small);
+}
+.gp-set-app__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gp-set-app__text b {
+  font-weight: var(--gp-fw-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gp-set-app__text span {
+  color: var(--gp-text3);
+  font-size: var(--gp-fs-meta);
+}
+.gp-set-connect {
+  min-width: 480px;
+}

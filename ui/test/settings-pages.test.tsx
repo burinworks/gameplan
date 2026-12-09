@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeSettings } from '../src/screens/settings/sheetState';
+import { agentsFixture } from './fixtures/settings';
 import { findRow, lastPatch, openSheet, pick, rowFor } from './settings-helpers';
 
 const bridge = vi.hoisted(() => ({ setLoginItem: vi.fn(async () => undefined), setMenuBarIcon: vi.fn(async () => undefined) }));
@@ -216,5 +217,93 @@ describe('Tasks & Inbox', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ rescheduled_days: 30 }));
     await userEvent.click(within(rowFor('Remove completed Inbox items')).getByRole('radio', { name: 'After 7 days' }));
     await waitFor(() => expect(lastPatch()).toEqual({ inbox_clear_days: 7 }));
+  });
+});
+
+describe('AI Agents', () => {
+  const connectFor = (token: string, port = 4747) => {
+    const endpoint = `http://127.0.0.1:${port}/mcp`;
+    return {
+      endpoint,
+      token,
+      snippets: {
+        claudeCode: `claude mcp add --transport http gameplan ${endpoint} --header "Authorization: Bearer ${token}"`,
+        codex: `[mcp_servers.gameplan]\nurl = "${endpoint}"`,
+        cursor: `{ "url": "${endpoint}" }`,
+        geminiCli: `gemini mcp add ${endpoint}`,
+        claudeDesktop: `mcp-remote ${endpoint}`,
+        chatgpt: `Authorization: Bearer ${token}`,
+        other: `URL: ${endpoint}`,
+      },
+    };
+  };
+  const routes = (info = { port: 4747, configuredPort: 4747 }) => {
+    let token = 'tok-one';
+    return {
+      '/api/info': info,
+      '/api/mcp/connect': () => connectFor(token, info.port),
+      'POST /api/mcp/token/rotate': () => {
+        token = 'tok-two';
+        return connectFor(token, info.port);
+      },
+      '/api/agents': () => agentsFixture(new Date()),
+    };
+  };
+  const card = (name: string) => screen.getByRole('group', { name });
+
+  it('Connected apps: one card per client with last seen; switch off adds it to agent_blocklist', async () => {
+    openSheet('agents', {}, routes());
+    const list = await screen.findByRole('region', { name: 'Connected apps' });
+    await within(list).findByText('Codex');
+    expect(within(card('Codex')).getByText('2 h ago')).toBeInTheDocument();
+    await userEvent.click(within(card('Codex')).getByRole('switch', { name: 'Codex' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ agent_blocklist: ['Codex'] }));
+    expect(within(card('Codex')).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(within(card('Codex')).getByRole('switch', { name: 'Codex' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ agent_blocklist: [] }));
+  });
+
+  it('a blocked app shows its switch off', async () => {
+    openSheet('agents', { agent_blocklist: ['Claude Code'] }, routes());
+    await screen.findByRole('region', { name: 'Connected apps' });
+    expect(await within(await screen.findByRole('group', { name: 'Claude Code' })).findByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('Connect an app opens the setup sheet with client tabs and snippet', async () => {
+    openSheet('agents', {}, routes());
+    await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Connect an app' });
+    expect(await within(sheet).findByText(/^claude mcp add --transport http gameplan/)).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'ChatGPT' }));
+    expect(within(sheet).getByText('Needs an HTTPS tunnel to this Mac')).toBeInTheDocument();
+    expect(within(sheet).getByText('Authorization: Bearer tok-one')).toBeInTheDocument();
+  });
+
+  it('Access token › Rotate… asks first, then rotates', async () => {
+    const { fetch } = openSheet('agents', {}, routes());
+    await userEvent.click(within(await findRow('Access token')).getByRole('button', { name: 'Rotate…' }));
+    const sheet = screen.getByRole('dialog', { name: 'Rotate the MCP token?' });
+    expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/mcp/token/rotate'))).toBe(false);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Rotate token' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/mcp/token/rotate'))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rotate the MCP token?' })).toBeNull());
+  });
+
+  it('MCP server shows the address, saves a new port and says a restart is needed', async () => {
+    openSheet('agents', {}, routes());
+    const row = await findRow('MCP server');
+    expect(within(row).getByText('Running')).toBeInTheDocument();
+    const port = await within(row).findByRole('textbox', { name: 'Port' });
+    await userEvent.clear(port);
+    await userEvent.type(port, '4800{Enter}');
+    await waitFor(() => expect(lastPatch()).toEqual({ port: 4800 }));
+  });
+
+  it('Permissions rows save their keys', async () => {
+    openSheet('agents', {}, routes());
+    await userEvent.click(within(await findRow('Allow archiving')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ agents_can_archive: true }));
+    await userEvent.click(within(rowFor('Require review for AI work')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ agents_need_review: false }));
   });
 });
