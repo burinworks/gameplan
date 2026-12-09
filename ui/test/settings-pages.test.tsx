@@ -8,6 +8,7 @@ import { findRow, lastPatch, openSheet, pick, rowFor } from './settings-helpers'
 const bridge = vi.hoisted(() => ({
   setLoginItem: vi.fn(async () => undefined),
   setMenuBarIcon: vi.fn(async () => undefined),
+  notifyPermission: vi.fn(async () => true),
   setHotkeys: vi.fn(async (_h: { capture: string | null; popover: string | null }): Promise<{ capture?: string; popover?: string }> => ({})),
 }));
 vi.mock('../src/shell/native', async (orig) => {
@@ -382,5 +383,43 @@ describe('Keyboard Shortcuts', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(APP_SHORTCUTS.length);
     expect(within(list).queryAllByRole('button')).toHaveLength(0);
     expect(within(list).getByText('Jump to today')).toBeInTheDocument();
+  });
+});
+
+describe('Notifications', () => {
+  beforeEach(() => bridge.notifyPermission.mockClear());
+
+  it('rows save their keys; switching one on asks macOS for permission', async () => {
+    openSheet('notifications', { notify_due: 'off', notify_digest: false });
+    await userEvent.click(within(await findRow('Due date reminders')).getByRole('radio', { name: 'Day before' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_due: 'day_before' }));
+    expect(bridge.notifyPermission).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(rowFor('Daily summary')).getByRole('switch', { name: 'Daily summary' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_digest: true }));
+    await userEvent.click(within(rowFor('Overdue tasks')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_overdue: false }));
+    await userEvent.click(within(rowFor('Tasks ready for review')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_review: false }));
+  });
+
+  it('Reminder time disabled while Due date reminders is Off; Summary time disabled while Daily summary is off', async () => {
+    openSheet('notifications', { notify_due: 'off', notify_digest: false });
+    expect(within(await findRow('Reminder time')).getByLabelText('Reminder time')).toBeDisabled();
+    expect(within(rowFor('Summary time')).getByLabelText('Summary time')).toBeDisabled();
+  });
+
+  it('times save as HH:MM', async () => {
+    openSheet('notifications', { notify_due: 'day', notify_due_time: '09:00' });
+    const input = within(await findRow('Reminder time')).getByLabelText('Reminder time');
+    expect(input).toHaveValue('09:00');
+    fireEvent.change(input, { target: { value: '07:45' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_due_time: '07:45' }));
+  });
+
+  it('shows a sample banner and hides Follow Focus mode', async () => {
+    openSheet('notifications');
+    expect(await screen.findByTestId('notice-sample')).toHaveTextContent('Due today');
+    expect(screen.queryByText('Follow Focus mode')).toBeNull();
   });
 });

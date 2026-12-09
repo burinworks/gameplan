@@ -5,6 +5,7 @@ import { useCaptureField } from '../../lib/useCaptureField';
 import { native, onShellEvent } from '../../shell/native';
 import { useAppIcon } from '../../shell/appIcon';
 import { useDockBadge } from '../../shell/useDockBadge';
+import { useNotices } from '../../shell/useNotices';
 import { CaptureInput } from '../../ui/CaptureInput';
 import '../../ui/primitives.css';
 import './menubar.css';
@@ -18,6 +19,7 @@ export function MenuBar() {
   const cap = useCaptureField({ toastErrors: false });
   useDockBadge();
   useAppIcon();
+  useNotices();
 
   useEffect(() => {
     field.current?.focus();

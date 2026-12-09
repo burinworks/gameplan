@@ -40,6 +40,8 @@ export const native = {
   setAppIcon: (png: number[] | null): Promise<void> => call('set_app_icon', { png }),
   setHotkeys: async (h: { capture: string | null; popover: string | null }): Promise<HotkeyErrors> =>
     (await invokeValue<HotkeyErrors>('set_hotkeys', h, {})) ?? {},
+  notify: (n: { title: string; body: string; path: string }): Promise<void> => call('notify', { title: n.title, body: n.body, path: n.path }),
+  notifyPermission: async (): Promise<boolean> => (await invokeValue<boolean>('notify_permission', undefined, true)) ?? false,
   setDockBadge: (count: number | null): Promise<void> => call('set_dock_badge', { count }),
 };
 

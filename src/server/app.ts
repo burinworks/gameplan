@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import type { Notice } from '../notify.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
 import { exportJson, exportMarkdown } from '../export.js';
@@ -33,6 +34,7 @@ export interface AppDeps {
   dbPath?: string;
   version?: string;
   port?: number;
+  notices?: { on(fn: (n: Notice) => void): () => void };
 }
 
 const YOU: Ctx = { actor: 'you' };
@@ -282,12 +284,20 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.get('/events', (c) => {
-    const queue: EventRow[] = [];
+    const queue: ({ event: 'change'; e: EventRow } | { event: 'notice'; n: Notice })[] = [];
     let wake: (() => void) | null = null;
-    const off = store.onChange((e) => {
-      queue.push(e);
+    const offChange = store.onChange((e) => {
+      queue.push({ event: 'change', e });
       wake?.();
     });
+    const offNotice = deps.notices?.on((n) => {
+      queue.push({ event: 'notice', n });
+      wake?.();
+    });
+    const off = () => {
+      offChange();
+      offNotice?.();
+    };
     return streamSSE(c, async (stream) => {
       let open = true;
       stream.onAbort(() => {
@@ -305,8 +315,9 @@ export function createApp(deps: AppDeps): Hono {
         await stream.writeSSE({ event: 'ready', data: JSON.stringify({ today: today() }) });
         while (open) {
           while (queue.length) {
-            const e = queue.shift()!;
-            await stream.writeSSE({ event: 'change', id: e.id, data: JSON.stringify(e) });
+            const item = queue.shift()!;
+            if (item.event === 'change') await stream.writeSSE({ event: 'change', id: item.e.id, data: JSON.stringify(item.e) });
+            else await stream.writeSSE({ event: 'notice', data: JSON.stringify(item.n) });
           }
           if (!open) break;
           await new Promise<void>((r) => (wake = r));

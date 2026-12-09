@@ -152,6 +152,32 @@ describe('http api', () => {
   });
 });
 
+describe('notice events', () => {
+  it('streams notices over SSE as event: notice', async () => {
+    const s = setup();
+    const subs = new Set<(n: unknown) => void>();
+    const notices = { on: (fn: (n: unknown) => void) => (subs.add(fn), () => void subs.delete(fn)) };
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, notices: notices as never });
+    const ctrl = new AbortController();
+    const res = await app.request('/events', { signal: ctrl.signal });
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!buf.includes('event: ready')) buf += dec.decode((await reader.read()).value);
+    subs.forEach((f) => f({ key: 'digest:2026-11-26', title: 'Today', body: '1 due · 0 slipped', path: '/' }));
+    const deadline = Date.now() + 2000;
+    while (!buf.includes('event: notice') && Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+    }
+    expect(buf).toContain('event: notice');
+    expect(buf).toContain('1 due · 0 slipped');
+    ctrl.abort();
+    await reader.cancel().catch(() => {});
+  });
+});
+
 describe('http work features', () => {
   it('review accept via POST /review', async () => {
     const { call, store, taskId } = await seeded();

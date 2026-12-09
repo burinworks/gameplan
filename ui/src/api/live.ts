@@ -151,6 +151,18 @@ export async function undoLast(): Promise<void> {
   }
 }
 
+export type LiveNotice = { key: string; title: string; body: string; path: string };
+const noticeSubs = new Set<(n: LiveNotice) => void>();
+export const noticeHub = {
+  on(fn: (n: LiveNotice) => void): () => void {
+    noticeSubs.add(fn);
+    return () => void noticeSubs.delete(fn);
+  },
+  emit(n: LiveNotice): void {
+    noticeSubs.forEach((f) => f(n));
+  },
+};
+
 const BACKOFF = [1000, 2000, 5000];
 
 export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
@@ -174,6 +186,12 @@ export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
       }
       clearTimeout(timer);
       timer = setTimeout(() => void qc.invalidateQueries(), debounceMs);
+    });
+    cur.addEventListener('notice', (m) => {
+      try {
+        noticeHub.emit(JSON.parse(m.data ?? '') as LiveNotice);
+      } catch {
+      }
     });
     cur.addEventListener('ready', () => {
       attempt = 0;

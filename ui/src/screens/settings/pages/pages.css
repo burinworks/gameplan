@@ -587,3 +587,53 @@
 .gp-set-keys .gp-set-row {
   justify-content: space-between;
 }
+.gp-set-notice {
+  display: flex;
+  gap: 10px;
+  width: 340px;
+  margin: 0 auto 22px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gp-card) 85%, transparent);
+  box-shadow:
+    0 0 0 0.5px var(--gp-edge),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+  font-size: var(--gp-fs-small);
+}
+.gp-set-notice__app {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--gp-accent);
+  color: #fff;
+}
+.gp-set-notice__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gp-set-notice__top {
+  display: flex;
+  justify-content: space-between;
+}
+.gp-set-notice__top span,
+.gp-set-notice__meta {
+  color: var(--gp-text3);
+}
+.gp-set-time {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gp-input);
+  box-shadow: inset 0 0 0 1px var(--gp-field);
+  font: inherit;
+  color: var(--gp-text);
+}
+.gp-set-time:disabled {
+  opacity: 0.45;
+}

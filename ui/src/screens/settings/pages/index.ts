@@ -4,13 +4,14 @@ import { AppearancePage } from './AppearancePage';
 import { AgentsPage } from './AgentsPage';
 import { DateTimePage } from './DateTimePage';
 import { GeneralPage } from './GeneralPage';
+import { NotificationsPage } from './NotificationsPage';
 import { ShortcutsPage } from './ShortcutsPage';
 import { TasksPage } from './TasksPage';
 
 export const PAGE_COMPONENTS: Record<SettingsPage, (() => JSX.Element | null) | null> = {
   general: GeneralPage,
   appearance: AppearancePage,
-  notifications: null,
+  notifications: NotificationsPage,
   shortcuts: ShortcutsPage,
   'date-time': DateTimePage,
   tasks: TasksPage,

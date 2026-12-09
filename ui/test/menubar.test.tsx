@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuBar } from '../src/screens/menubar/MenuBar';
+import { noticeHub } from '../src/api/live';
+import { useNotices } from '../src/shell/useNotices';
 import { useDockBadge } from '../src/shell/useDockBadge';
 import { homeFixture } from './fixtures/home';
 import { settingsFixture } from './fixtures/settings';
@@ -16,6 +18,8 @@ const native = vi.hoisted(() => ({
   setLoginItem: vi.fn(async () => undefined),
   setMenuBarIcon: vi.fn(async () => undefined),
   setDockBadge: vi.fn(async () => undefined),
+  setAppIcon: vi.fn(async () => undefined),
+  notify: vi.fn(async (_n: unknown) => undefined),
 }));
 const shellEvents = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('../src/shell/native', () => ({
@@ -190,5 +194,29 @@ describe('Quick add shortcut', () => {
     expect(field).not.toHaveFocus();
     act(() => shellEvents.get('gp://capture')?.());
     expect(field).toHaveFocus();
+  });
+});
+
+describe('Notices', () => {
+  const n = { key: 'digest:2026-12-10', title: 'Today', body: '2 due · 1 slipped', path: '/' };
+  beforeEach(() => native.notify.mockClear());
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('popover posts notice events; main window ignores them', async () => {
+    window.history.replaceState(null, '', '/menubar');
+    setup();
+    act(() => noticeHub.emit(n));
+    expect(native.notify).toHaveBeenCalledWith(n);
+  });
+
+  it('main window ignores notice events', () => {
+    window.history.replaceState(null, '', '/inbox');
+    function Probe() {
+      useNotices();
+      return null;
+    }
+    render(<Probe />);
+    act(() => noticeHub.emit(n));
+    expect(native.notify).not.toHaveBeenCalled();
   });
 });
