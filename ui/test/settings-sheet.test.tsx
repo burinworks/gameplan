@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { SettingsSheet } from '../src/screens/settings/SettingsSheet';
 import { closeSettings, openSettings, type SettingsPage } from '../src/screens/settings/sheetState';
+import { ROWS, SettingRow } from '../src/screens/settings/rows';
+import type { RowDef } from '../src/screens/settings/rows/types';
+import { Toggle } from '../src/ui';
 import { settingsFixture } from './fixtures/settings';
 import { mockFetch } from './setup';
 
@@ -122,4 +125,100 @@ describe('Settings sheet', () => {
     await userEvent.tab({ shift: true });
     expect(dlg.contains(document.activeElement)).toBe(true);
   });
+
+  describe('search', () => {
+    const probe: RowDef[] = [
+      { id: 'probe_theme', page: 'appearance', label: 'Theme', keywords: ['dark mode'], icon: 'contrast', tile: '#2F6BF0', render: () => <span>theme control</span> },
+      {
+        id: 'probe_digest',
+        page: 'notifications',
+        label: 'Daily summary',
+        keywords: [],
+        icon: 'sunrise',
+        tile: '#D79A07',
+        render: ({ s, set }) => <Toggle label="Daily summary" checked={s.notify_digest} onChange={(v) => set('notify_digest', v)} />,
+      },
+      {
+        id: 'probe_digest_time',
+        page: 'notifications',
+        label: 'Summary time',
+        keywords: [],
+        icon: 'clock',
+        tile: '#E8800F',
+        disabled: (s) => !s.notify_digest,
+        render: () => <span>time</span>,
+      },
+    ];
+    beforeEach(() => void ROWS.push(...probe));
+    afterEach(() => void ROWS.splice(ROWS.length - probe.length, probe.length));
+
+    it('⌘F focuses search; results replace the page, no nav item selected', async () => {
+      openSheet('general');
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'f', ctrlKey: true });
+      expect(screen.getByRole('searchbox', { name: 'Search settings' })).toHaveFocus();
+      await userEvent.keyboard('dark');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Results for “dark”');
+      expect(screen.queryByRole('tab', { selected: true })).toBeNull();
+      expect(screen.getByText('Appearance', { selector: 'h3' })).toBeInTheDocument();
+      expect(screen.getByText('dark', { selector: 'mark' })).toBeInTheDocument();
+      expect(screen.getByText('theme control')).toBeInTheDocument();
+    });
+
+    it('highlights the matched part of the label', async () => {
+      openSheet('general');
+      await userEvent.type(screen.getByRole('searchbox'), 'summ');
+      expect(screen.getAllByText(/^summ$/i, { selector: 'mark' })).toHaveLength(2);
+    });
+
+    it('no match → "No settings match “…”"; Esc clears to the last page, next Esc closes', async () => {
+      openSheet('data');
+      await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+      expect(screen.getByText('No settings match “zzz”')).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.getByRole('searchbox')).toHaveValue('');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Data');
+      expect(screen.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull());
+    });
+
+    it('the clear button empties the field', async () => {
+      openSheet('general');
+      await userEvent.type(screen.getByRole('searchbox'), 'dark');
+      await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('General');
+    });
+
+    it('results keep the disabled state of the page and the controls work', async () => {
+      openSheet('general', { 'PATCH /api/settings': ({ body }: { body: object }) => ({ ...settingsFixture, ...body }) });
+      await userEvent.type(screen.getByRole('searchbox'), 'summ');
+      const time = () => document.querySelector('[data-row="probe_digest_time"]');
+      await waitFor(() => expect(time()).toHaveAttribute('aria-disabled', 'true'));
+      await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
+      await waitFor(() => expect(time()).not.toHaveAttribute('aria-disabled'));
+    });
+
+    it('results show the inline error of a refused change', async () => {
+      openSheet('general', {
+        'PATCH /api/settings': () => Response.json({ error: { code: 'invalid', message: 'nope' } }, { status: 400 }),
+      });
+      await userEvent.type(screen.getByRole('searchbox'), 'daily');
+      await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+    });
+  });
+
+  it('a lone SettingRow renders tile, label and control at row size', async () => {
+    api();
+    ROWS.push({ id: 'probe_lone', page: 'general', label: 'Lone', keywords: [], icon: 'gear', tile: '#000', render: () => <span>ctl</span> });
+    render(
+      <QueryClientProvider client={client()}>
+        <SettingRow id="probe_lone" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('ctl')).toBeInTheDocument();
+    expect(screen.getByText('Lone').closest('[data-row]')).toHaveClass('gp-set-row');
+    ROWS.pop();
+  });
 });
+

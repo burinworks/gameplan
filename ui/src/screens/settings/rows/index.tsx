@@ -1,0 +1,116 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { ApiError } from '../../../api/client';
+import { usePatchSettings, useSettings } from '../../../api/hooks';
+import type { PublicSettings } from '../../../api/types';
+import { errorLine } from '../../../lib/format';
+import { Tooltip } from '../../../ui';
+import { Tile } from '../icons';
+import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
+
+export const ROWS: RowDef[] = [];
+
+export const HighlightContext = createContext('');
+
+export function useSaveSettings(onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  const patch = usePatchSettings({ inlineError: true });
+  return (body: SettingsBody, after?: () => void): Promise<boolean> => {
+    onError('');
+    return patch.mutateAsync(body).then(
+      (fresh) => {
+        qc.setQueryData(['settings'], fresh);
+        after?.();
+        return true;
+      },
+      (e: Error) => {
+        onError(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e.message }));
+        return false;
+      },
+    );
+  };
+}
+
+function marked(text: string, q: string) {
+  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (at < 0) return null;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="gp-set-mark">{text.slice(at, at + q.length)}</mark>
+      {text.slice(at + q.length)}
+    </>
+  );
+}
+
+export function Highlight({ text, keywords = [] }: { text: string; keywords?: string[] }) {
+  const q = useContext(HighlightContext).trim();
+  const inLabel = marked(text, q);
+  if (inLabel || !q) return inLabel ?? <>{text}</>;
+  const kw = keywords.find((k) => k.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <>
+      {text}
+      {kw && <span className="gp-set-row__kw">{marked(kw, q)}</span>}
+    </>
+  );
+}
+
+export function RowShell({ def, disabled, error, children }: { def: RowDef; disabled: boolean; error?: string; children: ReactNode }) {
+  const label = (
+    <span className="gp-set-row__label" dir="auto">
+      <Highlight text={def.label} keywords={def.keywords} />
+    </span>
+  );
+  return (
+    <div className="gp-set-row" data-row={def.id} aria-disabled={disabled || undefined}>
+      <span className="gp-set-row__lead">
+        <Tile name={def.icon} colour={def.tile} />
+        {def.tooltip ? <Tooltip label={def.tooltip}>{label}</Tooltip> : label}
+      </span>
+      <span className="gp-set-row__control">
+        {error && (
+          <span className="gp-set-row__error" role="alert" dir="auto">
+            {error}
+          </span>
+        )}
+        {children}
+      </span>
+    </div>
+  );
+}
+
+function Row({ def, s }: { def: RowDef; s: PublicSettings }) {
+  const [error, setError] = useState('');
+  const save = useSaveSettings(setError);
+  const disabled = def.disabled?.(s) ?? false;
+  const ctx: RowCtx = {
+    s,
+    save,
+    set: (k, v) => void save({ [k]: v } as SettingsBody),
+    setError,
+    error: error || undefined,
+    disabled,
+  };
+  return (
+    <RowShell def={def} disabled={disabled} error={error || undefined}>
+      {def.render(ctx)}
+    </RowShell>
+  );
+}
+
+export function SettingRow({ id }: { id: RowId }) {
+  const s = useSettings().data;
+  const def = ROWS.find((r) => r.id === id);
+  if (!def || !s || def.hidden?.(s)) return null;
+  return <Row def={def} s={s} />;
+}
+
+export function RowPanel({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="gp-set-group" aria-label={title}>
+      {title && <h3 className="gp-set-group__title">{title}</h3>}
+      <div className="gp-set-panel">{children}</div>
+    </section>
+  );
+}
