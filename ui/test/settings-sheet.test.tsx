@@ -6,7 +6,6 @@ import { SettingsSheet } from '../src/screens/settings/SettingsSheet';
 import { closeSettings } from '../src/screens/settings/sheetState';
 import { ROWS, SettingRow } from '../src/screens/settings/rows';
 import type { RowDef } from '../src/screens/settings/rows/types';
-import { Toggle } from '../src/ui';
 import { settingsFixture } from './fixtures/settings';
 import { openSheet, renderAt, client, api } from './settings-helpers';
 
@@ -82,25 +81,6 @@ describe('Settings sheet', () => {
   describe('search', () => {
     const probe: RowDef[] = [
       { id: 'probe_theme', page: 'appearance', label: 'Theme', keywords: ['dark mode'], icon: 'contrast', tile: '#2F6BF0', render: () => <span>theme control</span> },
-      {
-        id: 'probe_digest',
-        page: 'notifications',
-        label: 'Daily summary',
-        keywords: [],
-        icon: 'sunrise',
-        tile: '#D79A07',
-        render: ({ s, set }) => <Toggle label="Daily summary" checked={s.notify_digest} onChange={(v) => set('notify_digest', v)} />,
-      },
-      {
-        id: 'probe_digest_time',
-        page: 'notifications',
-        label: 'Summary time',
-        keywords: [],
-        icon: 'clock',
-        tile: '#E8800F',
-        disabled: (s) => !s.notify_digest,
-        render: () => <span>time</span>,
-      },
     ];
     beforeEach(() => void ROWS.push(...probe));
     afterEach(() => void ROWS.splice(ROWS.length - probe.length, probe.length));
@@ -145,7 +125,7 @@ describe('Settings sheet', () => {
     it('results keep the disabled state of the page and the controls work', async () => {
       openSheet('general');
       await userEvent.type(screen.getByRole('searchbox'), 'summ');
-      const time = () => document.querySelector('[data-row="probe_digest_time"]');
+      const time = () => document.querySelector('[data-row="notify_digest_time"]');
       await waitFor(() => expect(time()).toHaveAttribute('aria-disabled', 'true'));
       await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
       await waitFor(() => expect(time()).not.toHaveAttribute('aria-disabled'));

@@ -3,7 +3,6 @@ import { getSettings, type Settings } from '../src/domain/settings.js';
 import { dueNotices, markSent, reviewNotice, startNotices } from '../src/notify.js';
 import { setup, YOU } from './helpers.js';
 
-// Asia/Jerusalem is UTC+2 in December: 09:00 local = 07:00Z.
 const at = (date: string, hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return new Date(Date.parse(`${date}T00:00:00Z`) + ((h! - 2) * 60 + m!) * 60_000).toISOString();
