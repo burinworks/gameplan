@@ -6,9 +6,10 @@ import type { PublicSettings } from '../../../api/types';
 import { errorLine } from '../../../lib/format';
 import { Tooltip } from '../../../ui';
 import { Tile } from '../icons';
+import { generalRows } from './general';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [];
+export const ROWS: RowDef[] = [...generalRows];
 
 export const HighlightContext = createContext('');
 

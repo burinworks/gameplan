@@ -1,61 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Router } from 'wouter';
-import { memoryLocation } from 'wouter/memory-location';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
 import { SettingsSheet } from '../src/screens/settings/SettingsSheet';
-import { closeSettings, openSettings, type SettingsPage } from '../src/screens/settings/sheetState';
+import { closeSettings } from '../src/screens/settings/sheetState';
 import { ROWS, SettingRow } from '../src/screens/settings/rows';
 import type { RowDef } from '../src/screens/settings/rows/types';
 import { Toggle } from '../src/ui';
 import { settingsFixture } from './fixtures/settings';
-import { mockFetch } from './setup';
-
-function api(extra: Record<string, unknown> = {}) {
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  mockFetch({
-    '/api/projects': [],
-    '/api/inbox': { count: 0, items: [] },
-    '/api/overview': { archived: [], count: 0 },
-    '/api/settings': settingsFixture,
-    ...extra,
-  });
-}
-
-const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-export function renderAt(path: string) {
-  api();
-  const loc = memoryLocation({ path, record: true });
-  render(
-    <QueryClientProvider client={client()}>
-      <Router hook={loc.hook} searchHook={loc.searchHook}>
-        <App />
-      </Router>
-    </QueryClientProvider>,
-  );
-  return { loc };
-}
-
-export function openSheet(page: SettingsPage, extra: Record<string, unknown> = {}) {
-  api(extra);
-  const loc = memoryLocation({ path: '/' });
-  const opener = document.createElement('button');
-  opener.textContent = 'Opener';
-  document.body.appendChild(opener);
-  opener.focus();
-  render(
-    <QueryClientProvider client={client()}>
-      <Router hook={loc.hook}>
-        <SettingsSheet />
-      </Router>
-    </QueryClientProvider>,
-  );
-  act(() => openSettings(page));
-  return { opener };
-}
+import { openSheet, renderAt, client, api } from './settings-helpers';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -190,7 +143,7 @@ describe('Settings sheet', () => {
     });
 
     it('results keep the disabled state of the page and the controls work', async () => {
-      openSheet('general', { 'PATCH /api/settings': ({ body }: { body: object }) => ({ ...settingsFixture, ...body }) });
+      openSheet('general');
       await userEvent.type(screen.getByRole('searchbox'), 'summ');
       const time = () => document.querySelector('[data-row="probe_digest_time"]');
       await waitFor(() => expect(time()).toHaveAttribute('aria-disabled', 'true'));
@@ -199,7 +152,7 @@ describe('Settings sheet', () => {
     });
 
     it('results show the inline error of a refused change', async () => {
-      openSheet('general', {
+      openSheet('general', {}, {
         'PATCH /api/settings': () => Response.json({ error: { code: 'invalid', message: 'nope' } }, { status: 400 }),
       });
       await userEvent.type(screen.getByRole('searchbox'), 'daily');

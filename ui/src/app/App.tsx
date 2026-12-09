@@ -27,6 +27,24 @@ import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './rout
 import { useShortcut } from './shortcuts';
 import { skipNextExit } from '../ui/motion';
 
+export const LAST_ROUTE_KEY = 'gp.lastRoute';
+
+function readLastRoute(): string | null {
+  try {
+    const v = localStorage.getItem(LAST_ROUTE_KEY);
+    return v && v.startsWith('/') && !v.startsWith('/settings') && !v.startsWith(paths.menubar) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastRoute(path: string) {
+  try {
+    localStorage.setItem(LAST_ROUTE_KEY, path);
+  } catch {
+  }
+}
+
 function SettingsLink({ page, back }: { page?: string; back: string }) {
   const [, navigate] = useLocation();
   useEffect(() => {
@@ -56,9 +74,22 @@ export function App() {
   const { openNewTask } = usePaneNav();
   const lastScreen = useRef(paths.home);
   const onSettingsRoute = loc === '/settings' || loc.startsWith('/settings/');
+  const boot = useRef({ path: loc, last: readLastRoute(), done: false });
   useEffect(() => {
-    if (!onSettingsRoute) lastScreen.current = loc + (search ? `?${search}` : '');
+    if (onSettingsRoute) return;
+    const here = loc + (search ? `?${search}` : '');
+    lastScreen.current = here;
+    if (loc !== paths.menubar) saveLastRoute(here);
   }, [loc, search, onSettingsRoute]);
+  const openTo = settings.data?.open_to;
+  useEffect(() => {
+    const b = boot.current;
+    if (b.done || !openTo) return;
+    b.done = true;
+    if (b.path !== paths.home) return;
+    const target = openTo === 'inbox' ? paths.inbox : openTo === 'last' ? b.last : null;
+    if (target && target !== paths.home) navigate(target, { replace: true });
+  }, [openTo, navigate]);
 
   const actions = useMemo(() => ({ openNewProject: () => setNewProject(true), openSearch: openTopSearch }), []);
 

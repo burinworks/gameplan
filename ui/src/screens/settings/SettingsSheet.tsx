@@ -10,6 +10,7 @@ import { HighlightContext, RowPanel, SettingRow } from './rows';
 import { searchSettings } from './search';
 import { closeSettings, setSettingsPage, SETTINGS_PAGES, useSettingsSheet, type SettingsPage } from './sheetState';
 import './sheet.css';
+import './pages/pages.css';
 
 const NAV_ICONS: Record<SettingsPage, SettingsIcon> = {
   general: 'gear',
