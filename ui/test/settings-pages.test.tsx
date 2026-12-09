@@ -5,7 +5,11 @@ import { closeSettings } from '../src/screens/settings/sheetState';
 import { agentsFixture } from './fixtures/settings';
 import { findRow, lastPatch, openSheet, pick, rowFor } from './settings-helpers';
 
-const bridge = vi.hoisted(() => ({ setLoginItem: vi.fn(async () => undefined), setMenuBarIcon: vi.fn(async () => undefined) }));
+const bridge = vi.hoisted(() => ({
+  setLoginItem: vi.fn(async () => undefined),
+  setMenuBarIcon: vi.fn(async () => undefined),
+  setHotkeys: vi.fn(async (_h: { capture: string | null; popover: string | null }): Promise<{ capture?: string; popover?: string }> => ({})),
+}));
 vi.mock('../src/shell/native', async (orig) => {
   const real = await orig<typeof import('../src/shell/native')>();
   return { ...real, native: { ...real.native, ...bridge } };
@@ -318,5 +322,65 @@ describe('App icon', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ app_icon: 'dark' }));
     fireEvent.pointerEnter(screen.getByRole('heading', { name: 'App icon' }), { pointerType: 'mouse' });
     expect(await screen.findByRole('tooltip')).toHaveTextContent("The Dock shows the standard icon while Gameplan isn't running");
+  });
+});
+
+describe('Keyboard Shortcuts', () => {
+  beforeEach(() => bridge.setHotkeys.mockClear());
+  const card = (name: string) => within(screen.getByRole('group', { name }));
+
+  it('shows the current global shortcuts as keycaps; an empty one offers Record shortcut', async () => {
+    openSheet('shortcuts', { hotkey_capture: 'Alt+Shift+Space', hotkey_popover: null });
+    await screen.findByRole('group', { name: 'Quick add' });
+    expect(card('Quick add').getAllByText(/./, { selector: 'kbd' }).map((k) => k.textContent)).toEqual(['⌥', '⇧', 'Space']);
+    expect(card('Show popover').getByRole('button', { name: 'Show popover: record shortcut' })).toBeInTheDocument();
+  });
+
+  it('recorder saves a new combination; Esc cancels; Clear saves null', async () => {
+    openSheet('shortcuts', { hotkey_capture: 'Alt+Shift+Space', hotkey_popover: null });
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Show popover' })).getByRole('button', { name: 'Show popover: record shortcut' }));
+    const rec = card('Show popover').getByRole('button', { name: /Type a shortcut/ });
+    expect(rec).toHaveFocus();
+    fireEvent.keyDown(rec, { key: 'g', code: 'KeyG', metaKey: true, altKey: true });
+    await waitFor(() => expect(lastPatch()).toEqual({ hotkey_popover: 'Cmd+Alt+G' }));
+    expect(bridge.setHotkeys).toHaveBeenCalledWith({ capture: 'Alt+Shift+Space', popover: 'Cmd+Alt+G' });
+
+    await userEvent.click(card('Quick add').getByRole('button', { name: 'Change' }));
+    const rec2 = card('Quick add').getByRole('button', { name: /Type a shortcut/ });
+    fireEvent.keyDown(rec2, { key: 'Escape', code: 'Escape' });
+    expect(card('Quick add').queryByRole('button', { name: /Type a shortcut/ })).toBeNull();
+    expect(card('Quick add').getAllByText(/./, { selector: 'kbd' }).map((k) => k.textContent)).toEqual(['⌥', '⇧', 'Space']);
+
+    await userEvent.click(card('Quick add').getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ hotkey_capture: null }));
+  });
+
+  it('a key without Cmd, Ctrl or Alt keeps recording', async () => {
+    openSheet('shortcuts', { hotkey_popover: null });
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Show popover' })).getByRole('button', { name: 'Show popover: record shortcut' }));
+    const rec = card('Show popover').getByRole('button', { name: /Type a shortcut/ });
+    fireEvent.keyDown(rec, { key: 'A', code: 'KeyA', shiftKey: true });
+    expect(bridge.setHotkeys).not.toHaveBeenCalled();
+    expect(card('Show popover').getByRole('button', { name: /Type a shortcut/ })).toBeInTheDocument();
+  });
+
+  it('a refused combination keeps the old one and shows "Already used by another app"', async () => {
+    bridge.setHotkeys.mockResolvedValueOnce({ popover: 'taken' });
+    const { fetch } = openSheet('shortcuts', { hotkey_capture: 'Alt+Shift+Space', hotkey_popover: 'Cmd+Alt+P' });
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Show popover' })).getByRole('button', { name: 'Change' }));
+    fireEvent.keyDown(card('Show popover').getByRole('button', { name: /Type a shortcut/ }), { key: 'g', code: 'KeyG', metaKey: true, altKey: true });
+    expect(await card('Show popover').findByText('Already used by another app')).toBeInTheDocument();
+    expect(card('Show popover').getAllByText(/./, { selector: 'kbd' }).map((k) => k.textContent)).toEqual(['⌥', '⌘', 'P']);
+    expect(fetch.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === 'PATCH')).toBe(false);
+    await waitFor(() => expect(bridge.setHotkeys).toHaveBeenLastCalledWith({ capture: 'Alt+Shift+Space', popover: 'Cmd+Alt+P' }));
+  });
+
+  it('"In Gameplan" lists APP_SHORTCUTS read-only', async () => {
+    const { APP_SHORTCUTS } = await import('../src/app/shortcuts');
+    openSheet('shortcuts');
+    const list = await screen.findByRole('region', { name: 'In Gameplan' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(APP_SHORTCUTS.length);
+    expect(within(list).queryAllByRole('button')).toHaveLength(0);
+    expect(within(list).getByText('Jump to today')).toBeInTheDocument();
   });
 });

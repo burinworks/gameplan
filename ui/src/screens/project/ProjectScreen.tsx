@@ -3,7 +3,7 @@ import { useLocation, useSearch } from 'wouter';
 import { useArchivedView, useProject, useSettings } from '../../api/hooks';
 import { paths, type ProjectTab } from '../../app/routes';
 import { usePaneNav } from '../../pane/Pane';
-import { useShortcut } from '../../app/shortcuts';
+import { KEYS, useShortcut } from '../../app/shortcuts';
 import type { TimelineHandle } from '../../timeline/Timeline';
 import { Button, Icon, Menu, Page, Segmented } from '../../ui';
 import { CLEARED_FILTERS, Filters, useProjectView } from './Filters';
@@ -38,7 +38,7 @@ export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { s
   const timeline = useRef<TimelineHandle>(null);
   const showToday = tab === 'timeline' && !readOnly;
   const scrollToToday = () => timeline.current?.scrollToToday();
-  useShortcut('t', scrollToToday, { when: () => showToday });
+  useShortcut(KEYS.today, scrollToToday, { when: () => showToday });
 
   const firstOpen = project.data?.milestones.find((m) => m.status !== 'done');
   const goTab = (t: ProjectTab) => navigate(paths.project(slug, t) + (search ? `?${search}` : ''));

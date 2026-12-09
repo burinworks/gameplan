@@ -46,3 +46,18 @@ describe('useShortcut', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 });
+
+describe('APP_SHORTCUTS', () => {
+  it('lists the in-app shortcuts once, in order', async () => {
+    const { APP_SHORTCUTS } = await import('../src/app/shortcuts');
+    expect(APP_SHORTCUTS.map((s) => [s.label, s.display])).toEqual([
+      ['Search', '⌘K'],
+      ['New task', '⌘N'],
+      ['New project', '⇧⌘N'],
+      ['Timeline · List · Updates', '⌘1–3'],
+      ['Undo', '⌘Z'],
+      ['Jump to today', 'T'],
+      ['Settings', '⌘,'],
+    ]);
+  });
+});

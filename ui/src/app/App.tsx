@@ -24,7 +24,7 @@ import './app.css';
 import { AppActionsContext } from './appActions';
 import { useArchivedFlag } from './archived';
 import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
-import { useShortcut } from './shortcuts';
+import { KEYS, useShortcut } from './shortcuts';
 import { skipNextExit } from '../ui/motion';
 
 export const LAST_ROUTE_KEY = 'gp.lastRoute';
@@ -100,17 +100,17 @@ export function App() {
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 
-  useShortcut('mod+k', openTopSearch);
+  useShortcut(KEYS.search, openTopSearch);
   useShortcut('/', openTopSearch);
-  useShortcut('mod+,', () => openSettings());
-  useShortcut('mod+shift+n', () => setNewProject(true));
-  useShortcut('mod+n', () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
+  useShortcut(KEYS.settings, () => openSettings());
+  useShortcut(KEYS.newProject, () => setNewProject(true));
+  useShortcut(KEYS.newTask, () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
   const tabKey = (tab: ProjectTab) => () => slug && navigate(paths.project(slug, tab));
   const onTabs = { when: () => !!slug && !loc.endsWith('/settings') };
-  useShortcut('mod+1', tabKey('timeline'), onTabs);
-  useShortcut('mod+2', tabKey('list'), onTabs);
-  useShortcut('mod+3', tabKey('updates'), onTabs);
-  useShortcut('mod+z', () => {
+  useShortcut(KEYS.timeline, tabKey('timeline'), onTabs);
+  useShortcut(KEYS.list, tabKey('list'), onTabs);
+  useShortcut(KEYS.updates, tabKey('updates'), onTabs);
+  useShortcut(KEYS.undo, () => {
     undoLast().catch((e: unknown) => setErrorLine(e instanceof Error ? e.message : 'Could not undo'));
   });
   useShortcut('escape', () => {

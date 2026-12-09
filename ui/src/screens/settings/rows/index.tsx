@@ -10,10 +10,11 @@ import { agentsRows } from './agents';
 import { appearanceRows } from './appearance';
 import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
+import { shortcutsRows } from './shortcuts';
 import { tasksRows } from './tasks';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...tasksRows, ...agentsRows];
+export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...shortcutsRows, ...tasksRows, ...agentsRows];
 
 export const HighlightContext = createContext('');
 

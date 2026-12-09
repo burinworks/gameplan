@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuBar } from '../src/screens/menubar/MenuBar';
@@ -17,7 +17,16 @@ const native = vi.hoisted(() => ({
   setMenuBarIcon: vi.fn(async () => undefined),
   setDockBadge: vi.fn(async () => undefined),
 }));
-vi.mock('../src/shell/native', () => ({ native, isTauri: () => false, onNavigate: () => () => {} }));
+const shellEvents = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('../src/shell/native', () => ({
+  native,
+  isTauri: () => false,
+  onNavigate: () => () => {},
+  onShellEvent: (name: string, cb: () => void) => {
+    shellEvents.set(name, cb);
+    return () => shellEvents.delete(name);
+  },
+}));
 
 type HomeOver = Partial<typeof homeFixture>;
 
@@ -171,5 +180,15 @@ describe('Dock badge', () => {
     );
     await new Promise((r) => setTimeout(r, 50));
     expect(native.setDockBadge).not.toHaveBeenCalled();
+  });
+});
+
+describe('Quick add shortcut', () => {
+  it('gp://capture focuses the capture field', async () => {
+    const { field } = setup();
+    field.blur();
+    expect(field).not.toHaveFocus();
+    act(() => shellEvents.get('gp://capture')?.());
+    expect(field).toHaveFocus();
   });
 });

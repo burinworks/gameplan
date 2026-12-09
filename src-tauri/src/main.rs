@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gameplan_lib::{commands, dock, engine, menu, windows};
+use gameplan_lib::{commands, dock, engine, hotkeys, menu, windows};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -16,6 +16,7 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .manage(engine::Engine::default())
         .invoke_handler(tauri::generate_handler![
@@ -26,7 +27,8 @@ fn main() {
             commands::fit_popover,
             commands::quit,
             commands::set_dock_badge,
-            dock::set_app_icon
+            dock::set_app_icon,
+            hotkeys::set_hotkeys
         ])
         .menu(menu::build)
         .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))

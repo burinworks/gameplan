@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useHome } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { useCaptureField } from '../../lib/useCaptureField';
-import { native } from '../../shell/native';
+import { native, onShellEvent } from '../../shell/native';
 import { useAppIcon } from '../../shell/appIcon';
 import { useDockBadge } from '../../shell/useDockBadge';
 import { CaptureInput } from '../../ui/CaptureInput';
@@ -23,7 +23,11 @@ export function MenuBar() {
     field.current?.focus();
     const onFocus = () => field.current?.focus();
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    const stopCapture = onShellEvent('gp://capture', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      stopCapture();
+    };
   }, []);
 
   useLayoutEffect(() => {
