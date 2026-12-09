@@ -1,13 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { Notice } from '../notify.js';
+import { FILE_RE } from '../backup.js';
+import { importJson, summarize } from '../import.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
-import { exportJson, exportMarkdown } from '../export.js';
+import { exportCsv, exportJson, exportMarkdown } from '../export.js';
 import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { revert } from '../domain/revert.js';
@@ -164,7 +166,11 @@ export function createApp(deps: AppDeps): Hono {
       c.header('content-disposition', `attachment; filename="${name}.md"`);
       return c.body(exportMarkdown(db, project), 200, { 'content-type': 'text/markdown; charset=utf-8' });
     }
-    if (format !== 'json') throw new GameplanError('invalid', 'format must be json or md');
+    if (format === 'csv') {
+      c.header('content-disposition', `attachment; filename="${name}.csv"`);
+      return c.body(exportCsv(db), 200, { 'content-type': 'text/csv; charset=utf-8' });
+    }
+    if (format !== 'json') throw new GameplanError('invalid', 'format must be json, md or csv');
     c.header('content-disposition', `attachment; filename="${name}.json"`);
     const data = exportJson(db);
     data.tables.settings = (data.tables.settings as { key: string; value_json: string }[]).map((r) =>
@@ -191,6 +197,30 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/api/backup', (c) => c.json({ last: deps.backups?.last() ?? null }));
   app.get('/api/backups', (c) => c.json(deps.backups?.list() ?? { dir: null, items: [] }));
+  const backupFile = (c: Context) => {
+    const file = c.req.param('file') ?? '';
+    if (!FILE_RE.test(file) || !deps.backups) throw new GameplanError('invalid', 'not a backup file');
+    const path = join(deps.backups.list().dir, file);
+    if (!existsSync(path)) throw new GameplanError('not_found', 'backup not found');
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) as unknown;
+    } catch {
+      throw new GameplanError('invalid', 'This backup cannot be read');
+    }
+  };
+  app.get('/api/backups/:file/summary', (c) => c.json(summarize(backupFile(c))));
+  app.post('/api/backups/:file/restore', (c) => {
+    const data = backupFile(c);
+    deps.backups!.now();
+    return c.json(importJson(db, data, 'replace'));
+  });
+  app.post('/api/import', async (c) => {
+    const mode = c.req.query('mode');
+    if (mode !== 'merge' && mode !== 'replace') throw new GameplanError('invalid', 'mode must be merge or replace');
+    const data = await body<unknown>(c);
+    if (mode === 'replace') deps.backups?.now();
+    return c.json(importJson(db, data, mode));
+  });
 
   app.post('/api/projects', async (c) => c.json(store.createProject(YOU, await body(c)), 201));
   app.patch('/api/projects/:slug', async (c) => c.json(store.configureProject(YOU, c.req.param('slug'), await body(c))));

@@ -451,3 +451,54 @@ describe('Data › Backups', () => {
     expect(within(await screen.findByRole('region', { name: 'Recent backups' })).getByText('No backups yet')).toBeInTheDocument();
   });
 });
+
+describe('Data › Restore, Import, Export', () => {
+  const backups = {
+    dir: '/b',
+    items: [{ file: 'gameplan-2026-12-09.json', at: new Date().toISOString(), bytes: 10 }],
+  };
+  const calls = (f: ReturnType<typeof openSheet>['fetch'], method: string, path: string) =>
+    f.mock.calls.filter(([u, i]) => String(u).includes(path) && ((i as RequestInit | undefined)?.method ?? 'GET') === method);
+
+  it('Restore shows the counts, then restores', async () => {
+    const { fetch } = openSheet('data', {}, {
+      '/api/backups': backups,
+      '/api/backups/gameplan-2026-12-09.json/summary': { projects: 3, tasks: 41 },
+      'POST /api/backups/gameplan-2026-12-09.json/restore': { projects: 3, tasks: 41 },
+    });
+    const recent = await screen.findByRole('region', { name: 'Recent backups' });
+    await userEvent.click(await within(recent).findByRole('button', { name: 'Restore' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Restore this backup?' });
+    expect(await within(sheet).findByText('3 projects · 41 tasks')).toBeInTheDocument();
+    expect(within(sheet).getByText(/current data is backed up first/)).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(calls(fetch, 'POST', '/restore')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Restore this backup?' })).toBeNull());
+  });
+
+  it('Import reads a JSON file, then merges or replaces', async () => {
+    const { fetch } = openSheet('data', {}, { '/api/backups': backups, 'POST /api/import': { projects: 1, tasks: 2 } });
+    const input = await screen.findByLabelText('Import data file');
+    const data = { schemaVersion: 7, tables: { projects: [{ id: 'p1' }], tasks: [{ id: 't1' }, { id: 't2' }] } };
+    await userEvent.upload(input, new File([JSON.stringify(data)], 'export.json', { type: 'application/json' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Import data' });
+    expect(within(sheet).getByText('1 project · 2 tasks')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Replace everything' }));
+    await waitFor(() => expect(calls(fetch, 'POST', '/api/import?mode=replace')).toHaveLength(1));
+    expect(JSON.parse(calls(fetch, 'POST', '/api/import')[0]![1]!.body as string)).toEqual(data);
+  });
+
+  it('a file that is not an export shows an error and no sheet', async () => {
+    openSheet('data', {}, { '/api/backups': backups });
+    const input = await screen.findByLabelText('Import data file');
+    await userEvent.upload(input, new File(['not json'], 'x.json', { type: 'application/json' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This is not a Gameplan export');
+    expect(screen.queryByRole('dialog', { name: 'Import data' })).toBeNull();
+  });
+
+  it('Export data… offers JSON, Markdown and CSV', async () => {
+    openSheet('data', {}, { '/api/backups': backups });
+    await userEvent.click(await screen.findByRole('button', { name: 'Export data…' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['JSON', 'Markdown', 'CSV']);
+  });
+});

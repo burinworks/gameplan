@@ -1,5 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { useBackupNow, useBackups, type BackupItem } from '../../../api/hooks';
+import { Menu } from '../../../ui';
+import { ImportSheet, readImportFile, type ImportFile } from '../ImportSheet';
+import { RestoreSheet } from '../RestoreSheet';
 import { SettingsGlyph } from '../icons';
 import { RowPanel, SettingRow } from '../rows';
 
@@ -50,17 +54,72 @@ export function RecentBackups({ onRestore }: { onRestore: (b: BackupItem) => voi
   );
 }
 
+function download(href: string) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function ImportExport() {
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<ImportFile | null>(null);
+  const [error, setError] = useState('');
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    const parsed = readImportFile(await f.text());
+    if (input.current) input.current.value = '';
+    if (!parsed) return setError('This is not a Gameplan export');
+    setError('');
+    setFile({ name: f.name, ...parsed });
+  };
+  return (
+    <section className="gp-set-group" aria-label="Import & Export">
+      <h3 className="gp-set-group__title">Import &amp; Export</h3>
+      <div className="gp-set-tiles">
+        <Menu
+          trigger="Export data…"
+          label="Export data…"
+          align="start"
+          triggerClassName="gp-set-tilebtn"
+          items={[
+            { label: 'JSON', onSelect: () => download('/api/export?format=json') },
+            { label: 'Markdown', onSelect: () => download('/api/export?format=md') },
+            { label: 'CSV', onSelect: () => download('/api/export?format=csv') },
+          ]}
+        />
+        <button type="button" className="gp-set-tilebtn" onClick={() => input.current?.click()}>
+          Import data…
+        </button>
+        <input ref={input} type="file" accept=".json,application/json" aria-label="Import data file" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+      </div>
+      {error && (
+        <p className="gp-set-row__error" role="alert">
+          {error}
+        </p>
+      )}
+      {file && <ImportSheet file={file} onClose={() => setFile(null)} />}
+    </section>
+  );
+}
+
 export function DataPage() {
+  const [restoring, setRestoring] = useState<BackupItem | null>(null);
   return (
     <div className="gp-set-cols">
-      <div className="gp-set-col" />
+      <div className="gp-set-col">
+        <ImportExport />
+      </div>
       <div className="gp-set-col">
         <RowPanel title="Backups">
           <SettingRow id="backup_every" />
           <SettingRow id="backup_keep" />
           <SettingRow id="backup_dir" />
         </RowPanel>
-        <RecentBackups onRestore={() => {}} />
+        <RecentBackups onRestore={setRestoring} />
+        {restoring && <RestoreSheet backup={restoring} onClose={() => setRestoring(null)} />}
       </div>
     </div>
   );
