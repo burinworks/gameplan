@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
-import { useArchivedView, useProject } from '../../api/hooks';
+import { useArchivedView, useProject, useSettings } from '../../api/hooks';
 import { paths, type ProjectTab } from '../../app/routes';
 import { usePaneNav } from '../../pane/Pane';
 import { useShortcut } from '../../app/shortcuts';
@@ -30,7 +30,9 @@ export function ProjectScreen({ slug, tab, readOnly: readOnlyProp = false }: { s
   const project = useProject(slug);
   const archived = useArchivedView();
   const readOnly = readOnlyProp || archived;
-  const [zoom, setZoom] = useState<Zoom>('week');
+  const settings = useSettings();
+  const [picked, setZoom] = useState<Zoom | null>(null);
+  const zoom: Zoom = picked ?? (settings.data?.timeline_zoom as Zoom | undefined) ?? 'week';
   const [view, setView] = useProjectView(slug);
   const [actor, setActor] = useState<Actor>('all');
   const timeline = useRef<TimelineHandle>(null);

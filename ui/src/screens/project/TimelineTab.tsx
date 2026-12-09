@@ -12,7 +12,7 @@ import { weekStartOf, type Zoom } from '../../lib/timeline';
 import { useDraftBar } from '../../pane/draftBar';
 import { onCentreRequest } from '../../timeline/focus';
 import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
-import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow } from '../../timeline/Timeline';
+import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow, type BarColour, type BarLabels, type GridLines } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 import { Button } from '../../ui';
 
@@ -122,6 +122,7 @@ export function TimelineTab({
                 fill: t.area ? areaColour(t.area, tree.project.areas) : (t.milestoneColor ?? m?.color ?? FALLBACK),
                 strip: t.milestoneColor ?? m?.color ?? FALLBACK,
                 progress: t.progress.pct,
+                status: t.status,
                 risk: risky,
                 pastMark: pastDue && groupBy === 'milestone' && m ? m.id : undefined,
                 draggable: true,
@@ -308,6 +309,10 @@ export function TimelineTab({
         zoom={zoom}
         weekStart={weekStart}
         showWeekends={settings.data?.show_weekends ?? true}
+          barLabels={settings.data?.bar_labels as BarLabels | undefined}
+          barColour={settings.data?.bar_colour as BarColour | undefined}
+          gridLines={settings.data?.grid_lines as GridLines | undefined}
+          todayLine={settings.data?.today_line}
         initialScrollToToday
         onToggleGroup={toggle}
         onOpen={(id) => {

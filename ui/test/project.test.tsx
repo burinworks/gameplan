@@ -65,6 +65,21 @@ describe('Project screen header', () => {
 });
 
 describe('Project toolbar', () => {
+  it('the timeline opens at the Default zoom setting', async () => {
+    mockFetch({ '/api/projects/ship': projectTree, '/api/settings': { ...settings, timeline_zoom: 'month' } });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const loc = memoryLocation({ path: '/p/ship/timeline' });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <Route path="/p/:slug/:tab?">{(p) => <ProjectScreen slug={p.slug!} tab={isTab(p.tab) ? p.tab : 'timeline'} />}</Route>
+        </Router>
+      </QueryClientProvider>,
+    );
+    const zoom = await screen.findByRole('radiogroup', { name: 'Zoom' });
+    await waitFor(() => expect(within(zoom).getByRole('radio', { name: 'Month' })).toHaveAttribute('aria-checked', 'true'));
+  });
+
   it('the timeline offers Day, Week and Month zoom; Group by lives in the Filters popover', async () => {
     setup();
     await screen.findByRole('button', { name: 'Ship it' });

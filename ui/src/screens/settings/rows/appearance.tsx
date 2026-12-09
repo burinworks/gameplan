@@ -228,4 +228,82 @@ export const appearanceRows: RowDef[] = [
     tooltip: 'macOS Reduce transparency makes the window solid',
     render: (c) => <GlassSlider {...c} />,
   },
+  {
+    id: 'bar_labels',
+    page: 'appearance',
+    part: 'Timeline',
+    label: 'Bar labels',
+    keywords: ['label', 'name', 'title'],
+    icon: 'tag',
+    tile: '#E8800F',
+    render: (c) => (
+      <Segmented
+        label="Bar labels"
+        value={c.s.bar_labels as 'inside' | 'beside' | 'hidden'}
+        options={[{ value: 'inside', label: 'Inside' }, { value: 'beside', label: 'Beside' }, { value: 'hidden', label: 'Hidden' }]}
+        onChange={(v) => c.set('bar_labels', v)}
+      />
+    ),
+  },
+  {
+    id: 'bar_colour',
+    page: 'appearance',
+    part: 'Timeline',
+    label: 'Colour bars by',
+    keywords: ['color', 'colour', 'status'],
+    icon: 'palette',
+    tile: '#D6409F',
+    render: (c) => (
+      <Segmented
+        label="Colour bars by"
+        value={c.s.bar_colour as 'project' | 'status' | 'accent'}
+        options={[{ value: 'project', label: 'Project' }, { value: 'status', label: 'Status' }, { value: 'accent', label: 'Accent' }]}
+        onChange={(v) => c.set('bar_colour', v)}
+      />
+    ),
+  },
+  {
+    id: 'grid_lines',
+    page: 'appearance',
+    part: 'Timeline',
+    label: 'Gridlines',
+    keywords: ['grid', 'lines', 'columns'],
+    icon: 'grid',
+    tile: '#8E8E93',
+    render: (c) => (
+      <Segmented
+        label="Gridlines"
+        value={c.s.grid_lines as 'none' | 'weeks' | 'days'}
+        options={[{ value: 'none', label: 'None' }, { value: 'weeks', label: 'Weeks' }, { value: 'days', label: 'Days' }]}
+        onChange={(v) => c.set('grid_lines', v)}
+      />
+    ),
+  },
+  {
+    id: 'today_line',
+    page: 'appearance',
+    part: 'Timeline',
+    label: 'Show today line',
+    keywords: ['today', 'now', 'marker'],
+    icon: 'todayLine',
+    tile: '#E5484D',
+    render: (c) => <Toggle label="Show today line" checked={c.s.today_line} onChange={(v) => c.set('today_line', v)} />,
+  },
+  {
+    id: 'timeline_zoom',
+    page: 'appearance',
+    part: 'Timeline',
+    label: 'Default zoom',
+    keywords: ['zoom', 'scale', 'day', 'week', 'month'],
+    icon: 'zoom',
+    tile: '#5B5BD6',
+    render: (c) => (
+      <Segmented
+        label="Default zoom"
+        value={c.s.timeline_zoom as 'day' | 'week' | 'month'}
+        options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]}
+        onChange={(v) => c.set('timeline_zoom', v)}
+      />
+    ),
+  },
 ];

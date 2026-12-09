@@ -9,7 +9,7 @@ import { paths } from '../../app/routes';
 import { useHighlight } from '../../api/live';
 import { fmtActor, fmtActorAt, fmtAgo, fmtHeaderDate, fmtRange, fmtTodos } from '../../lib/format';
 import { weekStartOf } from '../../lib/timeline';
-import { Timeline, type TLRow } from '../../timeline/Timeline';
+import { Timeline, type TLRow, type BarColour, type BarLabels, type GridLines } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 import { Button, CaptureInput, Chip, EmptyState, Icon, Panel, Row } from '../../ui';
 import { FitList } from './FitList';
@@ -269,6 +269,10 @@ export function Home() {
           zoom="week"
           weekStart={weekStart}
           showWeekends={settings.data?.show_weekends ?? true}
+          barLabels={settings.data?.bar_labels as BarLabels | undefined}
+          barColour={settings.data?.bar_colour as BarColour | undefined}
+          gridLines={settings.data?.grid_lines as GridLines | undefined}
+          todayLine={settings.data?.today_line}
           onOpen={(id) => {
             const slug = byMilestone.get(id);
             if (slug) navigate(paths.project(slug));

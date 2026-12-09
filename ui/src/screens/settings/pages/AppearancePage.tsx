@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSettings } from '../../../api/hooks';
 import { RowPanel, SettingRow, useSaveSettings } from '../rows';
 import { AccentStrip, ThemePicker } from '../rows/appearance';
+import { TimelinePreview } from './TimelinePreview';
 
 export { ACCENTS } from '../rows/appearance';
 
@@ -33,7 +34,16 @@ export function AppearancePage() {
           <SettingRow id="transparency" />
         </RowPanel>
       </div>
-      <div className="gp-set-col" data-part="timeline" />
+      <div className="gp-set-col">
+        <RowPanel title="Timeline">
+          <TimelinePreview s={s} />
+          <SettingRow id="bar_labels" />
+          <SettingRow id="bar_colour" />
+          <SettingRow id="grid_lines" />
+          <SettingRow id="today_line" />
+          <SettingRow id="timeline_zoom" />
+        </RowPanel>
+      </div>
     </div>
   );
 }

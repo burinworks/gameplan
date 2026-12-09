@@ -103,3 +103,23 @@ describe('Appearance', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ transparency: 35 }));
   });
 });
+
+describe('Appearance › Timeline', () => {
+  it('rows save their keys and the preview follows Bar labels and Show today line', async () => {
+    openSheet('appearance');
+    const preview = await screen.findByTestId('timeline-preview');
+    expect(preview.querySelectorAll('[data-label]')).toHaveLength(3);
+    await userEvent.click(within(await findRow('Bar labels')).getByRole('radio', { name: 'Hidden' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ bar_labels: 'hidden' }));
+    await waitFor(() => expect(preview.querySelectorAll('[data-label]')).toHaveLength(0));
+    await userEvent.click(within(rowFor('Show today line')).getByRole('switch'));
+    await waitFor(() => expect(lastPatch()).toEqual({ today_line: false }));
+    await waitFor(() => expect(preview.querySelector('.tl-today-line')).toBeNull());
+    await userEvent.click(within(rowFor('Colour bars by')).getByRole('radio', { name: 'Status' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ bar_colour: 'status' }));
+    await userEvent.click(within(rowFor('Gridlines')).getByRole('radio', { name: 'Days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ grid_lines: 'days' }));
+    await userEvent.click(within(rowFor('Default zoom')).getByRole('radio', { name: 'Month' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ timeline_zoom: 'month' }));
+  });
+});
