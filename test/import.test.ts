@@ -66,6 +66,29 @@ describe('import', () => {
     expect(() => importJson(db, 'hello', 'merge')).toThrow(/Gameplan export/);
   });
 
+  it('merge refuses a project whose name is already taken by another project, naming it', () => {
+    const a = populated();
+    const b = setup();
+    b.store.createProject(YOU, { name: 'Site' });
+    const before = (b.db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number }).n;
+    expect(() => importJson(b.db, exportJson(a.db), 'merge')).toThrow(/"Site" already exists/);
+    expect((b.db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number }).n).toBe(before);
+  });
+
+  it('imported settings rows that fail validation or are unknown are dropped', () => {
+    const a = populated();
+    const data = exportJson(a.db);
+    const rows = data.tables.settings as { key: string; value_json: string }[];
+    rows.push({ key: 'time_zone', value_json: JSON.stringify('Mars/Olympus') }, { key: 'backup_every', value_json: JSON.stringify('fortnightly') }, { key: 'nonsense', value_json: '1' });
+    const b = setup();
+    importJson(b.db, data, 'merge');
+    const keys = (b.db.prepare('SELECT key FROM settings').all() as { key: string }[]).map((r) => r.key);
+    expect(keys).not.toContain('nonsense');
+    expect(keys).not.toContain('backup_every');
+    expect(b.db.prepare("SELECT value_json FROM settings WHERE key = 'time_zone'").get()).toBeUndefined();
+    expect(b.db.prepare("SELECT value_json FROM settings WHERE key = 'week_start'").get()).toEqual({ value_json: '"sun"' });
+  });
+
   it('summarize counts projects and tasks', () => {
     const a = populated();
     expect(summarize(exportJson(a.db))).toEqual({ projects: 1, tasks: 2 });

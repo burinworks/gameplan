@@ -172,17 +172,26 @@ describe('erase', () => {
 });
 
 describe('notice events', () => {
-  it('streams notices over SSE as event: notice', async () => {
+  it('streams notices only to clients that ask for them (the popover)', async () => {
     const s = setup();
     const subs = new Set<(n: unknown) => void>();
     const notices = { on: (fn: (n: unknown) => void) => (subs.add(fn), () => void subs.delete(fn)) };
     const app = createApp({ store: s.store, db: s.db, clock: s.clock, notices: notices as never });
     const ctrl = new AbortController();
-    const res = await app.request('/events', { signal: ctrl.signal });
+    const plain = new AbortController();
+    const other = await app.request('/events', { signal: plain.signal });
+    const r0 = other.body!.getReader();
+    let b0 = '';
+    while (!b0.includes('event: ready')) b0 += new TextDecoder().decode((await r0.read()).value);
+    expect(subs.size).toBe(0);
+    plain.abort();
+    await r0.cancel().catch(() => {});
+    const res = await app.request('/events?notices=1', { signal: ctrl.signal });
     const reader = res.body!.getReader();
     const dec = new TextDecoder();
     let buf = '';
     while (!buf.includes('event: ready')) buf += dec.decode((await reader.read()).value);
+    expect(subs.size).toBe(1);
     subs.forEach((f) => f({ key: 'digest:2026-11-26', title: 'Today', body: '1 due · 0 slipped', path: '/' }));
     const deadline = Date.now() + 2000;
     while (!buf.includes('event: notice') && Date.now() < deadline) {

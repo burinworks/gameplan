@@ -356,7 +356,7 @@ export function createApp(deps: AppDeps): Hono {
       queue.push({ event: 'change', e });
       wake?.();
     });
-    const offNotice = deps.notices?.on((n) => {
+    const offNotice = c.req.query('notices') !== '1' ? undefined : deps.notices?.on((n) => {
       queue.push({ event: 'notice', n });
       wake?.();
     });

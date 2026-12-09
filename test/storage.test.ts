@@ -94,6 +94,13 @@ describe('storage', () => {
     expect(readFileSync(join(to, 'gameplan.db'), 'utf8')).toBe('other');
   });
 
+  it('resolveDbPath refuses to fall back when the moved database is missing', () => {
+    const dir = tmp();
+    const pointer = join(dir, 'db-location.json');
+    writeFileSync(pointer, JSON.stringify({ dbPath: '/Volumes/Gone/gameplan.db' }));
+    expect(() => resolveDbPath({}, pointer, join(dir, 'gameplan.db'))).toThrow(/\/Volumes\/Gone\/gameplan.db is not available/);
+  });
+
   it('resolveDbPath: env beats pointer beats fallback; previous is deleted on start', () => {
     const dir = tmp();
     const pointer = join(dir, 'db-location.json');
@@ -112,12 +119,6 @@ describe('storage', () => {
     expect(JSON.parse(readFileSync(pointer, 'utf8'))).toEqual({ dbPath: moved });
   });
 
-  it('a pointer to a missing file falls back', () => {
-    const dir = tmp();
-    const pointer = join(dir, 'db-location.json');
-    writeFileSync(pointer, JSON.stringify({ dbPath: join(dir, 'gone', 'gameplan.db') }));
-    expect(resolveDbPath({}, pointer, join(dir, 'gameplan.db'))).toBe(join(dir, 'gameplan.db'));
-  });
 });
 
 describe('storage routes', () => {

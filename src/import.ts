@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { DEFAULTS, validateSettingsPatch } from './domain/settings.js';
 import { GameplanError } from './domain/types.js';
 import { TABLES } from './export.js';
 
@@ -25,6 +26,31 @@ export function summarize(data: unknown): { projects: number; tasks: number } {
   return { projects: t.projects?.length ?? 0, tasks: t.tasks?.length ?? 0 };
 }
 
+function validSettingRow(row: { key?: unknown; value_json?: unknown }): boolean {
+  if (typeof row.key !== 'string' || row.key === 'mcp_token') return false;
+  if (row.key === 'last_verify') return true;
+  if (!(row.key in DEFAULTS) || typeof row.value_json !== 'string') return false;
+  try {
+    validateSettingsPatch({ [row.key]: JSON.parse(row.value_json) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function refuseCollisions(db: DatabaseSync, tables: Record<string, unknown[]>): void {
+  const bySlug = db.prepare('SELECT id FROM projects WHERE slug = ?');
+  for (const p of (tables.projects ?? []) as { id?: string; slug?: string; name?: string }[]) {
+    const hit = p?.slug ? (bySlug.get(p.slug) as { id: string } | undefined) : undefined;
+    if (hit && hit.id !== p.id) throw new GameplanError('conflict', `A project "${p.name ?? p.slug}" already exists. Rename it, or use Replace everything.`);
+  }
+  const byName = db.prepare('SELECT id FROM areas WHERE project_id = ? AND name = ?');
+  for (const a of (tables.areas ?? []) as { id?: string; project_id?: string; name?: string }[]) {
+    const hit = a?.project_id && a.name ? (byName.get(a.project_id, a.name) as { id: string } | undefined) : undefined;
+    if (hit && hit.id !== a.id) throw new GameplanError('conflict', `An area "${a.name}" already exists in that project. Rename it, or use Replace everything.`);
+  }
+}
+
 export function importJson(db: DatabaseSync, data: unknown, mode: 'merge' | 'replace'): { projects: number; tasks: number } {
   const d = parse(db, data);
   const columns = new Map(TABLES.map((t) => [t, new Set((db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name))]));
@@ -34,11 +60,12 @@ export function importJson(db: DatabaseSync, data: unknown, mode: 'merge' | 'rep
     if (mode === 'replace') {
       for (const t of [...TABLES].reverse()) if (!KEEP_ON_REPLACE.includes(t)) db.exec(`DELETE FROM ${t}`);
     }
+    if (mode === 'merge') refuseCollisions(db, d.tables);
     for (const t of TABLES) {
       const cols = columns.get(t)!;
       for (const row of d.tables[t] ?? []) {
         if (!row || typeof row !== 'object') throw new GameplanError('invalid', `A row in "${t}" is not an object`);
-        if (t === 'settings' && (row as { key?: unknown }).key === 'mcp_token') continue;
+        if (t === 'settings' && !validSettingRow(row as { key?: unknown; value_json?: unknown })) continue;
         const keys = Object.keys(row);
         const bad = keys.find((k) => !cols.has(k));
         if (bad) throw new GameplanError('invalid', `Unknown column "${bad}" in "${t}"`);

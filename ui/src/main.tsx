@@ -15,7 +15,7 @@ const menubar = location.pathname === paths.menubar;
 if (menubar) document.documentElement.dataset.surface = 'menubar';
 
 const queryClient = createQueryClient();
-const stopLive = startLive(queryClient);
+const stopLive = startLive(queryClient, menubar ? { url: '/events?notices=1' } : {});
 import.meta.hot?.dispose(stopLive);
 
 createRoot(document.getElementById('root')!).render(

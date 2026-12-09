@@ -298,12 +298,17 @@ fn on_ready(app: &AppHandle, info: &RuntimeInfo) {
     }
 }
 
+fn exit_is_current(current: Option<u32>, pid: u32) -> bool {
+    current == Some(pid)
+}
+
 fn on_exit(app: &AppHandle, pid: u32, tail: String, ready: Option<mpsc::Sender<Ready>>) {
     let engine = app.state::<Engine>();
     let mut st = engine.inner.lock().unwrap();
-    if st.child.as_ref().map(|c| c.pid()) == Some(pid) {
-        st.child = None;
+    if !exit_is_current(st.child.as_ref().map(|c| c.pid()), pid) {
+        return;
     }
+    st.child = None;
     if st.quitting {
         return;
     }
@@ -400,6 +405,13 @@ pub fn restart(app: &AppHandle) -> Result<u16, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_current_child_exit_counts() {
+        assert!(exit_is_current(Some(7), 7));
+        assert!(!exit_is_current(None, 7));
+        assert!(!exit_is_current(Some(8), 7));
+    }
 
     fn info(version: &str, port: u16, pid: u32) -> RuntimeInfo {
         RuntimeInfo { port, pid, version: version.into(), started_at: "t".into() }

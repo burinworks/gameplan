@@ -95,7 +95,9 @@ function readPointer(pointerFile: string): { dbPath?: string; previous?: string 
 export function resolveDbPath(env: Record<string, string | undefined>, pointerFile: string, fallback: string): string {
   if (env.GAMEPLAN_DB) return env.GAMEPLAN_DB;
   const p = readPointer(pointerFile);
-  return p?.dbPath && existsSync(p.dbPath) ? p.dbPath : fallback;
+  if (!p?.dbPath) return fallback;
+  if (!existsSync(p.dbPath)) throw new Error(`Gameplan's database at ${p.dbPath} is not available. Connect the disk or folder it lives on, then open Gameplan again.`);
+  return p.dbPath;
 }
 
 export function finishMove(pointerFile: string, openedPath: string): void {
