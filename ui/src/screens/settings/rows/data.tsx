@@ -1,4 +1,6 @@
-import { Segmented } from '../../../ui';
+import { useState } from 'react';
+import { Segmented, Select } from '../../../ui';
+import { EraseSheet } from '../EraseSheet';
 import { pickBackupDir } from './storage';
 import type { RowDef } from './types';
 
@@ -70,4 +72,70 @@ export const dataRows: RowDef[] = [
       </>
     ),
   },
+  {
+    id: 'archive_purge_days',
+    page: 'data',
+    part: 'Cleanup',
+    label: 'Delete archived projects',
+    keywords: ['purge', 'archive', 'clean up', 'delete'],
+    icon: 'archive',
+    tile: '#E8800F',
+    render: (c) => (
+      <Select
+        label="Delete archived projects"
+        value={String(c.s.archive_purge_days)}
+        options={[
+          { value: '0', label: 'Never' },
+          { value: '90', label: 'After 90 days' },
+          { value: '365', label: 'After 1 year' },
+        ]}
+        align="end"
+        onChange={(v) => c.set('archive_purge_days', Number(v))}
+      />
+    ),
+  },
+  {
+    id: 'activity_keep_days',
+    page: 'data',
+    part: 'Cleanup',
+    label: 'Keep agent activity',
+    keywords: ['purge', 'history', 'events', 'log', 'agents'],
+    icon: 'agent',
+    tile: '#8E5CE6',
+    render: (c) => (
+      <Select
+        label="Keep agent activity"
+        value={String(c.s.activity_keep_days)}
+        options={[
+          { value: '0', label: 'Forever' },
+          { value: '90', label: '90 days' },
+          { value: '30', label: '30 days' },
+        ]}
+        align="end"
+        onChange={(v) => c.set('activity_keep_days', Number(v))}
+      />
+    ),
+  },
+  {
+    id: 'erase',
+    page: 'data',
+    part: 'Cleanup',
+    label: 'Erase all data',
+    keywords: ['erase', 'reset', 'delete everything', 'wipe'],
+    icon: 'trash',
+    tile: '#E5484D',
+    render: () => <EraseButton />,
+  },
 ];
+
+function EraseButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="gp-set__btn gp-set__btn--danger" onClick={() => setOpen(true)}>
+        Erase…
+      </button>
+      {open && <EraseSheet onClose={() => setOpen(false)} />}
+    </>
+  );
+}

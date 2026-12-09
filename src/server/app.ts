@@ -8,6 +8,7 @@ import type { Notice } from '../notify.js';
 import { FILE_RE } from '../backup.js';
 import { importJson, summarize } from '../import.js';
 import { moveDb, optimize, storageInfo, verify } from '../storage.js';
+import { eraseAll } from '../maintenance.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
@@ -239,6 +240,13 @@ export function createApp(deps: AppDeps): Hono {
       moving = false;
       throw err;
     }
+  });
+  app.post('/api/erase', async (c) => {
+    const { confirm } = await body<{ confirm?: unknown }>(c);
+    if (confirm !== 'erase') throw new GameplanError('invalid', 'type erase to confirm');
+    deps.backups?.now();
+    eraseAll(db);
+    return c.json({ ok: true });
   });
   app.post('/api/import', async (c) => {
     const mode = c.req.query('mode');

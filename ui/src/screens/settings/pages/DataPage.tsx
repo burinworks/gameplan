@@ -127,6 +127,13 @@ export function DataPage() {
           <SettingRow id="db_verify" />
         </RowPanel>
         <ImportExport />
+        <RowPanel title="Cleanup">
+          <SettingRow id="archive_purge_days" />
+          <SettingRow id="activity_keep_days" />
+        </RowPanel>
+        <RowPanel>
+          <SettingRow id="erase" />
+        </RowPanel>
       </div>
       <div className="gp-set-col">
         <RowPanel title="Backups">

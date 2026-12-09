@@ -8,7 +8,7 @@ import { systemClock } from '../clock.js';
 import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
 import { getSettings } from '../domain/settings.js';
-import { purgeInbox, startMaintenance } from '../maintenance.js';
+import { purgeAgentActivity, purgeArchivedProjects, purgeInbox, startMaintenance } from '../maintenance.js';
 import { startNotices, type Notice } from '../notify.js';
 import { finishMove, resolveDbPath } from '../storage.js';
 import { ensureMcpToken } from '../mcp/connect.js';
@@ -53,7 +53,11 @@ const stopBackups = startBackups(db, backupsAt, clock);
 const noticeSubs = new Set<(n: Notice) => void>();
 const notices = { on: (fn: (n: Notice) => void) => (noticeSubs.add(fn), () => void noticeSubs.delete(fn)) };
 const stopNotices = startNotices(db, clock, (n) => (noticeSubs.forEach((f) => f(n)), noticeSubs.size > 0), (fn) => store.onChange(fn));
-const stopMaintenance = startMaintenance(db, clock, [(d, today, s) => void purgeInbox(d, today, s.inbox_clear_days)]);
+const stopMaintenance = startMaintenance(db, clock, [
+  (d, today, s) => void purgeInbox(d, today, s.inbox_clear_days),
+  (d, today, s) => void purgeArchivedProjects(d, today, s.archive_purge_days),
+  (d, today, s) => void purgeAgentActivity(d, today, s.activity_keep_days),
+]);
 let closeMcp = (): void => {};
 const app = createApp({
   notices,

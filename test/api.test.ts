@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/app.js';
-import { setup } from './helpers.js';
+import { setup, YOU } from './helpers.js';
 
 function api() {
   const s = setup();
@@ -149,6 +149,25 @@ describe('http api', () => {
     expect(buf).toContain('Learn Studio 2');
     ctrl.abort();
     await reader.cancel().catch(() => {});
+  });
+});
+
+describe('erase', () => {
+  it('POST /api/erase needs confirm "erase" and backs up first', async () => {
+    const s = setup();
+    s.store.createProject(YOU, { name: 'Gone soon' });
+    s.store.setSettings(YOU, { week_start: 'sun' });
+    let snaps = 0;
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, backups: { last: () => null, now: () => ((snaps += 1), null), list: () => ({ dir: '/b', items: [] }) } });
+    const post = (body: unknown) => app.request('/api/erase', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await post({})).status).toBe(400);
+    expect((await post({ confirm: 'ERASE ' })).status).toBe(400);
+    expect(snaps).toBe(0);
+    expect((await post({ confirm: 'erase' })).status).toBe(200);
+    expect(snaps).toBe(1);
+    expect((s.db.prepare('SELECT COUNT(*) AS n FROM projects').get() as { n: number }).n).toBe(0);
+    expect((s.db.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n).toBe(0);
+    expect(s.db.prepare("SELECT value_json FROM settings WHERE key = 'week_start'").get()).toEqual({ value_json: '"sun"' });
   });
 });
 

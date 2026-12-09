@@ -578,3 +578,39 @@ describe('Data › Storage', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ backup_dir: '/Users/sam/Dropbox/Backups' }));
   });
 });
+
+describe('Data › Cleanup', () => {
+  const base = { '/api/backups': { dir: '/b', items: [] }, '/api/storage': { dbPath: '/x/gameplan.db', dbBytes: 1, backupBytes: 0, lastVerify: null } };
+
+  it('Keep agent activity lists Forever, 90 days, 30 days in that order', async () => {
+    openSheet('data', {}, base);
+    await userEvent.click(within(await findRow('Keep agent activity')).getByRole('button', { name: /Keep agent activity/ }));
+    expect((await screen.findAllByRole('menuitemradio')).map((o) => o.textContent)).toEqual(['Forever', '90 days', '30 days']);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: '30 days' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ activity_keep_days: 30 }));
+  });
+
+  it('Delete archived projects saves archive_purge_days', async () => {
+    openSheet('data', {}, base);
+    await userEvent.click(within(await findRow('Delete archived projects')).getByRole('button', { name: /Delete archived projects/ }));
+    expect((await screen.findAllByRole('menuitemradio')).map((o) => o.textContent)).toEqual(['Never', 'After 90 days', 'After 1 year']);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'After 1 year' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ archive_purge_days: 365 }));
+  });
+
+  it('Erase button stays disabled until "erase" is typed', async () => {
+    const { fetch } = openSheet('data', {}, { ...base, 'POST /api/erase': { ok: true } });
+    await userEvent.click(within(await findRow('Erase all data')).getByRole('button', { name: 'Erase…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Erase all data?' });
+    const go = within(sheet).getByRole('button', { name: 'Erase everything' });
+    expect(go).toBeDisabled();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Type erase to confirm' }), 'eras');
+    expect(go).toBeDisabled();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Type erase to confirm' }), 'e');
+    expect(go).toBeEnabled();
+    await userEvent.click(go);
+    await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/erase'))).toBe(true));
+    const call = fetch.mock.calls.find(([u]) => String(u).endsWith('/api/erase'))!;
+    expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({ confirm: 'erase' });
+  });
+});
