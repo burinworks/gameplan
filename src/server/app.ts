@@ -71,6 +71,8 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const today = () => store.today();
   let moving = false;
+  const resyncSubs = new Set<() => void>();
+  const resync = () => resyncSubs.forEach((f) => f());
 
   app.use('*', async (c, next) => {
     if (moving && c.req.method !== 'GET' && c.req.method !== 'HEAD') {
@@ -219,7 +221,9 @@ export function createApp(deps: AppDeps): Hono {
   app.post('/api/backups/:file/restore', (c) => {
     const data = backupFile(c);
     deps.backups!.now();
-    return c.json(importJson(db, data, 'replace'));
+    const r = importJson(db, data, 'replace');
+    resync();
+    return c.json(r);
   });
   const storage = () => {
     if (!deps.storage) throw new GameplanError('invalid', 'storage is not configured');
@@ -246,6 +250,7 @@ export function createApp(deps: AppDeps): Hono {
     if (confirm !== 'erase') throw new GameplanError('invalid', 'type erase to confirm');
     deps.backups?.now();
     eraseAll(db);
+    resync();
     return c.json({ ok: true });
   });
   app.post('/api/import', async (c) => {
@@ -253,7 +258,9 @@ export function createApp(deps: AppDeps): Hono {
     if (mode !== 'merge' && mode !== 'replace') throw new GameplanError('invalid', 'mode must be merge or replace');
     const data = await body<unknown>(c);
     if (mode === 'replace') deps.backups?.now();
-    return c.json(importJson(db, data, mode));
+    const r = importJson(db, data, mode);
+    resync();
+    return c.json(r);
   });
 
   app.post('/api/projects', async (c) => c.json(store.createProject(YOU, await body(c)), 201));
@@ -350,7 +357,7 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.get('/events', (c) => {
-    const queue: ({ event: 'change'; e: EventRow } | { event: 'notice'; n: Notice })[] = [];
+    const queue: ({ event: 'change'; e: EventRow } | { event: 'notice'; n: Notice } | { event: 'resync' })[] = [];
     let wake: (() => void) | null = null;
     const offChange = store.onChange((e) => {
       queue.push({ event: 'change', e });
@@ -360,9 +367,15 @@ export function createApp(deps: AppDeps): Hono {
       queue.push({ event: 'notice', n });
       wake?.();
     });
+    const onResync = () => {
+      queue.push({ event: 'resync' });
+      wake?.();
+    };
+    resyncSubs.add(onResync);
     const off = () => {
       offChange();
       offNotice?.();
+      resyncSubs.delete(onResync);
     };
     return streamSSE(c, async (stream) => {
       let open = true;
@@ -383,7 +396,8 @@ export function createApp(deps: AppDeps): Hono {
           while (queue.length) {
             const item = queue.shift()!;
             if (item.event === 'change') await stream.writeSSE({ event: 'change', id: item.e.id, data: JSON.stringify(item.e) });
-            else await stream.writeSSE({ event: 'notice', data: JSON.stringify(item.n) });
+            else if (item.event === 'notice') await stream.writeSSE({ event: 'notice', data: JSON.stringify(item.n) });
+            else await stream.writeSSE({ event: 'resync', data: '' });
           }
           if (!open) break;
           await new Promise<void>((r) => (wake = r));

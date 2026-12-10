@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../src/clock.js';
-import { backupDir, backupTick, lastBackup, listBackups, rotate, snapshot } from '../src/backup.js';
+import { backupDir, backupTick, lastBackup, listBackups, rotate, scrubTokens, snapshot } from '../src/backup.js';
 import { getSettings } from '../src/domain/settings.js';
 import { createApp } from '../src/server/app.js';
 import { setup, YOU } from './helpers.js';
@@ -20,8 +20,43 @@ describe('backups', () => {
     snapshot(db, d, clock);
     expect(readdirSync(d)).toEqual(['gameplan-2026-11-26.json']);
     expect(readFileSync(a, 'utf8')).not.toContain('After first');
-    snapshot(db, d, clock, true);
-    expect(readFileSync(a, 'utf8')).toContain('After first');
+    const forced = snapshot(db, d, clock, true);
+    expect(forced).not.toBe(a);
+    expect(readFileSync(a, 'utf8')).not.toContain('After first');
+    expect(readFileSync(forced, 'utf8')).toContain('After first');
+  });
+
+  it('a forced (safety or manual) backup never overwrites any file, even twice in one second', () => {
+    const { db, clock } = setup();
+    const d = dir();
+    snapshot(db, d, clock);
+    const one = snapshot(db, d, clock, true);
+    const two = snapshot(db, d, clock, true);
+    expect(new Set([one, two]).size).toBe(2);
+    expect(readdirSync(d)).toHaveLength(3);
+    expect(listBackups(d).map((b) => b.file)).toHaveLength(3);
+  });
+
+  it('snapshots never contain the MCP token', () => {
+    const { db, clock } = setup();
+    db.prepare("INSERT INTO settings (key, value_json) VALUES ('mcp_token', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").run(JSON.stringify('secret-token-123456'));
+    const d = dir();
+    expect(readFileSync(snapshot(db, d, clock), 'utf8')).not.toContain('secret-token-123456');
+    expect(readFileSync(snapshot(db, d, clock, true), 'utf8')).not.toContain('mcp_token');
+  });
+
+  it('scrubTokens removes the MCP token from existing backups and keeps their dates', () => {
+    const d = dir();
+    const f = join(d, 'gameplan-2026-11-01.json');
+    writeFileSync(f, JSON.stringify({ schema: 7, tables: { settings: [{ key: 'mcp_token', value_json: '"old-secret-token-1"' }, { key: 'week_start', value_json: '"sun"' }] } }));
+    const when = new Date('2026-11-01T08:00:00Z');
+    utimesSync(f, when, when);
+    expect(scrubTokens(d)).toBe(1);
+    const body = readFileSync(f, 'utf8');
+    expect(body).not.toContain('old-secret-token-1');
+    expect(body).toContain('week_start');
+    expect(listBackups(d)[0]!.at).toBe(when.toISOString());
+    expect(scrubTokens(d)).toBe(0);
   });
 
   it('uses the configured time zone for the file date', () => {

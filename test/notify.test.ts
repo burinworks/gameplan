@@ -57,10 +57,19 @@ describe('notifications', () => {
     const id = task('Late', '2026-12-09');
     expect(dueNotices(db, at('2026-12-09', '20:00'), settings())).toEqual([]);
     const fired = dueNotices(db, at('2026-12-10', '09:00'), settings());
-    expect(fired.map((n) => [n.key, n.body])).toEqual([[`overdue:${id}`, 'Overdue']]);
+    expect(fired.map((n) => [n.key, n.body])).toEqual([[`overdue:${id}:2026-12-09`, 'Overdue']]);
     markSent(db, fired[0]!.key, at('2026-12-10', '09:00'));
     expect(dueNotices(db, at('2026-12-10', '10:00'), settings())).toEqual([]);
     expect(dueNotices(db, at('2026-12-11', '09:00'), settings())).toEqual([]);
+  });
+
+  it('overdue fires again when a rescheduled task slips a second time', () => {
+    const { db, store, task, settings } = seeded({ notify_due: 'off', notify_overdue: true });
+    const id = task('Late', '2026-12-09');
+    const first = dueNotices(db, at('2026-12-10', '09:00'), settings());
+    markSent(db, first[0]!.key, at('2026-12-10', '09:00'));
+    store.updateTask(YOU, id, { end: '2026-12-12' });
+    expect(dueNotices(db, at('2026-12-13', '09:00'), settings()).map((n) => n.key)).toEqual([`overdue:${id}:2026-12-12`]);
   });
 
   it('review notice when an agent moves a task to review; not for you; off when notify_review is off', () => {

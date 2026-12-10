@@ -106,6 +106,11 @@ export const undoStack = {
     if (stack.length > 50) stack.shift();
   },
   pop: (): string | undefined => stack.pop(),
+  clear(): void {
+    stack.length = 0;
+    recent.length = 0;
+    lastBatch = null;
+  },
   size: (): number => stack.length,
   take(match: (e: EventRow) => boolean): string | undefined {
     for (let i = recent.length - 1; i >= 0; i--) {
@@ -186,6 +191,11 @@ export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
       }
       clearTimeout(timer);
       timer = setTimeout(() => void qc.invalidateQueries(), debounceMs);
+    });
+    cur.addEventListener('resync', () => {
+      clearTimeout(timer);
+      undoStack.clear();
+      void qc.invalidateQueries();
     });
     cur.addEventListener('notice', (m) => {
       try {

@@ -171,6 +171,29 @@ describe('erase', () => {
   });
 });
 
+describe('resync after bulk writes', () => {
+  it('erase, restore and import send event: resync to every open stream', async () => {
+    const s = setup();
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, backups: { last: () => null, now: () => null, list: () => ({ dir: '/b', items: [] }) } });
+    const ctrl = new AbortController();
+    const res = await app.request('/events', { signal: ctrl.signal });
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!buf.includes('event: ready')) buf += dec.decode((await reader.read()).value);
+    expect((await app.request('/api/erase', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: 'erase' }) })).status).toBe(200);
+    const deadline = Date.now() + 2000;
+    while (!buf.includes('event: resync') && Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+    }
+    expect(buf).toContain('event: resync');
+    ctrl.abort();
+    await reader.cancel().catch(() => {});
+  });
+});
+
 describe('notice events', () => {
   it('streams notices only to clients that ask for them (the popover)', async () => {
     const s = setup();

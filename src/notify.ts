@@ -56,7 +56,7 @@ export function dueNotices(db: DatabaseSync, nowIso: string, s: Settings): Notic
 
   if (s.notify_overdue && atOrAfter(s.notify_due_time)) {
     for (const t of openTasks(db, `t.status != 'review' AND t."end" = ?`, addDays(today, -1))) {
-      out.push({ key: `overdue:${t.id}`, title: t.title, body: 'Overdue', path: taskPath(t.slug, t.id) });
+      out.push({ key: `overdue:${t.id}:${t.end}`, title: t.title, body: 'Overdue', path: taskPath(t.slug, t.id) });
     }
   }
 
