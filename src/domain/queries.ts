@@ -298,6 +298,7 @@ export function listProjects(db: DatabaseSync, today: string, status: ProjectSta
   return rows.map((r) => {
     const tree = buildTree(db, r, today);
     return {
+      id: tree.project.id,
       slug: tree.project.slug,
       name: tree.project.name,
       color: tree.project.color,

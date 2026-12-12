@@ -835,3 +835,35 @@
   font-weight: 600;
   color: var(--gp-text);
 }
+
+.gp-set-projects {
+  width: 260px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.gp-set-projects__hint {
+  margin: 4px 8px 6px;
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text3);
+}
+.gp-set-projects__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.gp-set-projects__item:hover {
+  background: var(--gp-hover);
+}
+.gp-set-projects__item input {
+  accent-color: var(--gp-accent);
+}
+.gp-set-projects__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}

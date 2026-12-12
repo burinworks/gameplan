@@ -129,12 +129,12 @@ describe('Settings sheet', () => {
     });
 
     it('results keep the disabled state of the page and the controls work', async () => {
-      openSheet('general');
-      await userEvent.type(screen.getByRole('searchbox'), 'summ');
-      const time = () => document.querySelector('[data-row="notify_digest_time"]');
-      await waitFor(() => expect(time()).toHaveAttribute('aria-disabled', 'true'));
-      await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
-      await waitFor(() => expect(time()).not.toHaveAttribute('aria-disabled'));
+      openSheet('general', { notify_daily: false });
+      await userEvent.type(screen.getByRole('searchbox'), 'remind');
+      const due = () => document.querySelector('[data-row="notify_due"]');
+      await waitFor(() => expect(due()).toHaveAttribute('aria-disabled', 'true'));
+      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders & daily summary' }));
+      await waitFor(() => expect(due()).not.toHaveAttribute('aria-disabled'));
     });
 
     it('results show the inline error of a refused change', async () => {
@@ -142,7 +142,7 @@ describe('Settings sheet', () => {
         'PATCH /api/settings': () => Response.json({ error: { code: 'invalid', message: 'nope' } }, { status: 400 }),
       });
       await userEvent.type(screen.getByRole('searchbox'), 'daily');
-      await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
+      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders & daily summary' }));
       expect(await screen.findByRole('alert')).toBeInTheDocument();
     });
   });

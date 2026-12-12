@@ -109,7 +109,7 @@ describe('milestone start', () => {
       INSERT INTO milestones(id, project_id, name, due, color, created_at) VALUES ('ms_1','prj_1','M','2026-12-01','#6E7CF5','2026-11-01');`);
     db3.close();
     const db = openDb(path);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(8);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(9);
     expect(db.prepare('SELECT "start", due FROM milestones').get()).toEqual({ start: null, due: '2026-12-01' });
   });
 });

@@ -57,7 +57,7 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { working_days: [] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { working_days: [1, 1] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { working_days: [7] }), 'invalid', 'working_days');
-    expectCode(() => store.setSettings(YOU, { notify_due_time: '24:00' }), 'invalid', 'notify_due_time');
+    expectCode(() => store.setSettings(YOU, { notify_time: '24:00' }), 'invalid', 'notify_time');
     expectCode(() => store.setSettings(YOU, { hotkey_capture: 'Shift+A' }), 'invalid', 'hotkey_capture');
     expectCode(() => store.setSettings(YOU, { default_task_days: 0 }), 'invalid', 'default_task_days');
     expectCode(() => store.setSettings(YOU, { backup_keep: 20 }), 'invalid', 'backup_keep');
@@ -92,6 +92,16 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { window_opacity: 25 }), 'invalid', 'window_opacity');
     expectCode(() => store.setSettings(YOU, { window_opacity: 85 }), 'invalid', 'window_opacity');
     expect(store.setSettings(YOU, { window_opacity: 30 }).window_opacity).toBe(30);
+  });
+
+  it('reminders and the summary share one switch, one time and a project exclusion list', () => {
+    const { store, db } = setup();
+    expect(getSettings(db)).toMatchObject({ notify_daily: true, notify_time: '09:00', notify_due: 'day', notify_excluded_projects: [] });
+    for (const k of ['notify_digest', 'notify_digest_time', 'notify_due_time']) expect(getSettings(db)).not.toHaveProperty(k);
+    expectCode(() => store.setSettings(YOU, { notify_due: 'off' } as never), 'invalid', 'notify_due');
+    expectCode(() => store.setSettings(YOU, { notify_time: '9am' }), 'invalid', 'notify_time');
+    expectCode(() => store.setSettings(YOU, { notify_excluded_projects: [1] as never }), 'invalid', 'notify_excluded_projects');
+    expect(store.setSettings(YOU, { notify_excluded_projects: ['p1'] }).notify_excluded_projects).toEqual(['p1']);
   });
 
   it('agents still cannot patch any setting', () => {

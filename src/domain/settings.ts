@@ -29,10 +29,10 @@ export const DEFAULTS = {
   grid_lines: 'weeks',
   timeline_zoom: 'week',
   app_icon: 'default',
+  notify_daily: true,
+  notify_time: '09:00',
   notify_due: 'day',
-  notify_due_time: '09:00',
-  notify_digest: false,
-  notify_digest_time: '08:30',
+  notify_excluded_projects: [] as string[],
   notify_overdue: true,
   notify_review: true,
   notify_follow_focus: true,
@@ -66,7 +66,7 @@ const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
   grid_lines: ['weeks', 'days'],
   timeline_zoom: ['day', 'week', 'month'],
   app_icon: ['default', 'dark', 'accent'],
-  notify_due: ['off', 'day', 'day_before'],
+  notify_due: ['day', 'day_before'],
   backup_every: ['hourly', 'daily', 'weekly', 'off'],
 };
 
@@ -81,8 +81,9 @@ const hotkey = (v: unknown) =>
 
 const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>> = {
   window_opacity: (v) => (isInt(v, 30, 80) ? null : 'must be an integer 30..80'),
-  notify_due_time: time,
-  notify_digest_time: time,
+  notify_time: time,
+  notify_excluded_projects: (v) =>
+    Array.isArray(v) && v.length <= 1000 && v.every((n) => typeof n === 'string' && n !== '') ? null : 'must be a list of project ids',
   hotkey_capture: hotkey,
   hotkey_popover: hotkey,
   working_days: (v) =>

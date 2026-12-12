@@ -433,32 +433,52 @@ describe('Keyboard Shortcuts', () => {
 describe('Notifications', () => {
   beforeEach(() => bridge.notifyPermission.mockClear());
 
-  it('rows save their keys; switching one on asks macOS for permission', async () => {
-    openSheet('notifications', { notify_due: 'off', notify_digest: false });
-    await userEvent.click(within(await findRow('Due date reminders')).getByRole('radio', { name: 'Day before' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_due: 'day_before' }));
+  const projects = { '/api/projects': [{ id: 'p1', slug: 'site', name: 'Site', color: '#3FA796' }, { id: 'p2', slug: 'quiet', name: 'Quiet', color: '#B66AD0' }] };
+
+  it('one switch on top covers reminders and the summary; switching it on asks macOS for permission', async () => {
+    openSheet('notifications', { notify_daily: false }, projects);
+    const top = await findRow('Reminders & daily summary');
+    expect(rowFor('Remind about')).toHaveAttribute('aria-disabled', 'true');
+    expect(rowFor('Projects')).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(within(top).getByRole('switch', { name: 'Reminders & daily summary' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_daily: true }));
     expect(bridge.notifyPermission).toHaveBeenCalledTimes(1);
-    await userEvent.click(within(rowFor('Daily summary')).getByRole('switch', { name: 'Daily summary' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_digest: true }));
+    expect(screen.queryByText('Daily summary')).toBeNull();
+    expect(screen.queryByText('Summary time')).toBeNull();
+  });
+
+  it('Remind about, Overdue tasks and Tasks ready for review save their keys', async () => {
+    openSheet('notifications', {}, projects);
+    await userEvent.click(within(await findRow('Remind about')).getByRole('radio', { name: 'Day before' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_due: 'day_before' }));
     await userEvent.click(within(rowFor('Overdue tasks')).getByRole('switch'));
     await waitFor(() => expect(lastPatch()).toEqual({ notify_overdue: false }));
     await userEvent.click(within(rowFor('Tasks ready for review')).getByRole('switch'));
     await waitFor(() => expect(lastPatch()).toEqual({ notify_review: false }));
   });
 
-  it('Reminder time disabled while Due date reminders is Off; Summary time disabled while Daily summary is off', async () => {
-    openSheet('notifications', { notify_due: 'off', notify_digest: false });
-    expect(within(await findRow('Reminder time')).getByLabelText('Reminder time')).toBeDisabled();
-    expect(within(rowFor('Summary time')).getByLabelText('Summary time')).toBeDisabled();
+  it('Projects: unticking a project leaves it out of reminders and summaries', async () => {
+    openSheet('notifications', { notify_excluded_projects: [] }, projects);
+    const btn = within(await findRow('Projects')).getByRole('button', { name: /All projects/ });
+    await userEvent.click(btn);
+    const quiet = await screen.findByRole('checkbox', { name: 'Quiet' });
+    expect(quiet).toBeChecked();
+    await userEvent.click(quiet);
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_excluded_projects: ['p2'] }));
   });
 
-  it('times save as HH:MM', async () => {
-    openSheet('notifications', { notify_due: 'day', notify_due_time: '09:00' });
-    const input = within(await findRow('Reminder time')).getByLabelText('Reminder time');
+  it('Projects shows how many are left out', async () => {
+    openSheet('notifications', { notify_excluded_projects: ['p2'] }, projects);
+    expect(await within(await findRow('Projects')).findByRole('button', { name: '1 left out' })).toBeInTheDocument();
+  });
+
+  it('Send at saves notify_time', async () => {
+    openSheet('notifications', { notify_time: '09:00' }, projects);
+    const input = within(await findRow('Send at')).getByLabelText('Send at');
     expect(input).toHaveValue('09:00');
     fireEvent.change(input, { target: { value: '07:45' } });
     fireEvent.blur(input);
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_due_time: '07:45' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_time: '07:45' }));
   });
 
   it('shows a sample banner and hides Follow Focus mode', async () => {
