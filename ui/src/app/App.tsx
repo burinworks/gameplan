@@ -16,10 +16,10 @@ import { ProjectSettings } from '../screens/project/ProjectSettings';
 import { openTopSearch, SearchControl } from '../search/QuickSearch';
 import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
-import { onNavigate } from '../shell/native';
+import { native, onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { TopBar } from '../shell/TopBar';
-import { applyTheme, themeFrom } from '../theme';
+import { applyTheme, themeFrom, windowOpacity } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
 import './app.css';
@@ -99,8 +99,10 @@ export function App() {
 
   const s = settings.data;
   useEffect(() => {
-    applyTheme(themeFrom(s));
-  }, [s?.appearance, s?.accent, s?.text_size, s?.reduce_motion, s?.transparency]);
+    const t = themeFrom(s);
+    applyTheme(t);
+    if (s) void native.setWindowOpacity(windowOpacity(t));
+  }, [s?.appearance, s?.accent, s?.text_size, s?.reduce_motion, s?.window_opacity]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 

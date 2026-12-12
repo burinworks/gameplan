@@ -22,7 +22,7 @@ export const settingsFixture: PublicSettings = {
   dock_badge: 'inbox',
   text_size: 'm',
   reduce_motion: 'system',
-  transparency: 60,
+  window_opacity: 60,
   bar_labels: 'inside',
   grid_lines: 'weeks',
   timeline_zoom: 'week',

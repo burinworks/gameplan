@@ -32,6 +32,7 @@ fn main() {
             commands::reveal_path,
             commands::restart_engine,
             dock::set_app_icon,
+            windows::set_window_opacity,
             hotkeys::set_hotkeys,
             notices::notify,
             notices::notify_permission

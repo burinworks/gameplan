@@ -24,7 +24,7 @@ export const DEFAULTS = {
   dock_badge: 'inbox',
   text_size: 'm',
   reduce_motion: 'system',
-  transparency: 60,
+  window_opacity: 60,
   bar_labels: 'inside',
   grid_lines: 'weeks',
   timeline_zoom: 'week',
@@ -80,7 +80,7 @@ const hotkey = (v: unknown) =>
     : 'must be null or a shortcut like Alt+Shift+Space with Cmd, Ctrl or Alt';
 
 const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>> = {
-  transparency: (v) => (isInt(v, 0, 100) ? null : 'must be an integer 0..100'),
+  window_opacity: (v) => (isInt(v, 30, 80) ? null : 'must be an integer 30..80'),
   notify_due_time: time,
   notify_digest_time: time,
   hotkey_capture: hotkey,

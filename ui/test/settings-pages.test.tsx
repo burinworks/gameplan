@@ -110,15 +110,17 @@ describe('Appearance', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ reduce_motion: 'on' }));
   });
 
-  it('Window transparency slider saves an integer 0–100 with Solid…Glass ends', async () => {
+  it('Window opacity slider runs 30–80% from Glass to Solid and saves window_opacity', async () => {
     openSheet('appearance');
-    const row = await findRow('Window transparency');
-    expect(row).toHaveTextContent('Solid');
-    expect(row).toHaveTextContent('Glass');
-    const slider = within(row).getByRole('slider', { name: 'Window transparency' });
+    const row = await findRow('Window opacity');
+    const slider = within(row).getByRole('slider', { name: 'Window opacity' });
+    expect(slider).toHaveAttribute('min', '30');
+    expect(slider).toHaveAttribute('max', '80');
     expect(slider).toHaveValue('60');
+    expect(row.textContent).toMatch(/Glass.*Solid.*60%/);
     fireEvent.change(slider, { target: { value: '35' } });
-    await waitFor(() => expect(lastPatch()).toEqual({ transparency: 35 }));
+    expect(row).toHaveTextContent('35%');
+    await waitFor(() => expect(lastPatch()).toEqual({ window_opacity: 35 }));
   });
 });
 

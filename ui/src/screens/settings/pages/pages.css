@@ -198,6 +198,12 @@
   width: 150px;
   accent-color: var(--gp-accent);
 }
+.gp-set-slider__value {
+  min-width: 3.5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--gp-text2);
+}
 .gp-set-tlprev {
   position: relative;
   height: 96px;

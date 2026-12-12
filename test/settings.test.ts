@@ -47,7 +47,7 @@ describe('settings', () => {
 
   it('new keys have the spec defaults', () => {
     const { db } = setup();
-    expect(getSettings(db)).toMatchObject({ start_hidden: true, open_to: 'home', dock_badge: 'inbox', transparency: 60,
+    expect(getSettings(db)).toMatchObject({ start_hidden: true, open_to: 'home', dock_badge: 'inbox', window_opacity: 60,
       working_days: [1, 2, 3, 4, 5], default_task_days: 1, hotkey_capture: 'Alt+Shift+Space', hotkey_popover: null,
       backup_every: 'daily', backup_keep: 30, backup_dir: null, agent_blocklist: [], activity_keep_days: 0 });
   });
@@ -59,7 +59,6 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { working_days: [7] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { notify_due_time: '24:00' }), 'invalid', 'notify_due_time');
     expectCode(() => store.setSettings(YOU, { hotkey_capture: 'Shift+A' }), 'invalid', 'hotkey_capture');
-    expectCode(() => store.setSettings(YOU, { transparency: 101 }), 'invalid', 'transparency');
     expectCode(() => store.setSettings(YOU, { default_task_days: 0 }), 'invalid', 'default_task_days');
     expectCode(() => store.setSettings(YOU, { backup_keep: 20 }), 'invalid', 'backup_keep');
     expectCode(() => store.setSettings(YOU, { backup_dir: 'relative/dir' }), 'invalid', 'backup_dir');
@@ -84,6 +83,15 @@ describe('settings', () => {
     const { db } = setup();
     db.prepare("INSERT OR REPLACE INTO settings (key, value_json) VALUES ('grid_lines', '\"none\"')").run();
     expect(getSettings(db).grid_lines).toBe('weeks');
+  });
+
+  it('window opacity runs 30..80 (default 60) and replaces transparency', () => {
+    const { store, db } = setup();
+    expect(getSettings(db).window_opacity).toBe(60);
+    expect(getSettings(db)).not.toHaveProperty('transparency');
+    expectCode(() => store.setSettings(YOU, { window_opacity: 25 }), 'invalid', 'window_opacity');
+    expectCode(() => store.setSettings(YOU, { window_opacity: 85 }), 'invalid', 'window_opacity');
+    expect(store.setSettings(YOU, { window_opacity: 30 }).window_opacity).toBe(30);
   });
 
   it('agents still cannot patch any setting', () => {

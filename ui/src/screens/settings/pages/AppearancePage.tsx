@@ -31,7 +31,7 @@ export function AppearancePage() {
         <RowPanel title="Window">
           <SettingRow id="text_size" />
           <SettingRow id="reduce_motion" />
-          <SettingRow id="transparency" />
+          <SettingRow id="window_opacity" />
         </RowPanel>
       </div>
       <div className="gp-set-col">

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PublicSettings } from '../../../api/types';
 import { accentIconSvg, darkIconSvg } from '../../../shell/appIcon';
-import { applyTheme, themeFrom } from '../../../theme';
+import { native } from '../../../shell/native';
+import { applyTheme, themeFrom, windowOpacity } from '../../../theme';
 import { ColourPicker, Segmented, Toggle, Tooltip } from '../../../ui';
 import type { RowCtx, RowDef, SettingsBody } from './types';
 
@@ -27,7 +28,7 @@ const THEMES = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 
-type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'reduce_motion' | 'transparency';
+type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'reduce_motion' | 'window_opacity';
 
 export function saveTheme(c: Pick<RowCtx, 's' | 'save'>, body: Pick<SettingsBody, ThemeKey>) {
   const next = { ...c.s, ...body } as PublicSettings;
@@ -148,38 +149,41 @@ export function AccentStrip(c: Pick<RowCtx, 's' | 'save'>) {
 
 function GlassSlider(c: Pick<RowCtx, 's' | 'save'>) {
   const input = useRef<HTMLInputElement>(null);
-  const [v, setV] = useState(c.s.transparency);
+  const [v, setV] = useState(c.s.window_opacity);
   const latest = useRef(c);
   latest.current = c;
-  useEffect(() => setV(c.s.transparency), [c.s.transparency]);
+  useEffect(() => setV(c.s.window_opacity), [c.s.window_opacity]);
   useEffect(() => {
     const el = input.current;
     if (!el) return;
     const commit = () => {
       const n = Number(el.value);
-      if (n !== latest.current.s.transparency) saveTheme(latest.current, { transparency: n });
+      if (n !== latest.current.s.window_opacity) saveTheme(latest.current, { window_opacity: n });
     };
     el.addEventListener('change', commit);
     return () => el.removeEventListener('change', commit);
   }, []);
   return (
     <span className="gp-set-slider">
-      <span>Solid</span>
+      <span>Glass</span>
       <input
         ref={input}
         type="range"
-        min={0}
-        max={100}
+        min={30}
+        max={80}
         step={5}
-        aria-label="Window transparency"
+        aria-label="Window opacity"
         value={v}
         onChange={(e) => {
           const n = Number(e.currentTarget.value);
           setV(n);
-          applyTheme(themeFrom({ ...c.s, transparency: n }));
+          const t = themeFrom({ ...c.s, window_opacity: n });
+          applyTheme(t);
+          void native.setWindowOpacity(windowOpacity(t));
         }}
       />
-      <span>Glass</span>
+      <span>Solid</span>
+      <span className="gp-set-slider__value">{v}%</span>
     </span>
   );
 }
@@ -253,11 +257,11 @@ export const appearanceRows: RowDef[] = [
     ),
   },
   {
-    id: 'transparency',
+    id: 'window_opacity',
     page: 'appearance',
     part: 'Window',
-    label: 'Window transparency',
-    keywords: ['glass', 'blur', 'opacity', 'translucent'],
+    label: 'Window opacity',
+    keywords: ['glass', 'blur', 'opacity', 'translucent', 'transparency'],
     icon: 'layers',
     tile: '#1E96AC',
     tooltip: 'macOS Reduce transparency makes the window solid',

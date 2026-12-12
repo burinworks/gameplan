@@ -203,3 +203,74 @@ mod tests {
         assert_eq!(engine_url(4747), "http://127.0.0.1:4747/");
     }
 }
+
+pub fn effect_alpha(opacity: f64) -> f64 {
+    if opacity.is_finite() {
+        opacity.clamp(0.3, 1.0)
+    } else {
+        1.0
+    }
+}
+
+#[tauri::command]
+pub fn set_window_opacity(app: AppHandle, opacity: f64) -> Result<(), String> {
+    let alpha = effect_alpha(opacity);
+    let Some(w) = app.get_webview_window(MAIN) else { return Ok(()) };
+    #[cfg(target_os = "macos")]
+    {
+        let ns = w.ns_window().map_err(|e| e.to_string())? as usize;
+        app.run_on_main_thread(move || unsafe { fade_effect_views(ns as *mut objc2::runtime::AnyObject, alpha, 3) })
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (w, alpha);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn fade_effect_views(ns_window: *mut objc2::runtime::AnyObject, alpha: f64, depth: u8) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    if ns_window.is_null() {
+        return;
+    }
+    let content: *mut AnyObject = msg_send![ns_window, contentView];
+    fade_in_view(content, alpha, depth);
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn fade_in_view(view: *mut objc2::runtime::AnyObject, alpha: f64, depth: u8) {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+    let Some(effect) = AnyClass::get(c"NSVisualEffectView") else { return };
+    if view.is_null() {
+        return;
+    }
+    let is_effect: Bool = msg_send![view, isKindOfClass: effect];
+    if is_effect.as_bool() {
+        let _: () = msg_send![view, setAlphaValue: alpha];
+        return;
+    }
+    if depth == 0 {
+        return;
+    }
+    let subviews: *mut AnyObject = msg_send![view, subviews];
+    let n: usize = msg_send![subviews, count];
+    for i in 0..n {
+        let v: *mut AnyObject = msg_send![subviews, objectAtIndex: i];
+        fade_in_view(v, alpha, depth - 1);
+    }
+}
+
+#[cfg(test)]
+mod opacity_tests {
+    use super::effect_alpha;
+
+    #[test]
+    fn effect_alpha_stays_between_30_and_100_percent() {
+        assert_eq!(effect_alpha(0.1), 0.3);
+        assert_eq!(effect_alpha(0.55), 0.55);
+        assert_eq!(effect_alpha(1.4), 1.0);
+        assert_eq!(effect_alpha(f64::NAN), 1.0);
+    }
+}
