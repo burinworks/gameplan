@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
+export type DraftStatus = 'clean' | 'dirty' | 'saving';
+
 export function useDraft<T>(server: T, save: (v: T) => void | Promise<unknown>) {
   const [value, setValue] = useState<T>(server);
   const valueRef = useRef(value);
   const serverRef = useRef(server);
   const saveRef = useRef(save);
   const focused = useRef(false);
-  const dirty = useRef(false);
-  const pending = useRef(false);
+  const status = useRef<DraftStatus>('clean');
+  const saves = useRef(0);
   serverRef.current = server;
   saveRef.current = save;
 
@@ -17,30 +19,32 @@ export function useDraft<T>(server: T, save: (v: T) => void | Promise<unknown>) 
   }, []);
   const set = useCallback(
     (v: T) => {
-      dirty.current = true;
+      status.current = 'dirty';
       sync(v);
     },
     [sync],
   );
 
   useEffect(() => {
-    pending.current = false;
-    if (!focused.current && !dirty.current) sync(server);
+    if (status.current === 'saving') status.current = 'clean';
+    if (!focused.current && status.current === 'clean') sync(server);
   }, [server, sync]);
 
   const commit = useCallback(() => {
-    if (!dirty.current) return;
-    dirty.current = false;
-    if (!Object.is(valueRef.current, serverRef.current)) {
-      pending.current = true;
-      const out = saveRef.current(valueRef.current);
-      if (out && typeof (out as Promise<unknown>).then === 'function') {
-        (out as Promise<unknown>).catch(() => {
-          pending.current = false;
-          dirty.current = false;
-          sync(serverRef.current);
-        });
-      }
+    if (status.current !== 'dirty') return;
+    if (Object.is(valueRef.current, serverRef.current)) {
+      status.current = 'clean';
+      return;
+    }
+    status.current = 'saving';
+    const mine = ++saves.current;
+    const out = saveRef.current(valueRef.current);
+    if (out && typeof (out as Promise<unknown>).then === 'function') {
+      (out as Promise<unknown>).catch(() => {
+        if (mine !== saves.current || status.current !== 'saving') return;
+        status.current = 'clean';
+        sync(serverRef.current);
+      });
     }
   }, [sync]);
 
@@ -51,12 +55,12 @@ export function useDraft<T>(server: T, save: (v: T) => void | Promise<unknown>) 
     onBlur: () => {
       focused.current = false;
       commit();
-      if (!dirty.current && !pending.current) sync(serverRef.current);
+      if (status.current === 'clean') sync(serverRef.current);
     },
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key === 'Enter' && !e.shiftKey) commit();
       else if (e.key === 'Escape') {
-        dirty.current = false;
+        status.current = 'clean';
         sync(serverRef.current);
       }
     },
