@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useProjects } from '../../../api/hooks';
+import { useDateTimePrefs } from '../../../lib/useDateTimePrefs';
+import { TimePicker } from '../../../ui/TimePicker';
 import { native } from '../../../shell/native';
 import { Popover, Segmented, Toggle } from '../../../ui';
 import type { RowCtx, RowDef, SettingsBody } from './types';
@@ -9,27 +11,6 @@ const isOn = (b: SettingsBody) => Object.values(b).some((v) => v === true);
 export function saveNotify(c: Pick<RowCtx, 'save'>, body: SettingsBody): void {
   if (isOn(body)) void native.notifyPermission();
   void c.save(body);
-}
-
-function TimeField({ label, value, disabled, onSave }: { label: string; value: string; disabled: boolean; onSave: (v: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const commit = () => {
-    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(draft) && draft !== value) onSave(draft);
-    else setDraft(value);
-  };
-  return (
-    <input
-      type="time"
-      className="gp-set-time num"
-      aria-label={label}
-      value={draft}
-      disabled={disabled}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
-    />
-  );
 }
 
 const toggle = (id: 'notify_daily' | 'notify_overdue' | 'notify_review' | 'notify_follow_focus', label: string, part: string, icon: RowDef['icon'], tile: string, keywords: string[]): RowDef => ({
@@ -73,6 +54,11 @@ function ProjectsPicker({ c }: { c: RowCtx }) {
   );
 }
 
+function SendAt({ c }: { c: RowCtx }) {
+  const { timeFormat } = useDateTimePrefs();
+  return <TimePicker label="Send at" value={c.s.notify_time} h12={timeFormat === '12h'} disabled={c.disabled} onChange={(v) => void c.save({ notify_time: v })} />;
+}
+
 const dailyOff = (s: { notify_daily: boolean }) => !s.notify_daily;
 
 export const notificationsRows: RowDef[] = [
@@ -87,7 +73,7 @@ export const notificationsRows: RowDef[] = [
     tile: '#E8800F',
     tooltip: 'Reminders, the summary and overdue alerts go out at this time',
     disabled: (s) => !s.notify_daily && !s.notify_overdue,
-    render: (c) => <TimeField label="Send at" value={c.s.notify_time} disabled={c.disabled} onSave={(v) => void c.save({ notify_time: v })} />,
+    render: (c) => <SendAt c={c} />,
   },
   {
     id: 'notify_due',

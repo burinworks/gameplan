@@ -95,3 +95,11 @@ test('text size slider shows the saved scale', async ({ page, engine }, info) =>
   await page.screenshot({ path: `test-results/settings/${info.project.name}-text-140.png` });
   await page.request.patch(`${engine.baseURL}/api/settings`, { data: { ui_scale: 100 } });
 });
+
+test('the Send at time picker opens its list', async ({ page, engine }, info) => {
+  await page.goto(`${engine.baseURL}/settings/notifications`);
+  await sheet(page).getByRole('button', { name: 'Choose Send at' }).click();
+  await expect(page.getByRole('listbox', { name: 'Send at' })).toBeInViewport();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `test-results/settings/${info.project.name}-time-picker.png` });
+});

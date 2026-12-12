@@ -492,13 +492,13 @@ describe('Notifications', () => {
     expect(await within(await findRow('Projects')).findByRole('button', { name: '1 left out' })).toBeInTheDocument();
   });
 
-  it('Send at saves notify_time', async () => {
-    openSheet('notifications', { notify_time: '09:00' }, projects);
-    const input = within(await findRow('Send at')).getByLabelText('Send at');
-    expect(input).toHaveValue('09:00');
-    fireEvent.change(input, { target: { value: '07:45' } });
-    fireEvent.blur(input);
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_time: '07:45' }));
+  it('Send at is a time picker that follows the 12/24-hour setting and saves notify_time', async () => {
+    openSheet('notifications', { notify_time: '21:00', time_format: '12h' }, projects);
+    const group = within(await findRow('Send at')).getByRole('group', { name: 'Send at' });
+    expect(within(group).getByRole('spinbutton', { name: 'AM/PM' })).toHaveTextContent('PM');
+    await userEvent.click(within(group).getByRole('button', { name: 'Choose Send at' }));
+    await userEvent.click(await screen.findByRole('button', { name: '7:00 AM' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_time: '07:00' }));
   });
 
   it('shows a sample banner and hides Follow Focus mode', async () => {
