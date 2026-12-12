@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit && tsc -p ui/tsconfig.json --noEmit",
     "lint:comments": "node scripts/lint-comments.mjs",
     "lint": "npm run typecheck && npm run lint:comments",
+    "docs:machines": "tsx src/docs/state-machines.ts",
     "build": "tsc -p tsconfig.build.json && vite build --config ui/vite.config.ts",
     "dev:ui": "vite --config ui/vite.config.ts",
     "e2e": "playwright test",
