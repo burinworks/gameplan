@@ -88,8 +88,8 @@ test('the time zone picker opens on top of the sheet, below its button', async (
 
 test('the Send at time picker opens its list', async ({ page, engine }, info) => {
   await page.goto(`${engine.baseURL}/settings/notifications`);
-  await sheet(page).getByRole('button', { name: 'Choose Send at' }).click();
-  await expect(page.getByRole('listbox', { name: 'Send at' })).toBeInViewport();
+  await sheet(page).getByRole('button', { name: 'Choose Reminder time' }).click();
+  await expect(page.getByRole('listbox', { name: 'Reminder time' })).toBeInViewport();
   await page.waitForTimeout(150);
   await page.screenshot({ path: `test-results/settings/${info.project.name}-time-picker.png` });
 });

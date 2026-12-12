@@ -28,10 +28,13 @@ export const DEFAULTS = {
   grid_lines: 'weeks',
   timeline_zoom: 'week',
   app_icon: 'default',
-  notify_daily: true,
-  notify_time: '09:00',
+  notify_reminders: true,
+  notify_reminders_time: '09:00',
   notify_due: 'day',
-  notify_excluded_projects: [] as string[],
+  notify_reminders_excluded: [] as string[],
+  notify_summary: false,
+  notify_summary_time: '08:30',
+  notify_summary_excluded: [] as string[],
   notify_overdue: true,
   notify_review: true,
   notify_follow_focus: true,
@@ -77,11 +80,15 @@ const hotkey = (v: unknown) =>
     ? null
     : 'must be null or a shortcut like Alt+Shift+Space with Cmd, Ctrl or Alt';
 
+const projectIds = (v: unknown) =>
+  Array.isArray(v) && v.length <= 1000 && v.every((n) => typeof n === 'string' && n !== '') ? null : 'must be a list of project ids';
+
 const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>> = {
   window_opacity: (v) => (isInt(v, 30, 80) ? null : 'must be an integer 30..80'),
-  notify_time: time,
-  notify_excluded_projects: (v) =>
-    Array.isArray(v) && v.length <= 1000 && v.every((n) => typeof n === 'string' && n !== '') ? null : 'must be a list of project ids',
+  notify_reminders_time: time,
+  notify_summary_time: time,
+  notify_reminders_excluded: projectIds,
+  notify_summary_excluded: projectIds,
   hotkey_capture: hotkey,
   hotkey_popover: hotkey,
   working_days: (v) =>

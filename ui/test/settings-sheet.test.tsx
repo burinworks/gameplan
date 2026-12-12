@@ -106,7 +106,7 @@ describe('Settings sheet', () => {
     it('highlights the matched part of the label', async () => {
       openSheet('general');
       await userEvent.type(screen.getByRole('searchbox'), 'summ');
-      expect(screen.getAllByText(/^summ$/i, { selector: 'mark' })).toHaveLength(2);
+      expect(screen.getAllByText(/^summ$/i, { selector: 'mark' })).toHaveLength(3);
     });
 
     it('no match → "No settings match “…”"; Esc clears to the last page, next Esc closes', async () => {
@@ -129,11 +129,11 @@ describe('Settings sheet', () => {
     });
 
     it('results keep the disabled state of the page and the controls work', async () => {
-      openSheet('general', { notify_daily: false });
+      openSheet('general', { notify_reminders: false });
       await userEvent.type(screen.getByRole('searchbox'), 'remind');
       const due = () => document.querySelector('[data-row="notify_due"]');
       await waitFor(() => expect(due()).toHaveAttribute('aria-disabled', 'true'));
-      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders & daily summary' }));
+      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders' }));
       await waitFor(() => expect(due()).not.toHaveAttribute('aria-disabled'));
     });
 
@@ -142,7 +142,7 @@ describe('Settings sheet', () => {
         'PATCH /api/settings': () => Response.json({ error: { code: 'invalid', message: 'nope' } }, { status: 400 }),
       });
       await userEvent.type(screen.getByRole('searchbox'), 'daily');
-      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders & daily summary' }));
+      await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
       expect(await screen.findByRole('alert')).toBeInTheDocument();
     });
   });

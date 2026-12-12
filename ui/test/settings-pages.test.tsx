@@ -434,16 +434,19 @@ describe('Notifications', () => {
 
   const projects = { '/api/projects': [{ id: 'p1', slug: 'site', name: 'Site', color: '#3FA796' }, { id: 'p2', slug: 'quiet', name: 'Quiet', color: '#B66AD0' }] };
 
-  it('one switch on top covers reminders and the summary; switching it on asks macOS for permission', async () => {
-    openSheet('notifications', { notify_daily: false }, projects);
-    const top = await findRow('Reminders & daily summary');
-    expect(rowFor('Remind about')).toHaveAttribute('aria-disabled', 'true');
-    expect(rowFor('Projects')).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(within(top).getByRole('switch', { name: 'Reminders & daily summary' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_daily: true }));
-    expect(bridge.notifyPermission).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Daily summary')).toBeNull();
-    expect(screen.queryByText('Summary time')).toBeNull();
+  const block = async (name: string) => screen.findByRole('region', { name });
+
+  it('Reminders and Daily summary are two blocks, each with its own switch; switching one on asks macOS for permission', async () => {
+    openSheet('notifications', { notify_reminders: false, notify_summary: false }, projects);
+    const rem = await block('Reminders');
+    const sum = await block('Daily summary');
+    expect(within(rem).getByText('Remind about').closest('[data-row]')).toHaveAttribute('aria-disabled', 'true');
+    expect(within(sum).getByText('Projects').closest('[data-row]')).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(within(sum).getByRole('switch', { name: 'Daily summary' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_summary: true }));
+    await userEvent.click(within(rem).getByRole('switch', { name: 'Reminders' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_reminders: true }));
+    expect(bridge.notifyPermission).toHaveBeenCalledTimes(2);
   });
 
   it('Remind about, Overdue tasks and Tasks ready for review save their keys', async () => {
@@ -456,28 +459,31 @@ describe('Notifications', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ notify_review: false }));
   });
 
-  it('Projects: unticking a project leaves it out of reminders and summaries', async () => {
-    openSheet('notifications', { notify_excluded_projects: [] }, projects);
-    const btn = within(await findRow('Projects')).getByRole('button', { name: /All projects/ });
-    await userEvent.click(btn);
-    const quiet = await screen.findByRole('checkbox', { name: 'Quiet' });
+  it('each block has its own Send at time picker that follows the 12/24-hour setting', async () => {
+    openSheet('notifications', { notify_summary: true, notify_reminders_time: '21:00', notify_summary_time: '08:30', time_format: '12h' }, projects);
+    const rem = await within(await block('Reminders')).findByRole('group', { name: 'Reminder time' });
+    expect(within(rem).getByRole('spinbutton', { name: 'AM/PM' })).toHaveTextContent('PM');
+    await userEvent.click(within(rem).getByRole('button', { name: 'Choose Reminder time' }));
+    await userEvent.click(await screen.findByRole('button', { name: '7:00 AM' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_reminders_time: '07:00' }));
+    const sum = within(await block('Daily summary')).getByRole('group', { name: 'Summary time' });
+    expect(within(sum).getByRole('spinbutton', { name: 'Hours' })).toHaveTextContent('8');
+    await userEvent.click(within(sum).getByRole('button', { name: 'Choose Summary time' }));
+    await userEvent.click(await screen.findByRole('button', { name: '6:00 PM' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_summary_time: '18:00' }));
+  });
+
+  it('each block has its own Projects list', async () => {
+    openSheet('notifications', { notify_summary: true, notify_reminders_excluded: ['p2'], notify_summary_excluded: [] }, projects);
+    const rem = await block('Reminders');
+    const sum = await block('Daily summary');
+    expect(await within(rem).findByRole('button', { name: '1 left out' })).toBeInTheDocument();
+    await userEvent.click(within(sum).getByRole('button', { name: 'All projects' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Projects in the summary' });
+    const quiet = within(dialog).getByRole('checkbox', { name: 'Quiet' });
     expect(quiet).toBeChecked();
     await userEvent.click(quiet);
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_excluded_projects: ['p2'] }));
-  });
-
-  it('Projects shows how many are left out', async () => {
-    openSheet('notifications', { notify_excluded_projects: ['p2'] }, projects);
-    expect(await within(await findRow('Projects')).findByRole('button', { name: '1 left out' })).toBeInTheDocument();
-  });
-
-  it('Send at is a time picker that follows the 12/24-hour setting and saves notify_time', async () => {
-    openSheet('notifications', { notify_time: '21:00', time_format: '12h' }, projects);
-    const group = within(await findRow('Send at')).getByRole('group', { name: 'Send at' });
-    expect(within(group).getByRole('spinbutton', { name: 'AM/PM' })).toHaveTextContent('PM');
-    await userEvent.click(within(group).getByRole('button', { name: 'Choose Send at' }));
-    await userEvent.click(await screen.findByRole('button', { name: '7:00 AM' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ notify_time: '07:00' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ notify_summary_excluded: ['p2'] }));
   });
 
   it('shows a sample banner and hides Follow Focus mode', async () => {

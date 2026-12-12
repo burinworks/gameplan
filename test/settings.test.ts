@@ -57,7 +57,7 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { working_days: [] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { working_days: [1, 1] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { working_days: [7] }), 'invalid', 'working_days');
-    expectCode(() => store.setSettings(YOU, { notify_time: '24:00' }), 'invalid', 'notify_time');
+    expectCode(() => store.setSettings(YOU, { notify_reminders_time: '24:00' }), 'invalid', 'notify_reminders_time');
     expectCode(() => store.setSettings(YOU, { hotkey_capture: 'Shift+A' }), 'invalid', 'hotkey_capture');
     expectCode(() => store.setSettings(YOU, { default_task_days: 0 }), 'invalid', 'default_task_days');
     expectCode(() => store.setSettings(YOU, { backup_keep: 20 }), 'invalid', 'backup_keep');
@@ -96,12 +96,21 @@ describe('settings', () => {
 
   it('reminders and the summary share one switch, one time and a project exclusion list', () => {
     const { store, db } = setup();
-    expect(getSettings(db)).toMatchObject({ notify_daily: true, notify_time: '09:00', notify_due: 'day', notify_excluded_projects: [] });
-    for (const k of ['notify_digest', 'notify_digest_time', 'notify_due_time']) expect(getSettings(db)).not.toHaveProperty(k);
+    expect(getSettings(db)).toMatchObject({
+      notify_reminders: true,
+      notify_reminders_time: '09:00',
+      notify_due: 'day',
+      notify_reminders_excluded: [],
+      notify_summary: false,
+      notify_summary_time: '08:30',
+      notify_summary_excluded: [],
+    });
+    for (const k of ['notify_daily', 'notify_time', 'notify_excluded_projects', 'notify_digest', 'notify_digest_time', 'notify_due_time']) expect(getSettings(db)).not.toHaveProperty(k);
     expectCode(() => store.setSettings(YOU, { notify_due: 'off' } as never), 'invalid', 'notify_due');
-    expectCode(() => store.setSettings(YOU, { notify_time: '9am' }), 'invalid', 'notify_time');
-    expectCode(() => store.setSettings(YOU, { notify_excluded_projects: [1] as never }), 'invalid', 'notify_excluded_projects');
-    expect(store.setSettings(YOU, { notify_excluded_projects: ['p1'] }).notify_excluded_projects).toEqual(['p1']);
+    expectCode(() => store.setSettings(YOU, { notify_summary_time: '9am' }), 'invalid', 'notify_summary_time');
+    expectCode(() => store.setSettings(YOU, { notify_reminders_excluded: [1] as never }), 'invalid', 'notify_reminders_excluded');
+    expectCode(() => store.setSettings(YOU, { notify_summary_excluded: 'p1' as never }), 'invalid', 'notify_summary_excluded');
+    expect(store.setSettings(YOU, { notify_summary_excluded: ['p1'] }).notify_summary_excluded).toEqual(['p1']);
   });
 
   it('app_icon accepts the new icon styles', () => {

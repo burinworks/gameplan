@@ -19,8 +19,8 @@ function seeded(over: Partial<Settings> = {}) {
 }
 
 describe('notifications', () => {
-  it('due reminders fire at notify_time on the end date, once', () => {
-    const { db, task, settings } = seeded({ notify_due: 'day', notify_time: '09:00' });
+  it('due reminders fire at the reminder time on the end date, once', () => {
+    const { db, task, settings } = seeded({ notify_due: 'day', notify_reminders_time: '09:00' });
     const id = task('Ship it', '2026-12-10');
     expect(dueNotices(db, at('2026-12-10', '08:59'), settings())).toEqual([]);
     const fired = dueNotices(db, at('2026-12-10', '09:00'), settings()).filter((n) => n.key.startsWith('due:'));
@@ -39,48 +39,57 @@ describe('notifications', () => {
     expect(due(at('2026-12-10', '09:30'))).toEqual([]);
   });
 
-  it('the summary goes out at the same notify_time as reminders: due today + slipped since yesterday', () => {
-    const { db, task, settings } = seeded({ notify_time: '08:30', notify_overdue: false });
+  it('the daily summary is off by default', () => {
+    const { db, task, settings } = seeded();
+    task('Today', '2026-12-10');
+    expect(dueNotices(db, at('2026-12-10', '12:00'), settings()).filter((n) => n.key.startsWith('digest:'))).toEqual([]);
+  });
+
+  it('the summary goes out at its own time: due today + slipped since yesterday', () => {
+    const { db, task, settings } = seeded({ notify_summary: true, notify_summary_time: '08:30', notify_reminders_time: '10:00', notify_overdue: false });
     task('Today A', '2026-12-10');
     task('Today B', '2026-12-10');
     task('Slipped', '2026-12-09');
     task('Old', '2026-12-01');
     expect(dueNotices(db, at('2026-12-10', '08:29'), settings())).toEqual([]);
-    expect(dueNotices(db, at('2026-12-10', '08:30'), settings()).find((n) => n.key.startsWith('digest:'))).toEqual({
-      key: 'digest:2026-12-10',
-      title: 'Today',
-      body: '2 due · 1 slipped',
-      path: '/',
-    });
+    expect(dueNotices(db, at('2026-12-10', '08:30'), settings())).toEqual([{ key: 'digest:2026-12-10', title: 'Today', body: '2 due · 1 slipped', path: '/' }]);
+    expect(dueNotices(db, at('2026-12-10', '10:00'), settings()).map((n) => n.key.split(':')[0])).toEqual(['due', 'due', 'digest']);
   });
 
-  it('one switch turns reminders and the summary off together; overdue alerts keep their own toggle', () => {
-    const { db, task, settings } = seeded({ notify_daily: false, notify_overdue: true });
+  it('reminders and the summary switch on and off separately', () => {
+    const { db, task, settings, store } = seeded({ notify_reminders: false, notify_summary: true, notify_overdue: false });
     task('Today', '2026-12-10');
-    const late = task('Late', '2026-12-09');
-    expect(dueNotices(db, at('2026-12-10', '10:00'), settings()).map((n) => n.key)).toEqual([`overdue:${late}:2026-12-09`]);
+    expect(dueNotices(db, at('2026-12-10', '10:00'), settings()).map((n) => n.key)).toEqual(['digest:2026-12-10']);
+    store.setSettings(YOU, { notify_reminders: true, notify_summary: false });
+    expect(dueNotices(db, at('2026-12-10', '10:00'), settings()).map((n) => n.key.split(':')[0])).toEqual(['due']);
   });
 
-  it('excluded projects stay out of reminders, the summary, overdue and review alerts', () => {
-    const { db, store, task, settings } = seeded({ notify_overdue: true });
+  it('each block leaves out its own projects; overdue and review alerts follow the reminder list', () => {
+    const { db, store, task, settings } = seeded({ notify_overdue: true, notify_summary: true });
     task('Site today', '2026-12-10');
     store.createProject(YOU, { name: 'Quiet', areas: [{ name: 'Misc' }], firstMilestone: { name: 'M', due: '2026-12-31' } });
     const quiet = db.prepare("SELECT p.id AS pid, m.id AS mid FROM projects p JOIN milestones m ON m.project_id = p.id WHERE p.slug = 'quiet'").get() as { pid: string; mid: string };
     const q1 = store.createTask(YOU, quiet.mid, { title: 'Quiet today', start: '2026-12-10', end: '2026-12-10' }).id;
     store.createTask(YOU, quiet.mid, { title: 'Quiet late', start: '2026-12-09', end: '2026-12-09' });
-    store.setSettings(YOU, { notify_excluded_projects: [quiet.pid] });
-    const out = dueNotices(db, at('2026-12-10', '10:00'), settings());
+
+    store.setSettings(YOU, { notify_reminders_excluded: [quiet.pid] });
+    let out = dueNotices(db, at('2026-12-10', '10:00'), settings());
     expect(out.map((n) => n.title)).toEqual(['Site today', 'Today']);
-    expect(out.find((n) => n.key.startsWith('digest:'))!.body).toBe('1 due · 0 slipped');
+    expect(out.find((n) => n.key.startsWith('digest:'))!.body).toBe('2 due · 1 slipped');
     const seen: ReturnType<typeof reviewNotice>[] = [];
     const off = store.onChange((e) => seen.push(reviewNotice(db, e, settings())));
     store.updateTask({ actor: 'ai:codex' }, q1, { status: 'review' });
     off();
     expect(seen.filter(Boolean)).toEqual([]);
+
+    store.setSettings(YOU, { notify_reminders_excluded: [], notify_summary_excluded: [quiet.pid] });
+    out = dueNotices(db, at('2026-12-10', '10:00'), settings());
+    expect(out.find((n) => n.key.startsWith('digest:'))!.body).toBe('1 due · 0 slipped');
+    expect(out.some((n) => n.title === 'Quiet late')).toBe(true);
   });
 
   it('overdue fires once, the morning after the end date', () => {
-    const { db, task, settings } = seeded({ notify_daily: false, notify_overdue: true });
+    const { db, task, settings } = seeded({ notify_reminders: false, notify_overdue: true });
     const id = task('Late', '2026-12-09');
     expect(dueNotices(db, at('2026-12-09', '20:00'), settings())).toEqual([]);
     const fired = dueNotices(db, at('2026-12-10', '09:00'), settings());
@@ -91,7 +100,7 @@ describe('notifications', () => {
   });
 
   it('overdue fires again when a rescheduled task slips a second time', () => {
-    const { db, store, task, settings } = seeded({ notify_daily: false, notify_overdue: true });
+    const { db, store, task, settings } = seeded({ notify_reminders: false, notify_overdue: true });
     const id = task('Late', '2026-12-09');
     const first = dueNotices(db, at('2026-12-10', '09:00'), settings());
     markSent(db, first[0]!.key, at('2026-12-10', '09:00'));
@@ -123,7 +132,7 @@ describe('notifications', () => {
 
 describe('startNotices', () => {
   it('a notice nobody received is kept for the next tick; a delivered one is marked sent', () => {
-    const { db, task, settings } = seeded({ notify_due: 'day', notify_time: '09:00' });
+    const { db, task, settings } = seeded({ notify_due: 'day', notify_reminders_time: '09:00', notify_summary: true, notify_summary_time: '09:00' });
     task('Ship it', '2026-12-01');
     const clock = { now: () => '2026-12-01T09:00:00Z', today: () => '2026-12-01' };
     const got: string[] = [];

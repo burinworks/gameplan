@@ -18,7 +18,7 @@ const taskPath = (slug: string, id: string) => `/p/${slug}/timeline?task=${encod
 
 type OpenTask = { id: string; title: string; end: string; slug: string };
 
-function openTasks(db: DatabaseSync, s: Settings, where: string, ...args: string[]): OpenTask[] {
+function openTasks(db: DatabaseSync, excluded: string[], where: string, ...args: string[]): OpenTask[] {
   return db
     .prepare(
       `SELECT t.id, t.title, t."end" AS "end", p.slug FROM tasks t
@@ -28,7 +28,7 @@ function openTasks(db: DatabaseSync, s: Settings, where: string, ...args: string
          AND t.status NOT IN ('done', 'cancelled') AND ${where}
        ORDER BY t."end", t.rowid`,
     )
-    .all(JSON.stringify(s.notify_excluded_projects), ...args) as OpenTask[];
+    .all(JSON.stringify(excluded), ...args) as OpenTask[];
 }
 
 const sent = (db: DatabaseSync, key: string) => db.prepare('SELECT 1 FROM notices_sent WHERE key = ?').get(key) !== undefined;
@@ -42,20 +42,25 @@ export function dueNotices(db: DatabaseSync, nowIso: string, s: Settings): Notic
   const out: Notice[] = [];
   const atOrAfter = (hhmm: string) => time >= hhmm;
 
-  if (!atOrAfter(s.notify_time)) return [];
+  const remindersDue = atOrAfter(s.notify_reminders_time);
+  const rem = s.notify_reminders_excluded;
 
-  if (s.notify_daily) {
+  if (s.notify_reminders && remindersDue) {
     const end = s.notify_due === 'day_before' ? addDays(today, 1) : today;
-    for (const t of openTasks(db, s, `t.status != 'review' AND t."end" = ?`, end)) {
+    for (const t of openTasks(db, rem, `t.status != 'review' AND t."end" = ?`, end)) {
       out.push({ key: `due:${t.id}:${t.end}`, title: t.title, body: s.notify_due === 'day_before' ? 'Due tomorrow' : 'Due today', path: taskPath(t.slug, t.id) });
     }
-    const due = openTasks(db, s, `t."end" = ?`, today).length;
-    const slipped = openTasks(db, s, `t.status != 'review' AND t."end" = ?`, addDays(today, -1)).length;
+  }
+
+  if (s.notify_summary && atOrAfter(s.notify_summary_time)) {
+    const sum = s.notify_summary_excluded;
+    const due = openTasks(db, sum, `t."end" = ?`, today).length;
+    const slipped = openTasks(db, sum, `t.status != 'review' AND t."end" = ?`, addDays(today, -1)).length;
     out.push({ key: `digest:${today}`, title: 'Today', body: `${due} due · ${slipped} slipped`, path: '/' });
   }
 
-  if (s.notify_overdue) {
-    for (const t of openTasks(db, s, `t.status != 'review' AND t."end" = ?`, addDays(today, -1))) {
+  if (s.notify_overdue && remindersDue) {
+    for (const t of openTasks(db, rem, `t.status != 'review' AND t."end" = ?`, addDays(today, -1))) {
       out.push({ key: `overdue:${t.id}:${t.end}`, title: t.title, body: 'Overdue', path: taskPath(t.slug, t.id) });
     }
   }
@@ -69,7 +74,7 @@ export function reviewNotice(db: DatabaseSync, e: EventRow, s: Settings): Notice
   const t = db
     .prepare('SELECT t.title, p.slug, p.id AS pid FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id WHERE t.id = ?')
     .get(e.entityId) as { title: string; slug: string; pid: string } | undefined;
-  if (!t || s.notify_excluded_projects.includes(t.pid)) return null;
+  if (!t || s.notify_reminders_excluded.includes(t.pid)) return null;
   return { key: `review:${e.entityId}:${e.id}`, title: t.title, body: 'Ready for review', path: taskPath(t.slug, e.entityId) };
 }
 
