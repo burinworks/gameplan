@@ -102,3 +102,22 @@ test('the app icon picker shows 13 icons', async ({ page, engine }, info) => {
   await page.waitForTimeout(200);
   await group.screenshot({ path: `test-results/settings/${info.project.name}-app-icons.png` });
 });
+
+test('the Delete confirm button has a readable white label on red, at rest and on hover', async ({ page, engine }) => {
+  await page.request.post(`${engine.baseURL}/api/agents/tokens`, { data: { label: 'Probe app' } });
+  await page.goto(`${engine.baseURL}/settings/general`);
+  const row = sheet(page).getByRole('group', { name: 'Probe app' });
+  await row.getByRole('button', { name: 'Delete Probe app' }).click();
+  const confirm = row.getByRole('button', { name: 'Confirm delete Probe app' });
+  await expect(confirm).toHaveText('Delete');
+  const look = () => confirm.evaluate((el) => { const s = getComputedStyle(el); return { color: s.color, bg: s.backgroundColor }; });
+  await page.mouse.move(0, 0);
+  const rest = await look();
+  expect(rest.color).toBe('rgb(255, 255, 255)');
+  expect(rest.bg).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  await confirm.hover();
+  const hover = await look();
+  expect(hover.color).toBe('rgb(255, 255, 255)');
+  expect(hover.bg).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  await row.getByRole('button', { name: 'Cancel' }).click();
+});

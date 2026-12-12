@@ -485,8 +485,13 @@
   font-size: var(--gp-fs-meta);
   color: var(--gp-text2);
 }
-.gp-set__btn--danger {
+.gp-set__btn.gp-set__btn--danger {
   background: var(--gp-risk);
+  color: #fff;
+  box-shadow: none;
+}
+.gp-set__btn.gp-set__btn--danger:hover {
+  background: color-mix(in srgb, var(--gp-risk) 85%, #000);
   color: #fff;
 }
 .gp-set-app__avatar {
@@ -835,8 +840,13 @@
   display: flex;
   gap: 6px;
 }
-.gp-set__btn--primary {
+.gp-set__btn.gp-set__btn--primary {
   background: var(--gp-accent);
+  color: #fff;
+  box-shadow: none;
+}
+.gp-set__btn.gp-set__btn--primary:hover {
+  background: color-mix(in srgb, var(--gp-accent) 85%, #000);
   color: #fff;
 }
 .gp-set-connect__make {
