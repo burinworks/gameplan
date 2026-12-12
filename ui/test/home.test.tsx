@@ -130,6 +130,22 @@ describe('Home empty states', () => {
     expect(screen.getByText('Nothing finished yet this week')).toBeInTheDocument();
   });
 
+  it('hides Plan my day when there are no tasks to plan, even with projects', async () => {
+    mockFetch({ ...routes({ ...empty, todayTasks: [] }) });
+    wrap(<Home />);
+    const plan = await screen.findByRole('region', { name: 'My plan' });
+    expect(within(plan).getByText('Nothing planned for today')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: 'Plan my day' })).toBeNull();
+  });
+
+  it('hides the header Plan my day when the plan has items but nothing is left to pick', async () => {
+    mockFetch(routes({ ...homeFixture, todayTasks: [], pickUp: [], alsoToday: [] }));
+    wrap(<Home />);
+    await screen.findAllByTestId('plan-row');
+    expect(screen.queryByRole('button', { name: 'Plan my day' })).toBeNull();
+  });
+
   it('starts the timeline on a week boundary a week before this one', async () => {
     const f = mockFetch(routes());
     wrap(<Home />);
