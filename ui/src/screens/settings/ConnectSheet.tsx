@@ -21,6 +21,7 @@ export function ConnectSheet({ onClose }: { onClose: () => void }) {
   const snippet = made?.client === client ? made.snippets[client] : undefined;
   const make = () =>
     label &&
+    !create.isPending &&
     create.mutate(label, {
       onSuccess: (r) => {
         setMade({ client, snippets: r.snippets });

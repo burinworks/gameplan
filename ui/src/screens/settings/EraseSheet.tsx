@@ -35,7 +35,7 @@ export function EraseSheet({ onClose }: { onClose: () => void }) {
           spellCheck={false}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && ready && erase.mutate()}
+          onKeyDown={(e) => e.key === 'Enter' && ready && !erase.isPending && erase.mutate()}
         />
         {error && (
           <p className="gp-set-row__error" role="alert">
