@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAddLog, useDeleteLog, useEditLog } from '../api/hooks';
 import type { TreeLogEntry } from '../api/types';
 import { fmtActorAt } from '../lib/format';
-import { Menu, Undo } from '../ui';
+import { Menu, removeWithUndo, usePendingRemovals } from '../ui';
 import { Icon } from '../ui/Icon';
 
 export const LOG_MAX = 2000;
@@ -71,7 +71,7 @@ export function ExecutionLog({ taskId, log, readOnly = false }: { taskId: string
   const edit = useEditLog();
   const del = useDeleteLog();
   const [editing, setEditing] = useState<string | null>(null);
-  const [pending, setPending] = useState<string[]>([]);
+  const pending = usePendingRemovals();
 
   const now = new Date();
   return (
@@ -82,17 +82,7 @@ export function ExecutionLog({ taskId, log, readOnly = false }: { taskId: string
       ) : (
         <ol className="gp-log__list">
           {log.map((e, i) =>
-            pending.includes(e.id) ? (
-              <Undo
-                key={e.id}
-                message="Entry deleted"
-                onUndo={() => setPending((p) => p.filter((x) => x !== e.id))}
-                onExpire={() => {
-                  setPending((p) => p.filter((x) => x !== e.id));
-                  del.mutate(e.id);
-                }}
-              />
-            ) : (
+            pending.has(e.id) ? null : (
               <li key={e.id} className={`gp-log__entry${i === 0 ? ' is-latest' : ''}`}>
                 <span className="gp-log__dot" aria-hidden="true" />
                 <div className="gp-log__body">
@@ -125,7 +115,7 @@ export function ExecutionLog({ taskId, log, readOnly = false }: { taskId: string
                     trigger={<Icon name="more" size={14} />}
                     items={[
                       { label: 'Edit', onSelect: () => setEditing(e.id) },
-                      { label: 'Delete', danger: true, onSelect: () => setPending((p) => [...p, e.id]) },
+                      { label: 'Delete', danger: true, onSelect: () => removeWithUndo(e.id, 'Entry deleted', () => del.mutate(e.id)) },
                     ]}
                   />
                 </span>

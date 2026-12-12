@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useAttach, useDetach, useUpdateAttachment } from '../api/hooks';
 import type { Attachment } from '../api/types';
 import { fmtActor } from '../lib/format';
-import { Chip, Icon, Tooltip, Undo, type IconName } from '../ui';
+import { Chip, Icon, removeWithUndo, Tooltip, usePendingRemovals, type IconName } from '../ui';
 import { PaneIcon } from './icons';
 
 const ICON: Record<Attachment['kind'], IconName> = { commit: 'commit', pr: 'pr', file: 'file', link: 'link', note: 'file', ticket: 'ticket' };
@@ -91,23 +91,12 @@ function EditLink({ a, onDone }: { a: Attachment; onDone: () => void }) {
 export function Links({ items, editable, noun = 'Link', label }: { items: Attachment[]; editable?: boolean; noun?: string; label?: string }) {
   const detach = useDetach();
   const [editing, setEditing] = useState<string | null>(null);
-  const [pending, setPending] = useState<string[]>([]);
+  const pending = usePendingRemovals();
 
   return (
     <ul className="gp-links" aria-label={label}>
       {items.map((a) => {
-        if (pending.includes(a.id))
-          return (
-            <Undo
-              key={a.id}
-              message={`${noun} removed`}
-              onUndo={() => setPending((p) => p.filter((x) => x !== a.id))}
-              onExpire={() => {
-                setPending((p) => p.filter((x) => x !== a.id));
-                detach.mutate(a.id);
-              }}
-            />
-          );
+        if (pending.has(a.id)) return null;
         if (editing === a.id) return <EditLink key={a.id} a={a} onDone={() => setEditing(null)} />;
         const label = labelOf(a);
         return (
@@ -130,7 +119,7 @@ export function Links({ items, editable, noun = 'Link', label }: { items: Attach
                   </button>
                 </Tooltip>
                 <Tooltip label="Remove">
-                  <button type="button" className="gp-links__act" aria-label={`Remove ${label}`} onClick={() => setPending((p) => [...p, a.id])}>
+                  <button type="button" className="gp-links__act" aria-label={`Remove ${label}`} onClick={() => removeWithUndo(a.id, `${noun} removed`, () => detach.mutate(a.id))}>
                     <PaneIcon name="trash" size={12} />
                   </button>
                 </Tooltip>
