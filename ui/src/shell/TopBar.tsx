@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { closeSettings } from '../screens/settings/sheetState';
 import { onShellEvent } from './native';
 import { useCaptureField } from '../lib/useCaptureField';
 import { CaptureInput } from '../ui/CaptureInput';
@@ -36,8 +37,13 @@ function CaptureControl() {
   useEffect(
     () =>
       onShellEvent('gp://capture', () => {
-        input.current?.focus();
-        input.current?.select();
+        const focus = () => {
+          input.current?.focus();
+          input.current?.select();
+        };
+        closeSettings();
+        focus();
+        requestAnimationFrame(focus);
       }),
     [],
   );

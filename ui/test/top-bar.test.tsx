@@ -5,6 +5,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { ADDED_MS, REMOVED_MS, TopBar } from '../src/shell/TopBar';
+import { openSettings } from '../src/screens/settings/sheetState';
 import { MOTION } from '../src/ui/motion';
 import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
@@ -70,6 +71,16 @@ describe('TopBar', () => {
     field.blur();
     act(() => shellEvents.get('gp://capture')?.());
     expect(field).toHaveFocus();
+  });
+
+  it('the Quick add shortcut closes Settings first, then focuses the capture field', async () => {
+    renderApp();
+    const field = await screen.findByRole('textbox', { name: 'Capture to Inbox' });
+    act(() => openSettings('shortcuts'));
+    expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    act(() => shellEvents.get('gp://capture')?.());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull());
+    await waitFor(() => expect(field).toHaveFocus());
   });
 
   it('bar and spacer are drag regions; controls are not', () => {
