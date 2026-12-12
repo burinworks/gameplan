@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type SettingsPage = 'general' | 'appearance' | 'notifications' | 'shortcuts' | 'date-time' | 'tasks' | 'agents' | 'data';
+export type SettingsPage = 'general' | 'appearance' | 'notifications' | 'shortcuts' | 'date-time' | 'data';
 
 export const SETTINGS_PAGES: { id: SettingsPage; label: string; tile: string }[] = [
   { id: 'general', label: 'General', tile: '#5F6670' },
@@ -8,19 +8,21 @@ export const SETTINGS_PAGES: { id: SettingsPage; label: string; tile: string }[]
   { id: 'notifications', label: 'Notifications', tile: '#E5484D' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', tile: '#8E8E93' },
   { id: 'date-time', label: 'Date & Time', tile: '#E8800F' },
-  { id: 'tasks', label: 'Tasks & Inbox', tile: '#2E9E58' },
-  { id: 'agents', label: 'AI Agents', tile: '#8E5CE6' },
   { id: 'data', label: 'Data', tile: '#1E96AC' },
 ];
 
 export const isSettingsPage = (s: string | undefined): s is SettingsPage => SETTINGS_PAGES.some((p) => p.id === s);
+
+const MOVED: Record<string, SettingsPage> = { tasks: 'general', agents: 'general' };
+
+export const resolveSettingsPage = (s: string | undefined): SettingsPage | undefined => (isSettingsPage(s) ? s : s ? MOVED[s] : undefined);
 
 const PAGE_KEY = 'gp.settings.page';
 
 function storedPage(): SettingsPage {
   try {
     const v = localStorage.getItem(PAGE_KEY) ?? undefined;
-    return isSettingsPage(v) ? v : 'general';
+    return resolveSettingsPage(v) ?? 'general';
   } catch {
     return 'general';
   }

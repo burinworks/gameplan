@@ -53,6 +53,9 @@
   border-radius: 50%;
   background: var(--gp-ok);
 }
+.gp-set__dot--off {
+  background: var(--gp-text3);
+}
 .gp-set__grid {
   display: grid;
   grid-template-columns: var(--set-label) minmax(0, 1fr);

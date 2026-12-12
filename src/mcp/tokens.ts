@@ -102,6 +102,20 @@ export function setRevoked(db: DatabaseSync, clock: Clock, id: string, revoked: 
   return getAgentToken(db, id)!;
 }
 
+export function deleteAgentToken(db: DatabaseSync, id: string): void {
+  mustExist(db, id);
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM agent_token_names WHERE token_id = ?').run(id);
+    db.prepare('DELETE FROM agent_tokens WHERE id = ?').run(id);
+    if (id === LEGACY_ID) db.prepare("DELETE FROM settings WHERE key = 'mcp_token'").run();
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 export function decide(db: DatabaseSync, clock: Clock, id: string, norm: string, status: 'allowed' | 'denied'): AgentToken {
   mustExist(db, id);
   const r = db.prepare('UPDATE agent_token_names SET status = ?, decided_at = ? WHERE token_id = ? AND norm = ?').run(status, clock.now(), id, norm);

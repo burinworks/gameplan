@@ -18,8 +18,6 @@ const NAV_ICONS: Record<SettingsPage, SettingsIcon> = {
   notifications: 'bell',
   shortcuts: 'keyboard',
   'date-time': 'calendar',
-  tasks: 'listLines',
-  agents: 'agent',
   data: 'database',
 };
 

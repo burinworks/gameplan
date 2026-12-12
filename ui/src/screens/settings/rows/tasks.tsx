@@ -76,7 +76,7 @@ export function DurationPicker({ s, save }: Pick<RowCtx, 's' | 'save'>) {
 export const tasksRows: RowDef[] = [
   {
     id: 'default_task_days',
-    page: 'tasks',
+    page: 'general',
     label: 'Default task duration',
     keywords: ['length', 'new task', 'days', 'duration'],
     icon: 'duration',
@@ -97,20 +97,21 @@ export const tasksRows: RowDef[] = [
   },
   {
     id: 'rescheduled_days',
-    page: 'tasks',
+    page: 'general',
     part: 'Home & Inbox',
-    label: 'Show rescheduled tasks on Home from',
+    label: 'Rescheduled on Home',
     keywords: ['rescheduled', 'slipped', 'home'],
     icon: 'history',
     tile: '#5B5BD6',
+    tooltip: 'Home lists tasks rescheduled within this many days',
     render: (c) => (
       <Segmented
-        label="Show rescheduled tasks on Home from"
+        label="Rescheduled on Home"
         value={String(c.s.rescheduled_days) as '7' | '14' | '30'}
         options={[
-          { value: '7', label: 'Last 7 days' },
-          { value: '14', label: 'Last 14 days' },
-          { value: '30', label: 'Last 30 days' },
+          { value: '7', label: '7 days' },
+          { value: '14', label: '14 days' },
+          { value: '30', label: '30 days' },
         ]}
         onChange={(v) => c.set('rescheduled_days', Number(v))}
       />
@@ -118,20 +119,21 @@ export const tasksRows: RowDef[] = [
   },
   {
     id: 'inbox_clear_days',
-    page: 'tasks',
+    page: 'general',
     part: 'Home & Inbox',
-    label: 'Remove completed Inbox items',
-    keywords: ['clean up', 'delete', 'triaged', 'inbox'],
+    label: 'Clear done Inbox items',
+    keywords: ['clean up', 'delete', 'triaged', 'inbox', 'remove', 'completed'],
     icon: 'inbox',
     tile: '#2F6BF0',
+    tooltip: 'Removes triaged Inbox items after this many days',
     render: (c) => (
       <Segmented
-        label="Remove completed Inbox items"
+        label="Clear done Inbox items"
         value={String(c.s.inbox_clear_days) as '0' | '7' | '30'}
         options={[
           { value: '0', label: 'Never' },
-          { value: '7', label: 'After 7 days' },
-          { value: '30', label: 'After 30 days' },
+          { value: '7', label: '7 days' },
+          { value: '30', label: '30 days' },
         ]}
         onChange={(v) => c.set('inbox_clear_days', Number(v))}
       />

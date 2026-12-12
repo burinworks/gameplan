@@ -1,6 +1,8 @@
 import type { PublicSettings } from '../../../api/types';
 import { useSettings } from '../../../api/hooks';
 import { RowPanel, SettingRow } from '../rows';
+import { AgentsSection } from './AgentsSection';
+import { TasksSection } from './TasksSection';
 
 export function MenuBarDockPreview({ s }: { s: PublicSettings }) {
   return (
@@ -37,23 +39,33 @@ export function MenuBarDockPreview({ s }: { s: PublicSettings }) {
   );
 }
 
-export function GeneralPage() {
+export function MenuBarDockPanel() {
   const s = useSettings().data;
+  return (
+    <RowPanel title="Menu bar & Dock">
+      {s && <MenuBarDockPreview s={s} />}
+      <SettingRow id="menu_bar_icon" />
+      <SettingRow id="dock_badge" />
+    </RowPanel>
+  );
+}
+
+export function GeneralPage() {
   return (
     <div className="gp-set-cols">
       <div className="gp-set-col">
-        <RowPanel title="Launch">
-          <SettingRow id="open_at_login" />
-          <SettingRow id="start_hidden" />
-          <SettingRow id="open_to" />
-        </RowPanel>
+        <section className="gp-set-section" aria-label="Launch">
+          <h2 className="gp-set-section__title">Launch</h2>
+          <RowPanel>
+            <SettingRow id="open_at_login" />
+            <SettingRow id="start_hidden" />
+            <SettingRow id="open_to" />
+          </RowPanel>
+        </section>
+        <TasksSection />
       </div>
       <div className="gp-set-col">
-        <RowPanel title="Menu bar & Dock">
-          {s && <MenuBarDockPreview s={s} />}
-          <SettingRow id="menu_bar_icon" />
-          <SettingRow id="dock_badge" />
-        </RowPanel>
+        <AgentsSection />
       </div>
     </div>
   );

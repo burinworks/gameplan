@@ -7,11 +7,11 @@ import { openDb } from '../src/db/open.js';
 const TABLES = ['agent_clients', 'agent_token_names', 'agent_tokens', 'areas', 'attachments', 'day_plan_items', 'dependencies', 'events', 'inbox_items', 'milestones', 'notices_sent', 'projects', 'settings', 'task_log', 'tasks', 'todos'];
 
 describe('openDb', () => {
-  it('creates all tables at user_version 8', () => {
+  it('creates all tables at user_version 10', () => {
     const db = openDb(':memory:');
     const rows = db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[];
     expect(rows.map((r) => r.name)).toEqual(TABLES);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(8);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(10);
   });
 
   it('does not re-run applied migrations on reopen', () => {

@@ -5,9 +5,19 @@ import { memoryLocation } from 'wouter/memory-location';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { ADDED_MS, REMOVED_MS, TopBar } from '../src/shell/TopBar';
+import { openSettings } from '../src/screens/settings/sheetState';
 import { MOTION } from '../src/ui/motion';
 import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
+
+const shellEvents = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('../src/shell/native', async (orig) => ({
+  ...(await orig<typeof import('../src/shell/native')>()),
+  onShellEvent: (name: string, cb: () => void) => {
+    shellEvents.set(name, cb);
+    return () => shellEvents.delete(name);
+  },
+}));
 
 function renderApp() {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -56,6 +66,23 @@ function renderBar(post: (body: { text: string }) => unknown = (b) => ({ id: `i-
 afterEach(() => vi.useRealTimers());
 
 describe('TopBar', () => {
+  it('the Quick add shortcut focuses the in-app capture field when Gameplan is in front', () => {
+    const { field } = renderBar();
+    field.blur();
+    act(() => shellEvents.get('gp://capture')?.());
+    expect(field).toHaveFocus();
+  });
+
+  it('the Quick add shortcut closes Settings first, then focuses the capture field', async () => {
+    renderApp();
+    const field = await screen.findByRole('textbox', { name: 'Capture to Inbox' });
+    act(() => openSettings('shortcuts'));
+    expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    act(() => shellEvents.get('gp://capture')?.());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull());
+    await waitFor(() => expect(field).toHaveFocus());
+  });
+
   it('bar and spacer are drag regions; controls are not', () => {
     renderApp();
     const bar = screen.getByRole('toolbar');

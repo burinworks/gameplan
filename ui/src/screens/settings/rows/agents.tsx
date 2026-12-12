@@ -35,7 +35,7 @@ function SetUpButton() {
 
 const permission = (id: 'agents_need_review' | 'agents_require_reason' | 'agents_can_archive' | 'agents_can_create_projects', label: string, icon: RowDef['icon'], tile: string, keywords: string[]): RowDef => ({
   id,
-  page: 'agents',
+  page: 'general',
   part: 'Permissions',
   label,
   keywords,
@@ -47,25 +47,28 @@ const permission = (id: 'agents_need_review' | 'agents_require_reason' | 'agents
 export const agentsRows: RowDef[] = [
   {
     id: 'port',
-    page: 'agents',
+    page: 'general',
     part: 'Server',
     label: 'MCP server',
     keywords: ['port', 'address', 'endpoint', 'url', 'running'],
     icon: 'server',
     tile: '#8E5CE6',
+    sub: (s) => (
+      <span className="gp-set__running">
+        <span className={`gp-set__dot${s.mcp_enabled ? '' : ' gp-set__dot--off'}`} aria-hidden="true" />
+        {s.mcp_enabled ? 'Running' : 'Off'}
+      </span>
+    ),
     render: (c) => (
       <>
-        <span className="gp-set__running">
-          <span className="gp-set__dot" aria-hidden="true" />
-          Running
-        </span>
-        <ServerControl save={c.save} />
+        {c.s.mcp_enabled && <ServerControl save={c.save} />}
+        <Toggle label="MCP server" checked={c.s.mcp_enabled} onChange={(v) => c.set('mcp_enabled', v)} />
       </>
     ),
   },
   {
     id: 'connect',
-    page: 'agents',
+    page: 'general',
     part: 'Server',
     label: 'Connect an app',
     keywords: ['setup', 'claude code', 'codex', 'cursor', 'mcp', 'snippet'],

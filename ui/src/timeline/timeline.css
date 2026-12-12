@@ -800,6 +800,3 @@
   opacity: 0.6;
   pointer-events: none;
 }
-.tl--grid-none .tl-tick {
-  border-left-color: transparent;
-}

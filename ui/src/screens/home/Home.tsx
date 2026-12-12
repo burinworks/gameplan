@@ -9,11 +9,11 @@ import { paths } from '../../app/routes';
 import { useHighlight } from '../../api/live';
 import { fmtActor, fmtActorAt, fmtAgo, fmtHeaderDate, fmtRange, fmtTodos } from '../../lib/format';
 import { weekStartOf } from '../../lib/timeline';
-import { Timeline, type TLRow, type BarColour, type BarLabels, type GridLines } from '../../timeline/Timeline';
+import { Timeline, type TLRow, type BarLabels, type GridLines } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 import { Button, CaptureInput, Chip, EmptyState, Icon, Panel, Row } from '../../ui';
 import { FitList } from './FitList';
-import { PlanPicker } from './PlanPicker';
+import { PlanPicker, planCandidates } from './PlanPicker';
 import './home.css';
 
 function addDays(d: string, n: number): string {
@@ -113,6 +113,7 @@ export function Home() {
   const now = new Date();
   const open = (project: string, id: string) => navigate(paths.task(project, id));
 
+  const canPlan = planCandidates(h).length > 0;
   const overflow = h.doneThisWeek.count - Math.min(h.doneThisWeek.items.length, MAX_CHIPS);
 
   return (
@@ -131,12 +132,12 @@ export function Home() {
           <section className="gp-panel" aria-label="My plan">
             <div className="home__planhead">
               <h2 className="gp-panel__title">My plan</h2>
-              {h.plan.length > 0 && <Button variant="quiet" label="Plan my day" onClick={() => setPlanning(true)} />}
+              {h.plan.length > 0 && canPlan && <Button variant="quiet" label="Plan my day" onClick={() => setPlanning(true)} />}
             </div>
             {h.plan.length === 0 ? (
               <EmptyState
                 title="Nothing planned for today"
-                action={rows.length > 0 ? { label: 'Plan my day', onClick: () => setPlanning(true) } : undefined}
+                action={rows.length > 0 && canPlan ? { label: 'Plan my day', onClick: () => setPlanning(true) } : undefined}
               />
             ) : (
               h.plan.map((p) => <PlanRow key={p.task.id} p={p} onOpen={() => open(p.task.project, p.task.id)} />)
@@ -270,9 +271,7 @@ export function Home() {
           weekStart={weekStart}
           showWeekends={settings.data?.show_weekends ?? true}
           barLabels={settings.data?.bar_labels as BarLabels | undefined}
-          barColour={settings.data?.bar_colour as BarColour | undefined}
           gridLines={settings.data?.grid_lines as GridLines | undefined}
-          todayLine={settings.data?.today_line}
           workingDays={settings.data?.working_days}
           onOpen={(id) => {
             const slug = byMilestone.get(id);

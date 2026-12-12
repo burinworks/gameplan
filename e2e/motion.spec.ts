@@ -75,8 +75,8 @@ test('reduced motion drops the press scale and keeps fades', async ({ page, engi
 });
 
 test('tooltips: the first waits, a neighbour shows at once', async ({ page, engine }) => {
-  await page.goto(`${engine.baseURL}/settings`);
-  const swatches = page.locator('.gp-set__accent');
+  await page.goto(`${engine.baseURL}/settings/appearance`);
+  const swatches = page.locator('.gp-set-swatch');
   await swatches.nth(0).hover();
   await page.waitForTimeout(450);
   await expect(page.locator('.gp-tooltip[data-state="open"]')).toBeVisible();

@@ -78,14 +78,13 @@ pub struct ShellSettings {
     pub menu_bar_icon: bool,
     pub start_hidden: bool,
     pub hotkey_capture: Option<String>,
-    pub hotkey_popover: Option<String>,
 }
 
 pub fn parse_shell_settings(json: &str) -> ShellSettings {
     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     let flag = |k: &str| v.get(k).and_then(|x| x.as_bool()).unwrap_or(true);
     let text = |k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
-    ShellSettings { open_at_login: flag("open_at_login"), menu_bar_icon: flag("menu_bar_icon"), start_hidden: flag("start_hidden"), hotkey_capture: text("hotkey_capture"), hotkey_popover: text("hotkey_popover") }
+    ShellSettings { open_at_login: flag("open_at_login"), menu_bar_icon: flag("menu_bar_icon"), start_hidden: flag("start_hidden"), hotkey_capture: text("hotkey_capture") }
 }
 
 pub fn reconcile_plan(settings_body: Option<&str>) -> Option<ShellSettings> {
@@ -115,7 +114,7 @@ pub fn reconcile(app: &AppHandle, port: u16) -> Option<ShellSettings> {
     if let Err(e) = tray::set_visible(app, s.menu_bar_icon) {
         eprintln!("gameplan: menu bar icon: {e}");
     }
-    for (slot, err) in crate::hotkeys::apply(app, s.hotkey_capture.as_deref(), s.hotkey_popover.as_deref()) {
+    for (slot, err) in crate::hotkeys::apply(app, s.hotkey_capture.as_deref()) {
         eprintln!("gameplan: global shortcut {slot}: {err}");
     }
     Some(s)
@@ -128,12 +127,12 @@ mod tests {
     #[test]
     fn settings_flags_read_from_the_engine() {
         let s = parse_shell_settings(r#"{"open_at_login":false,"menu_bar_icon":true,"port":4747}"#);
-        assert_eq!(s, ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None });
+        assert_eq!(s, ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None });
     }
     #[test]
     fn no_answer_from_the_engine_changes_nothing() {
         assert_eq!(reconcile_plan(None), None);
-        assert_eq!(reconcile_plan(Some(r#"{"open_at_login":false}"#)), Some(ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None }));
+        assert_eq!(reconcile_plan(Some(r#"{"open_at_login":false}"#)), Some(ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None }));
     }
     #[test]
     fn hidden_only_for_login_launch_with_tray_and_setting_on() {
@@ -148,9 +147,8 @@ mod tests {
     }
     #[test]
     fn hotkeys_read_as_optional_strings() {
-        let s = parse_shell_settings(r#"{"hotkey_capture":"Alt+Shift+Space","hotkey_popover":null}"#);
+        let s = parse_shell_settings(r#"{"hotkey_capture":"Alt+Shift+Space"}"#);
         assert_eq!(s.hotkey_capture.as_deref(), Some("Alt+Shift+Space"));
-        assert_eq!(s.hotkey_popover, None);
     }
     #[test]
     fn start_hidden_defaults_on_when_missing() {
@@ -159,7 +157,7 @@ mod tests {
     }
     #[test]
     fn missing_or_broken_settings_keep_both_on() {
-        assert_eq!(parse_shell_settings("{}"), ShellSettings { open_at_login: true, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None });
-        assert_eq!(parse_shell_settings("nope"), ShellSettings { open_at_login: true, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None });
+        assert_eq!(parse_shell_settings("{}"), ShellSettings { open_at_login: true, menu_bar_icon: true, start_hidden: true, hotkey_capture: None });
+        assert_eq!(parse_shell_settings("nope"), ShellSettings { open_at_login: true, menu_bar_icon: true, start_hidden: true, hotkey_capture: None });
     }
 }

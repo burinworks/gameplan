@@ -12,7 +12,7 @@ import { weekStartOf, type Zoom } from '../../lib/timeline';
 import { useDraftBar } from '../../pane/draftBar';
 import { onCentreRequest } from '../../timeline/focus';
 import { DEFAULT_VIEW, matchesView, type ProjectView } from './Filters';
-import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow, type BarColour, type BarLabels, type GridLines } from '../../timeline/Timeline';
+import { Timeline, type TimelineHandle, type TLBar, type TLGroup, type TLLink, type TLRow, type BarLabels, type GridLines } from '../../timeline/Timeline';
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 import { Button } from '../../ui';
 
@@ -310,9 +310,7 @@ export function TimelineTab({
         weekStart={weekStart}
         showWeekends={settings.data?.show_weekends ?? true}
           barLabels={settings.data?.bar_labels as BarLabels | undefined}
-          barColour={settings.data?.bar_colour as BarColour | undefined}
           gridLines={settings.data?.grid_lines as GridLines | undefined}
-          todayLine={settings.data?.today_line}
           workingDays={settings.data?.working_days}
         initialScrollToToday
         onToggleGroup={toggle}
