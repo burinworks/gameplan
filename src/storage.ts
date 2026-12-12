@@ -56,6 +56,8 @@ function writePointer(pointerFile: string, value: { dbPath: string; previous?: s
   renameSync(tmp, pointerFile);
 }
 
+export const PINNED_MESSAGE = 'The database location is set by GAMEPLAN_DB. Start Gameplan without it to move the database.';
+
 export function moveDb(db: DatabaseSync, from: string, toDir: string, pointerFile: string): { dbPath: string } {
   const target = join(toDir, DB_NAME);
   if (target === from) throw new GameplanError('invalid', 'The database is already in this folder');
@@ -92,12 +94,22 @@ function readPointer(pointerFile: string): { dbPath?: string; previous?: string 
   }
 }
 
-export function resolveDbPath(env: Record<string, string | undefined>, pointerFile: string, fallback: string): string {
-  if (env.GAMEPLAN_DB) return env.GAMEPLAN_DB;
+export type DbLocation =
+  | { kind: 'pinned'; path: string }
+  | { kind: 'default'; path: string }
+  | { kind: 'settled'; path: string }
+  | { kind: 'pending'; path: string; previous: string };
+
+export function locateDb(env: Record<string, string | undefined>, pointerFile: string, fallback: string): DbLocation {
+  if (env.GAMEPLAN_DB) return { kind: 'pinned', path: env.GAMEPLAN_DB };
   const p = readPointer(pointerFile);
-  if (!p?.dbPath) return fallback;
+  if (!p?.dbPath) return { kind: 'default', path: fallback };
   if (!existsSync(p.dbPath)) throw new Error(`Gameplan's database at ${p.dbPath} is not available. Connect the disk or folder it lives on, then open Gameplan again.`);
-  return p.dbPath;
+  return p.previous && p.previous !== p.dbPath ? { kind: 'pending', path: p.dbPath, previous: p.previous } : { kind: 'settled', path: p.dbPath };
+}
+
+export function resolveDbPath(env: Record<string, string | undefined>, pointerFile: string, fallback: string): string {
+  return locateDb(env, pointerFile, fallback).path;
 }
 
 export function finishMove(pointerFile: string, openedPath: string): void {

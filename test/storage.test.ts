@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../src/clock.js';
 import { openDb } from '../src/db/open.js';
-import { finishMove, moveDb, optimize, resolveDbPath, storageInfo, verify } from '../src/storage.js';
+import { finishMove, locateDb, moveDb, optimize, resolveDbPath, storageInfo, verify } from '../src/storage.js';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'gp-st-'));
 const clock = fixedClock('2026-12-09T10:00:00Z');
@@ -123,6 +123,20 @@ describe('storage', () => {
     expect(JSON.parse(readFileSync(pointer, 'utf8'))).toEqual({ dbPath: moved });
   });
 
+  it('locateDb names where the database is: default, pending a move, settled or pinned by the environment', () => {
+    const dir = tmp();
+    const pointer = join(dir, 'db-location.json');
+    const fallback = join(dir, 'gameplan.db');
+    expect(locateDb({}, pointer, fallback)).toEqual({ kind: 'default', path: fallback });
+    const moved = join(tmp(), 'gameplan.db');
+    openDb(moved).close();
+    writeFileSync(pointer, JSON.stringify({ dbPath: moved, previous: fallback }));
+    expect(locateDb({}, pointer, fallback)).toEqual({ kind: 'pending', path: moved, previous: fallback });
+    expect(locateDb({ GAMEPLAN_DB: '/env/x.db' }, pointer, fallback)).toEqual({ kind: 'pinned', path: '/env/x.db' });
+    finishMove(pointer, moved);
+    expect(locateDb({}, pointer, fallback)).toEqual({ kind: 'settled', path: moved });
+  });
+
 });
 
 describe('storage routes', () => {
@@ -144,5 +158,21 @@ describe('storage routes', () => {
     const blocked = await req('POST', '/api/projects', { name: 'Late write' });
     expect(blocked.status).toBe(409);
     expect((await req('GET', '/api/settings')).status).toBe(200);
+  });
+
+  it('move is refused while GAMEPLAN_DB pins the database, and writes keep working', async () => {
+    const { createApp } = await import('../src/server/app.js');
+    const { Store } = await import('../src/domain/store.js');
+    const { path, db } = fileDb();
+    const pointer = join(tmp(), 'db-location.json');
+    const app = createApp({ store: new Store(db, clock), db, clock, storage: { dbPath: path, pointerFile: pointer, backupDir: () => join(path, '..', 'backups'), pinned: true } });
+    const post = (url: string, body: unknown) => app.request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const to = tmp();
+    const res = await post('/api/storage/move', { dir: to });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/GAMEPLAN_DB/);
+    expect(existsSync(pointer)).toBe(false);
+    expect(existsSync(join(to, 'gameplan.db'))).toBe(false);
+    expect((await post('/api/projects', { name: 'Still writable' })).status).toBe(201);
   });
 });

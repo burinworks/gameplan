@@ -4,10 +4,10 @@ import { StreamableHTTPTransport } from '@hono/mcp';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Hono } from 'hono';
 import type { Clock } from '../clock.js';
-import { getSettings } from '../domain/settings.js';
 import type { Store } from '../domain/store.js';
 import type { Notice } from '../notify.js';
-import { askName, findTokenId, isRevoked, nameStatus, normalizeName, touchToken, type NameStatus } from './tokens.js';
+import { authorize, nameRefusal, REFUSALS, type Refusal } from './gate.js';
+import { askName, isRevoked, nameStatus, normalizeName, touchToken, type NameStatus } from './tokens.js';
 import { INSTRUCTIONS, registerTools } from './tools.js';
 
 interface Session {
@@ -32,8 +32,6 @@ const IDLE_MS = 6 * 60 * 60 * 1000;
 const APPROVAL_WAIT_MS = 60_000;
 
 const rpcError = (message: string) => ({ jsonrpc: '2.0', error: { code: -32001, message }, id: null });
-const BLOCKED = 'This app is blocked in Gameplan settings';
-const WAITING = 'Waiting for approval in Gameplan › Settings › AI Agents. Allow this app there, then connect again.';
 
 async function initializeName(req: Request): Promise<string | null> {
   if (req.method !== 'POST') return null;
@@ -53,7 +51,7 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
   const waitMs = deps.approvalWaitMs ?? APPROVAL_WAIT_MS;
   const label = (id: string) => (deps.db.prepare('SELECT label FROM agent_tokens WHERE id = ?').get(id) as { label: string } | undefined)?.label ?? 'a token';
 
-  const approval = async (tokenId: string, name: string): Promise<NameStatus> => {
+  const approval = async (tokenId: string, name: string): Promise<NameStatus | 'gone'> => {
     let status = askName(deps.db, deps.clock, tokenId, name);
     if (status !== 'pending') return status;
     deps.onApproval?.({
@@ -65,6 +63,7 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
     const until = Date.now() + waitMs;
     while (status === 'pending' && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 100));
+      if (isRevoked(deps.db, tokenId)) return 'gone';
       status = nameStatus(deps.db, tokenId, name) ?? 'pending';
     }
     return status;
@@ -82,28 +81,29 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
   sweep.unref();
 
   app.all('/mcp', async (c) => {
-    if (!getSettings(deps.db).mcp_enabled) return c.json(rpcError('Gameplan’s MCP server is turned off. Turn it on in Gameplan › Settings › General.'), 503);
-    const bearer = /^Bearer\s+(.+)$/i.exec(c.req.header('authorization') ?? '')?.[1]?.trim() ?? '';
-    const tokenId = findTokenId(deps.db, deps.clock, bearer);
-    if (!tokenId || isRevoked(deps.db, tokenId)) {
-      c.header('www-authenticate', 'Bearer');
-      return c.json(rpcError('Unauthorized — send Authorization: Bearer <token from Gameplan › Settings › AI Agents>'), 401);
-    }
+    const refuse = (why: Refusal) => {
+      if (why === 'unauthorized') c.header('www-authenticate', 'Bearer');
+      return c.json(rpcError(REFUSALS[why].message), REFUSALS[why].status);
+    };
+    const gate = authorize(deps.db, deps.clock, c.req.header('authorization'));
+    if (gate.kind === 'refused') return refuse(gate.why);
+    const { tokenId } = gate;
     const sid = c.req.header('mcp-session-id');
     if (sid) {
       const s = sessions.get(sid);
-      if (!s) return c.json(rpcError('Session not found — re-initialize'), 404);
-      if (s.tokenId !== tokenId) return c.json(rpcError('This session belongs to another token'), 403);
-      if (nameStatus(deps.db, tokenId, s.name) !== 'allowed') return c.json(rpcError(BLOCKED), 403);
+      if (!s) return refuse('no_session');
+      if (s.tokenId !== tokenId) return refuse('wrong_token');
+      if (nameStatus(deps.db, tokenId, s.name) !== 'allowed') return refuse('blocked');
       s.lastUsed = Date.now();
       touchToken(deps.db, deps.clock, tokenId);
       return s.transport.handleRequest(c);
     }
     const name = await initializeName(c.req.raw);
-    if (name === null) return c.json(rpcError('Bad Request: start with initialize'), 400);
+    if (name === null) return refuse('not_initialized');
     const status = await approval(tokenId, name);
-    if (status === 'denied') return c.json(rpcError(BLOCKED), 403);
-    if (status === 'pending') return c.json(rpcError(WAITING), 403);
+    if (status === 'gone') return refuse('unauthorized');
+    const refusal = nameRefusal(status);
+    if (refusal) return refuse(refusal);
     touchToken(deps.db, deps.clock, tokenId);
     const server = new McpServer({ name: 'gameplan', version: deps.version ?? '0.1.0' }, { instructions: INSTRUCTIONS });
     registerTools(server, { ...deps, actor: () => `ai:${server.server.getClientVersion()?.name || 'unknown'}` });

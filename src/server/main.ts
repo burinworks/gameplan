@@ -10,7 +10,7 @@ import { Store } from '../domain/store.js';
 import { getSettings } from '../domain/settings.js';
 import { purgeAgentActivity, purgeArchivedProjects, purgeInbox, startMaintenance } from '../maintenance.js';
 import { startNotices, type Notice } from '../notify.js';
-import { finishMove, resolveDbPath } from '../storage.js';
+import { finishMove, locateDb } from '../storage.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
 import { createApp } from './app.js';
@@ -19,7 +19,8 @@ import { resolveUiDir } from './ui-dir.js';
 
 const defaultDbPath = join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
 const pointerFile = join(dirname(defaultDbPath), 'db-location.json');
-const dbPath = resolveDbPath(process.env, pointerFile, defaultDbPath);
+const location = locateDb(process.env, pointerFile, defaultDbPath);
+const dbPath = location.path;
 declare const __GAMEPLAN_VERSION__: string | undefined;
 const bundled = typeof __GAMEPLAN_VERSION__ !== 'undefined';
 const version = bundled
@@ -43,7 +44,7 @@ const uiDir = bundled
   : resolveUiDir(dirname(fileURLToPath(import.meta.url)), process.env.GAMEPLAN_UI);
 
 const db = openDb(dbPath);
-if (!process.env.GAMEPLAN_DB) finishMove(pointerFile, dbPath);
+if (location.kind === 'pending') finishMove(pointerFile, dbPath);
 const clock = systemClock;
 const store = new Store(db, clock);
 ensureMcpToken(store);
@@ -68,7 +69,7 @@ const app = createApp({
   dbPath,
   version,
   port,
-  storage: { dbPath, pointerFile, backupDir: backupsAt },
+  storage: { dbPath, pointerFile, backupDir: backupsAt, pinned: location.kind === 'pinned' },
   backups: {
     last: () => lastBackup(backupsAt()),
     now: () => {
