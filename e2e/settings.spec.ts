@@ -71,3 +71,16 @@ test('screenshot every page, light and dark', async ({ page, engine }, info) => 
   await page.waitForTimeout(150);
   await page.screenshot({ path: `test-results/settings/${info.project.name}-search.png` });
 });
+
+test('the time zone picker opens on top of the sheet, below its button', async ({ page, engine }) => {
+  await page.goto(`${engine.baseURL}/settings/date-time`);
+  const btn = sheet(page).getByRole('button', { name: /^Time zone:/ });
+  await btn.click();
+  const search = page.getByRole('searchbox', { name: 'Search time zones' });
+  await expect(search).toBeInViewport();
+  const b = (await btn.boundingBox())!;
+  const s = (await search.boundingBox())!;
+  expect(s.y).toBeGreaterThan(b.y + b.height - 1);
+  expect(s.y).toBeLessThan(b.y + b.height + 40);
+  await expect(page.locator('.gp-tz')).toHaveCSS('position', 'fixed');
+});

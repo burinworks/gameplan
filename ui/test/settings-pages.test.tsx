@@ -77,9 +77,19 @@ describe('Appearance', () => {
     expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual([
       'Blue', 'Indigo', 'Purple', 'Orchid', 'Pink', 'Red', 'Orange', 'Amber', 'Yellow', 'Green', 'Teal', 'Cyan', 'Graphite',
     ]);
-    expect(within(group).getByRole('button', { name: 'Custom colour' })).toBeInTheDocument();
+    const custom = within(group).getByRole('button', { name: 'Custom colour' });
+    expect(custom).toHaveClass('gp-set-swatch', 'gp-set-swatch--custom');
+    expect(custom).not.toHaveAttribute('data-custom');
     await userEvent.click(within(group).getByRole('radio', { name: 'Pink' }));
     await waitFor(() => expect(lastPatch()).toEqual({ accent: '#D6409F' }));
+  });
+
+  it('a custom accent shows on the round custom swatch, ringed like the presets', async () => {
+    openSheet('appearance', { accent: '#123456' });
+    const group = await screen.findByRole('radiogroup', { name: 'Accent colour' });
+    const custom = within(group).getByRole('button', { name: 'Custom colour' });
+    expect(custom).toHaveAttribute('data-custom', 'true');
+    expect(custom.style.getPropertyValue('--swatch')).toBe('#123456');
   });
 
   it('Theme is three thumbnails and saves appearance', async () => {
@@ -354,7 +364,10 @@ describe('App icon', () => {
 });
 
 describe('Keyboard Shortcuts', () => {
-  beforeEach(() => bridge.setHotkeys.mockClear());
+  beforeEach(() => {
+    bridge.setHotkeys.mockReset();
+    bridge.setHotkeys.mockResolvedValue({});
+  });
   const card = (name: string) => within(screen.getByRole('group', { name }));
 
   it('shows the current global shortcuts as keycaps; an empty one offers Record shortcut', async () => {
@@ -387,13 +400,14 @@ describe('Keyboard Shortcuts', () => {
     openSheet('shortcuts', { hotkey_popover: null });
     await userEvent.click(within(await screen.findByRole('group', { name: 'Show popover' })).getByRole('button', { name: 'Show popover: record shortcut' }));
     const rec = card('Show popover').getByRole('button', { name: /Type a shortcut/ });
+    expect(bridge.setHotkeys).toHaveBeenLastCalledWith({ capture: null, popover: null });
     fireEvent.keyDown(rec, { key: 'A', code: 'KeyA', shiftKey: true });
-    expect(bridge.setHotkeys).not.toHaveBeenCalled();
+    expect(bridge.setHotkeys).toHaveBeenCalledTimes(1);
     expect(card('Show popover').getByRole('button', { name: /Type a shortcut/ })).toBeInTheDocument();
   });
 
   it('a refused combination keeps the old one and shows "Already used by another app"', async () => {
-    bridge.setHotkeys.mockResolvedValueOnce({ popover: 'taken' });
+    bridge.setHotkeys.mockImplementation(async (h) => (h.popover === 'Cmd+Alt+G' ? { popover: 'taken' } : {}));
     const { fetch } = openSheet('shortcuts', { hotkey_capture: 'Alt+Shift+Space', hotkey_popover: 'Cmd+Alt+P' });
     await userEvent.click(within(await screen.findByRole('group', { name: 'Show popover' })).getByRole('button', { name: 'Change' }));
     fireEvent.keyDown(card('Show popover').getByRole('button', { name: /Type a shortcut/ }), { key: 'g', code: 'KeyG', metaKey: true, altKey: true });

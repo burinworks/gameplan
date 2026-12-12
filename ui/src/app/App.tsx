@@ -1,3 +1,5 @@
+import { useAppIcon } from '../shell/appIcon';
+import { useDockBadge } from '../shell/useDockBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
 import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
@@ -60,6 +62,8 @@ function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
 
 export function App() {
   const settings = useSettings();
+  useDockBadge();
+  useAppIcon();
   const [newProject, setNewProject] = useState(false);
   const [loc, navigate] = useLocation();
   const search = useSearch();

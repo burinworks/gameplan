@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useSettings } from '../api/hooks';
-import { paths } from '../app/routes';
 import { native } from './native';
 
 export type AppIconKind = 'default' | 'dark' | 'accent';
@@ -39,12 +38,11 @@ export async function iconBytes(kind: AppIconKind, accent: string): Promise<numb
 }
 
 export function useAppIcon(): void {
-  const inPopover = typeof location !== 'undefined' && location.pathname === paths.menubar;
   const s = useSettings().data;
   const kind = s?.app_icon as AppIconKind | undefined;
   const accent = kind === 'accent' ? s?.accent : undefined;
   useEffect(() => {
-    if (!inPopover || !kind) return;
+    if (!kind) return;
     let live = true;
     void iconBytes(kind, accent ?? '#2F6BF0')
       .then((png) => (live ? native.setAppIcon(png) : undefined))
@@ -52,5 +50,5 @@ export function useAppIcon(): void {
     return () => {
       live = false;
     };
-  }, [inPopover, kind, accent]);
+  }, [kind, accent]);
 }

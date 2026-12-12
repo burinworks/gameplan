@@ -141,9 +141,7 @@ export function AccentStrip(c: Pick<RowCtx, 's' | 'save'>) {
           />
         </Tooltip>
       ))}
-      <span className={`gp-set-swatch-custom${custom ? ' is-on' : ''}`}>
-        <ColourPicker label="Custom colour" value={c.s.accent} onChange={(hex) => saveTheme(c, { accent: hex })} />
-      </span>
+      <ColourPicker label="Custom colour" buttonClassName="gp-set-swatch gp-set-swatch--custom" highlighted={custom} value={c.s.accent} onChange={(hex) => saveTheme(c, { accent: hex })} />
     </div>
   );
 }
