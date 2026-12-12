@@ -245,56 +245,80 @@ describe('AI Agents', () => {
       },
     };
   };
-  const routes = (info = { port: 4747, configuredPort: 4747 }) => {
-    let token = 'tok-one';
-    return {
-      '/api/info': info,
-      '/api/mcp/connect': () => connectFor(token, info.port),
-      'POST /api/mcp/token/rotate': () => {
-        token = 'tok-two';
-        return connectFor(token, info.port);
-      },
-      '/api/agents': () => agentsFixture(new Date()),
-    };
-  };
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const tokensFixture = () => [
+    {
+      id: 't-codex',
+      label: 'Codex',
+      legacy: false,
+      createdAt: ago(48),
+      revokedAt: null,
+      lastUsedAt: ago(2),
+      calls: 12,
+      names: [
+        { name: 'Claude Code', norm: 'claude code', status: 'pending', firstSeen: ago(0) },
+        { name: 'Codex', norm: 'codex', status: 'allowed', firstSeen: ago(48) },
+      ],
+    },
+    { id: 'legacy', label: 'Shared token (legacy)', legacy: true, createdAt: ago(400), revokedAt: null, lastUsedAt: null, calls: 0, names: [] },
+  ];
+  const routes = (info = { port: 4747, configuredPort: 4747 }) => ({
+    '/api/info': info,
+    '/api/mcp/connect': () => connectFor('tok-legacy', info.port),
+    '/api/agents': () => agentsFixture(new Date()),
+    '/api/agents/tokens': () => tokensFixture(),
+    'POST /api/agents/tokens': () => ({ ...connectFor('tok-new', info.port), id: 't-new', label: 'Cursor' }),
+    'POST /api/agents/tokens/t-codex/decide': () => tokensFixture()[0],
+    'POST /api/agents/tokens/t-codex/revoke': () => ({ ...tokensFixture()[0], revokedAt: new Date().toISOString() }),
+  });
   const card = (name: string) => screen.getByRole('group', { name });
+  const posted = (fetch: ReturnType<typeof openSheet>['fetch'], path: string) => {
+    const call = fetch.mock.calls.find(([u, init]) => String(u).endsWith(path) && (init as RequestInit | undefined)?.method === 'POST');
+    return call ? JSON.parse(((call[1] as RequestInit).body as string) ?? 'null') : undefined;
+  };
 
-  it('Connected apps: one card per client with last seen; switch off adds it to agent_blocklist', async () => {
+  it('Connected apps: one card per token with the apps that used it and when', async () => {
     openSheet('agents', {}, routes());
     const list = await screen.findByRole('region', { name: 'Connected apps' });
-    await within(list).findByText('Codex');
-    expect(within(card('Codex')).getByText('2 h ago')).toBeInTheDocument();
-    await userEvent.click(within(card('Codex')).getByRole('switch', { name: 'Codex' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ agent_blocklist: ['Codex'] }));
-    expect(within(card('Codex')).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
-    await userEvent.click(within(card('Codex')).getByRole('switch', { name: 'Codex' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ agent_blocklist: [] }));
+    await within(list).findByRole('group', { name: 'Codex' });
+    expect(within(card('Codex')).getByText('Codex · 2 h ago')).toBeInTheDocument();
+    expect(within(card('Shared token (legacy)')).getByText(/Retire it once every app has its own token/)).toBeInTheDocument();
   });
 
-  it('a blocked app shows its switch off', async () => {
-    openSheet('agents', { agent_blocklist: ['Claude Code'] }, routes());
-    await screen.findByRole('region', { name: 'Connected apps' });
-    expect(await within(await screen.findByRole('group', { name: 'Claude Code' })).findByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  it('a new app on a token asks: Allow and Block send the decision', async () => {
+    const { fetch } = openSheet('agents', {}, routes());
+    await screen.findByRole('group', { name: 'Codex' });
+    expect(within(card('Codex')).getByText('“Claude Code” wants access')).toBeInTheDocument();
+    await userEvent.click(within(card('Codex')).getByRole('button', { name: 'Allow Claude Code' }));
+    await waitFor(() => expect(posted(fetch, '/api/agents/tokens/t-codex/decide')).toEqual({ norm: 'claude code', status: 'allowed' }));
   });
 
-  it('Connect an app opens the setup sheet with client tabs and snippet', async () => {
+  it('switching a token off revokes it', async () => {
+    const { fetch } = openSheet('agents', {}, routes());
+    await screen.findByRole('group', { name: 'Codex' });
+    expect(within(card('Codex')).getByRole('switch', { name: 'Codex' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(card('Codex')).getByRole('switch', { name: 'Codex' }));
+    await waitFor(() => expect(posted(fetch, '/api/agents/tokens/t-codex/revoke')).toEqual({ revoked: true }));
+  });
+
+  it('Connect an app creates a token for the chosen app and shows its snippet once', async () => {
+    const { fetch } = openSheet('agents', {}, routes());
+    await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Connect an app' });
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Cursor' }));
+    expect(within(sheet).queryByText(/tok-new/)).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Create token for Cursor' }));
+    await waitFor(() => expect(posted(fetch, '/api/agents/tokens')).toEqual({ label: 'Cursor' }));
+    expect(await within(sheet).findByText(/"url": "http:\/\/127.0.0.1:4747\/mcp"/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/shown only now/)).toBeInTheDocument();
+  });
+
+  it('ChatGPT keeps its tunnel note', async () => {
     openSheet('agents', {}, routes());
     await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
     const sheet = await screen.findByRole('dialog', { name: 'Connect an app' });
-    expect(await within(sheet).findByText(/^claude mcp add --transport http gameplan/)).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('radio', { name: 'ChatGPT' }));
     expect(within(sheet).getByText('Needs an HTTPS tunnel to this Mac')).toBeInTheDocument();
-    expect(within(sheet).getByText('Authorization: Bearer tok-one')).toBeInTheDocument();
-  });
-
-  it('Access token › Rotate… asks first, then rotates', async () => {
-    const { fetch } = openSheet('agents', {}, routes());
-    await userEvent.click(within(await findRow('Access token')).getByRole('button', { name: 'Rotate…' }));
-    const sheet = screen.getByRole('dialog', { name: 'Rotate the MCP token?' });
-    expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/mcp/token/rotate'))).toBe(false);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Rotate token' }));
-    await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/api/mcp/token/rotate'))).toBe(true));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rotate the MCP token?' })).toBeNull());
   });
 
   it('MCP server shows the address, saves a new port and says a restart is needed', async () => {
