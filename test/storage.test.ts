@@ -40,7 +40,9 @@ describe('storage', () => {
     const raw = new DatabaseSync(bad);
     raw.exec('PRAGMA page_size = 4096; CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT); CREATE INDEX t_v ON t(v);');
     const ins = raw.prepare('INSERT INTO t (v) VALUES (?)');
+    raw.exec('BEGIN');
     for (let i = 0; i < 3000; i++) ins.run(`row-${i}-${'y'.repeat(50)}`);
+    raw.exec('COMMIT');
     raw.close();
     const fd = openSync(bad, 'r+');
     writeSync(fd, Buffer.alloc(4096, 0xab), 0, 4096, 4096 * 5);
@@ -55,7 +57,9 @@ describe('storage', () => {
     const { path, db } = fileDb();
     db.exec('CREATE TABLE junk (v TEXT)');
     const ins = db.prepare('INSERT INTO junk (v) VALUES (?)');
+    db.exec('BEGIN');
     for (let i = 0; i < 5000; i++) ins.run('z'.repeat(1000));
+    db.exec('COMMIT');
     db.exec('DELETE FROM junk');
     const r = optimize(db, path);
     expect(r.after).toBeLessThan(r.before);
