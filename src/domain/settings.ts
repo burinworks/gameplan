@@ -39,7 +39,6 @@ export const DEFAULTS = {
   notify_review: true,
   notify_follow_focus: true,
   hotkey_capture: 'Alt+Shift+Space' as string | null,
-  hotkey_popover: null as string | null,
   working_days: [1, 2, 3, 4, 5] as number[],
   default_task_days: 1,
   inbox_clear_days: 0,
@@ -90,7 +89,6 @@ const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>>
   notify_reminders_excluded: projectIds,
   notify_summary_excluded: projectIds,
   hotkey_capture: hotkey,
-  hotkey_popover: hotkey,
   working_days: (v) =>
     Array.isArray(v) && v.length > 0 && v.every((d) => isInt(d, 0, 6)) && new Set(v).size === v.length
       ? null

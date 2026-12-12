@@ -37,7 +37,6 @@ export const settingsFixture: PublicSettings = {
   notify_review: true,
   notify_follow_focus: true,
   hotkey_capture: 'Alt+Shift+Space',
-  hotkey_popover: null,
   working_days: [1, 2, 3, 4, 5],
   default_task_days: 1,
   inbox_clear_days: 0,

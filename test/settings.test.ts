@@ -48,7 +48,7 @@ describe('settings', () => {
   it('new keys have the spec defaults', () => {
     const { db } = setup();
     expect(getSettings(db)).toMatchObject({ start_hidden: true, open_to: 'home', dock_badge: 'inbox', window_opacity: 60,
-      working_days: [1, 2, 3, 4, 5], default_task_days: 1, hotkey_capture: 'Alt+Shift+Space', hotkey_popover: null,
+      working_days: [1, 2, 3, 4, 5], default_task_days: 1, hotkey_capture: 'Alt+Shift+Space',
       backup_every: 'daily', backup_keep: 30, backup_dir: null, agent_blocklist: [], activity_keep_days: 0 });
   });
 
@@ -64,8 +64,9 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { backup_dir: 'relative/dir' }), 'invalid', 'backup_dir');
     expectCode(() => store.setSettings(YOU, { agent_blocklist: [''] }), 'invalid', 'agent_blocklist');
     expectCode(() => store.setSettings(YOU, { open_to: 'nowhere' } as never), 'invalid', 'open_to');
-    const s = store.setSettings(YOU, { working_days: [0, 6], hotkey_popover: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
-    expect(s).toMatchObject({ working_days: [0, 6], hotkey_popover: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    const s = store.setSettings(YOU, { working_days: [0, 6], hotkey_capture: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    expect(s).toMatchObject({ working_days: [0, 6], hotkey_capture: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    expect(s).not.toHaveProperty('hotkey_popover');
     store.setSettings(YOU, { hotkey_capture: null });
   });
 

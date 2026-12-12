@@ -3,35 +3,32 @@ import { native } from '../../../shell/native';
 import { ShortcutRecorder } from '../../../ui/ShortcutRecorder';
 import type { RowCtx, RowDef } from './types';
 
-type HotkeyId = 'hotkey_capture' | 'hotkey_popover';
-const SLOT: Record<HotkeyId, 'capture' | 'popover'> = { hotkey_capture: 'capture', hotkey_popover: 'popover' };
 export const REFUSED = 'Already used by another app';
 
-export function HotkeyControl({ id, label, c }: { id: HotkeyId; label: string; c: Pick<RowCtx, 's' | 'save'> }) {
+export function HotkeyControl({ label, c }: { label: string; c: Pick<RowCtx, 's' | 'save'> }) {
   const [error, setError] = useState('');
-  const current = { capture: c.s.hotkey_capture, popover: c.s.hotkey_popover };
+  const current = c.s.hotkey_capture;
   const recorded = useRef(false);
   const onRecording = (on: boolean) => {
     if (on) {
       recorded.current = false;
-      void native.setHotkeys({ capture: null, popover: null });
-    } else if (!recorded.current) void native.setHotkeys(current);
+      void native.setHotkeys({ capture: null });
+    } else if (!recorded.current) void native.setHotkeys({ capture: current });
   };
   const apply = async (value: string | null) => {
     recorded.current = true;
     setError('');
-    const next = { ...current, [SLOT[id]]: value };
-    const errors = await native.setHotkeys(next);
-    if (errors[SLOT[id]]) {
+    const errors = await native.setHotkeys({ capture: value });
+    if (errors.capture) {
       setError(REFUSED);
-      await native.setHotkeys(current);
+      await native.setHotkeys({ capture: current });
       return;
     }
-    await c.save({ [id]: value });
+    await c.save({ hotkey_capture: value });
   };
   return (
     <span className="gp-set-hotkey__control">
-      <ShortcutRecorder label={label} value={c.s[id]} onRecord={(a) => void apply(a)} onClear={() => void apply(null)} onRecording={onRecording} />
+      <ShortcutRecorder label={label} value={current} onRecord={(a) => void apply(a)} onClear={() => void apply(null)} onRecording={onRecording} />
       {error && (
         <span className="gp-set-row__error" role="alert">
           {error}
@@ -41,18 +38,15 @@ export function HotkeyControl({ id, label, c }: { id: HotkeyId; label: string; c
   );
 }
 
-const hotkeyRow = (id: HotkeyId, label: string, icon: RowDef['icon'], tile: string, keywords: string[]): RowDef => ({
-  id,
-  page: 'shortcuts',
-  part: 'Anywhere on your Mac',
-  label,
-  keywords: ['global', 'hotkey', 'shortcut', ...keywords],
-  icon,
-  tile,
-  render: (c) => <HotkeyControl id={id} label={label} c={c} />,
-});
-
 export const shortcutsRows: RowDef[] = [
-  hotkeyRow('hotkey_capture', 'Quick add', 'plus', '#2F6BF0', ['capture', 'inbox']),
-  hotkeyRow('hotkey_popover', 'Show popover', 'menuBar', '#5B5BD6', ['menu bar']),
+  {
+    id: 'hotkey_capture',
+    page: 'shortcuts',
+    part: 'Anywhere on your Mac',
+    label: 'Quick add',
+    keywords: ['global', 'hotkey', 'shortcut', 'capture', 'inbox', 'menu bar', 'popover'],
+    icon: 'plus',
+    tile: '#2F6BF0',
+    render: (c) => <HotkeyControl label="Quick add" c={c} />,
+  },
 ];
