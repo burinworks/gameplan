@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startLive, undoLast, undoStack, useHighlight } from '../src/api/live';
+import { getLiveStatus, startLive, undoLast, undoStack, useHighlight } from '../src/api/live';
 import { useErrorLine } from '../src/api/hooks';
 import type { EventRow } from '../src/api/types';
 import { mockFetch } from './setup';
@@ -140,6 +140,25 @@ describe('live sync', () => {
     expect(FakeES.count).toBe(before + 1);
     vi.advanceTimersByTime(1);
     expect(FakeES.count).toBe(before + 2);
+  });
+
+  it('names where the connection is: connecting, open, reconnecting, waiting, stopped', () => {
+    expect(getLiveStatus()).toBe('connecting');
+    FakeES.last.emit('ready');
+    expect(getLiveStatus()).toBe('open');
+    FakeES.last.emit('error');
+    expect(getLiveStatus()).toBe('reconnecting');
+    FakeES.last.readyState = 2;
+    FakeES.last.emit('error');
+    expect(getLiveStatus()).toBe('waiting');
+    vi.advanceTimersByTime(1000);
+    expect(getLiveStatus()).toBe('reconnecting');
+    FakeES.last.emit('ready');
+    expect(getLiveStatus()).toBe('open');
+    stop();
+    expect(getLiveStatus()).toBe('stopped');
+    FakeES.last.emit('ready');
+    expect(getLiveStatus()).toBe('stopped');
   });
 
   it('does not reconnect by hand while the browser is still retrying', () => {
