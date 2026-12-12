@@ -9,7 +9,7 @@ import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
 import { getSettings } from '../domain/settings.js';
 import { purgeAgentActivity, purgeArchivedProjects, purgeInbox, startMaintenance } from '../maintenance.js';
-import { startNotices, type Notice } from '../notify.js';
+import { deliverNotice, startNotices, type Notice } from '../notify.js';
 import { finishMove, locateDb } from '../storage.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
@@ -53,7 +53,8 @@ const backupsAt = () => backupDir(getSettings(db), process.env.GAMEPLAN_DB ? dbP
 const stopBackups = startBackups(db, backupsAt, clock);
 const noticeSubs = new Set<(n: Notice) => void>();
 const notices = { on: (fn: (n: Notice) => void) => (noticeSubs.add(fn), () => void noticeSubs.delete(fn)) };
-const stopNotices = startNotices(db, clock, (n) => (noticeSubs.forEach((f) => f(n)), noticeSubs.size > 0), (fn) => store.onChange(fn));
+const emitNotice = (n: Notice): boolean => (noticeSubs.forEach((f) => f(n)), noticeSubs.size > 0);
+const stopNotices = startNotices(db, clock, emitNotice, (fn) => store.onChange(fn));
 const stopMaintenance = startMaintenance(db, clock, [
   (d, today, s) => void purgeInbox(d, today, s.inbox_clear_days),
   (d, today, s) => void purgeArchivedProjects(d, today, s.archive_purge_days),
@@ -78,7 +79,7 @@ const app = createApp({
     },
     list: () => ({ dir: backupsAt(), items: listBackups(backupsAt()) }),
   },
-  extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version, onApproval: (n) => noticeSubs.forEach((f) => f(n)) })),
+  extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version, onApproval: (n) => void deliverNotice(db, clock, emitNotice, n) })),
 });
 
 const runtimeFile = runtimePath(process.env.GAMEPLAN_DB ? dbPath : defaultDbPath);

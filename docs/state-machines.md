@@ -88,8 +88,15 @@ stateDiagram-v2
 | MCP gate | `src/mcp/gate.ts` | `authorize()` answers `ok` or `refused` with a reason; every refusal and its HTTP status is one row in `REFUSALS`. |
 | Database location | `src/storage.ts` | `DbLocation`: `default`, `pending` (moved, old copy not yet removed), `settled`, `pinned` (set by `GAMEPLAN_DB`; a move is refused). |
 | Engine supervisor | `src-tauri/src/engine.rs` | `Phase`: idle, starting, running, backoff, stopping, dead. `Phase::may_become` is the only list of legal moves; each move is written to `engine.log`. |
+| Shared MCP token | `src/mcp/tokens.ts` | `LegacyState`: absent, unused, active, revoked, retired. Deleting it retires it; only rotating brings one back. |
+| Notice delivery | `src/notify.ts` | `deliverNotice` answers sent, duplicate or undelivered; reminders, review and approval notices all go through it. |
+| App presence | `src-tauri/src/windows.rs` | `Presence`: window, menu bar, dock only. The Dock icon is dropped only while the menu bar icon is there to reopen the app. |
 | Timeline gesture | `ui/src/timeline/useBarDrag.ts` | `Gesture`: idle, armed, dragging, linking. One gesture at a time; Escape belongs to the gesture while dragging or linking. |
 | To-do row mode | `ui/src/pane/rowMode.ts` | `RowMode`: idle, renaming, linking. A mode whose row is gone reads as idle. |
+| Row drag | `ui/src/pane/useRowDrag.ts` | `DragPhase`: idle, pressed, pointer, keyboard. |
+| Edit-task save | `ui/src/lib/taskSave.ts` | `SavePhase`: editing, saving. To-dos created by a save that then failed are adopted with their ids (`adoptTodos`). |
+| Tooltip | `ui/src/ui/Tooltip.tsx` | `TipPhase`: idle, waiting, open. |
+| Live connection | `ui/src/api/live.ts` | `LiveStatus`: connecting, open, reconnecting, waiting, stopped. Read it with `useLiveStatus`. |
 | Field draft | `ui/src/lib/draft.ts` | `DraftStatus`: clean, dirty, saving. |
 | Quick search | `ui/src/search/QuickSearch.tsx` | `SearchMode`: button, dropdown, page. |
 | Remove with Undo | `ui/src/ui/pendingRemoval.ts` | shown, pending (hidden, Undo toast up), then removed or shown again. Shared by to-dos, links and log entries. |

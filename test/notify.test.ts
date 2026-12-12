@@ -147,3 +147,17 @@ describe('startNotices', () => {
     expect(dueNotices(db, clock.now(), settings())).toEqual([]);
   });
 });
+
+describe('deliverNotice', () => {
+  it('sends a notice once, and keeps it for later while nobody is listening', async () => {
+    const { deliverNotice } = await import('../src/notify.js');
+    const { setup } = await import('./helpers.js');
+    const { db, clock } = setup();
+    const n = { key: 'approve:t1:codex', title: 'Allow “Codex”?', body: 'b', path: '/settings/general' };
+    const got: string[] = [];
+    expect(deliverNotice(db, clock, () => false, n)).toBe('undelivered');
+    expect(deliverNotice(db, clock, (x) => (got.push(x.key), true), n)).toBe('sent');
+    expect(deliverNotice(db, clock, (x) => (got.push(x.key), true), n)).toBe('duplicate');
+    expect(got).toEqual(['approve:t1:codex']);
+  });
+});

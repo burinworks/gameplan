@@ -16,7 +16,9 @@ pub fn set_login_item(app: AppHandle, on: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub fn set_menu_bar_icon(app: AppHandle, on: bool) -> Result<(), String> {
-    tray::set_visible(&app, on).map_err(|e| e.to_string())
+    let res = tray::set_visible(&app, on).map_err(|e| e.to_string());
+    windows::sync_presence(&app);
+    res
 }
 
 #[tauri::command]

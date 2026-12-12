@@ -51,8 +51,7 @@ fn main() {
                     if commands::show_main_at_start(at_login, start_hidden, has_tray) {
                         windows::show_main(&handle, e.port, None);
                     } else {
-                        #[cfg(target_os = "macos")]
-                        let _ = handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                        windows::sync_presence(&handle);
                     }
                 }
                 Err(msg) => engine::fatal(&handle, &msg),

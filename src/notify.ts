@@ -79,16 +79,22 @@ export function reviewNotice(db: DatabaseSync, e: EventRow, s: Settings): Notice
   return { key: `review:${e.entityId}:${e.id}`, title: t.title, body: 'Ready for review', path: taskPath(t.slug, e.entityId) };
 }
 
+export type Delivery = 'sent' | 'duplicate' | 'undelivered';
+
+export function deliverNotice(db: DatabaseSync, clock: Clock, emit: (n: Notice) => boolean, n: Notice): Delivery {
+  if (sent(db, n.key)) return 'duplicate';
+  if (!emit(n)) return 'undelivered';
+  markSent(db, n.key, clock.now());
+  return 'sent';
+}
+
 export function startNotices(
   db: DatabaseSync,
   clock: Clock,
   emit: (n: Notice) => boolean,
   onChange?: (fn: (e: EventRow) => void) => () => void,
 ): () => void {
-  const send = (n: Notice) => {
-    if (sent(db, n.key) || !emit(n)) return;
-    markSent(db, n.key, clock.now());
-  };
+  const send = (n: Notice) => void deliverNotice(db, clock, emit, n);
   const tick = () => {
     try {
       for (const n of dueNotices(db, clock.now(), getSettings(db))) send(n);
