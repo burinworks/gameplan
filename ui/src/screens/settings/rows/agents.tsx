@@ -53,15 +53,13 @@ export const agentsRows: RowDef[] = [
     keywords: ['port', 'address', 'endpoint', 'url', 'running'],
     icon: 'server',
     tile: '#8E5CE6',
-    render: (c) => (
-      <>
-        <span className="gp-set__running">
-          <span className="gp-set__dot" aria-hidden="true" />
-          Running
-        </span>
-        <ServerControl save={c.save} />
-      </>
+    sub: () => (
+      <span className="gp-set__running">
+        <span className="gp-set__dot" aria-hidden="true" />
+        Running
+      </span>
     ),
+    render: (c) => <ServerControl save={c.save} />,
   },
   {
     id: 'connect',

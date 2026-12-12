@@ -54,11 +54,14 @@ export function GeneralPage() {
   return (
     <div className="gp-set-cols">
       <div className="gp-set-col">
-        <RowPanel title="Launch">
-          <SettingRow id="open_at_login" />
-          <SettingRow id="start_hidden" />
-          <SettingRow id="open_to" />
-        </RowPanel>
+        <section className="gp-set-section" aria-label="Launch">
+          <h2 className="gp-set-section__title">Launch</h2>
+          <RowPanel>
+            <SettingRow id="open_at_login" />
+            <SettingRow id="start_hidden" />
+            <SettingRow id="open_to" />
+          </RowPanel>
+        </section>
         <TasksSection />
       </div>
       <div className="gp-set-col">

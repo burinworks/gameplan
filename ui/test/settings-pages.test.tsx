@@ -341,6 +341,21 @@ describe('AI Agents', () => {
     expect(within(sheet).getByText(/shown only now/)).toBeInTheDocument();
   });
 
+  it('Connect an app: apps are a grid of choices; Other asks for the app name and uses it as the label', async () => {
+    const { fetch } = openSheet('general', {}, routes());
+    await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Connect an app' });
+    const group = within(sheet).getByRole('radiogroup', { name: 'App' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(7);
+    await userEvent.click(within(group).getByRole('radio', { name: 'Other' }));
+    expect(within(group).getByRole('radio', { name: 'Other' })).toHaveAttribute('aria-checked', 'true');
+    const create = within(sheet).getByRole('button', { name: /Create token/ });
+    expect(create).toBeDisabled();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'App name' }), 'Zed');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Create token for Zed' }));
+    await waitFor(() => expect(posted(fetch, '/api/agents/tokens')).toEqual({ label: 'Zed' }));
+  });
+
   it('ChatGPT keeps its tunnel note', async () => {
     openSheet('general', {}, routes());
     await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
