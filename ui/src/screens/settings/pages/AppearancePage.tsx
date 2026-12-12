@@ -3,6 +3,7 @@ import { useSettings } from '../../../api/hooks';
 import { RowPanel, SettingRow, useSaveSettings } from '../rows';
 import { Tooltip } from '../../../ui';
 import { AccentStrip, APP_ICON_TIP, AppIconPicker, ThemePicker } from '../rows/appearance';
+import { MenuBarDockPanel } from './GeneralPage';
 import { TimelinePreview } from './TimelinePreview';
 
 export { ACCENTS } from '../rows/appearance';
@@ -35,6 +36,7 @@ export function AppearancePage() {
         </RowPanel>
       </div>
       <div className="gp-set-col">
+        <MenuBarDockPanel />
         <RowPanel title="Timeline">
           <TimelinePreview s={s} />
           <SettingRow id="bar_labels" />

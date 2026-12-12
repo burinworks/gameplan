@@ -40,10 +40,10 @@ describe('Settings sheet', () => {
     expect(screen.getByRole('region', { name: 'Inbox' })).toBeInTheDocument();
   });
 
-  it('nav lists 8 pages in order; ↓ moves to the next page', async () => {
+  it('nav lists 6 pages in order; ↓ moves to the next page', async () => {
     openSheet('general');
     const items = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(items).toEqual(['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Tasks & Inbox', 'AI Agents', 'Data']);
+    expect(items).toEqual(['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data']);
     screen.getByRole('tab', { name: 'General' }).focus();
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');
@@ -53,8 +53,14 @@ describe('Settings sheet', () => {
 
   it('clicking a page swaps the title', async () => {
     openSheet('general');
-    await userEvent.click(screen.getByRole('tab', { name: 'AI Agents' }));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('AI Agents');
+    await userEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Data');
+  });
+
+  it.each(['agents', 'tasks'])('old /settings/%s links open General', async (old) => {
+    const { resolveSettingsPage } = await import('../src/screens/settings/sheetState');
+    expect(resolveSettingsPage(old)).toBe('general');
+    expect(resolveSettingsPage('nope')).toBeUndefined();
   });
 
   it.each([

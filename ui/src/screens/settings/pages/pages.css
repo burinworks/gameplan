@@ -820,3 +820,18 @@
   align-items: flex-start;
   gap: 10px;
 }
+
+.gp-set-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gp-set-group + .gp-set-section {
+  margin-top: 20px;
+}
+.gp-set-section__title {
+  margin: 0;
+  font-size: var(--gp-fs-sheet);
+  font-weight: 600;
+  color: var(--gp-text);
+}

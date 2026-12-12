@@ -35,7 +35,7 @@ function SetUpButton() {
 
 const permission = (id: 'agents_need_review' | 'agents_require_reason' | 'agents_can_archive' | 'agents_can_create_projects', label: string, icon: RowDef['icon'], tile: string, keywords: string[]): RowDef => ({
   id,
-  page: 'agents',
+  page: 'general',
   part: 'Permissions',
   label,
   keywords,
@@ -47,7 +47,7 @@ const permission = (id: 'agents_need_review' | 'agents_require_reason' | 'agents
 export const agentsRows: RowDef[] = [
   {
     id: 'port',
-    page: 'agents',
+    page: 'general',
     part: 'Server',
     label: 'MCP server',
     keywords: ['port', 'address', 'endpoint', 'url', 'running'],
@@ -65,7 +65,7 @@ export const agentsRows: RowDef[] = [
   },
   {
     id: 'connect',
-    page: 'agents',
+    page: 'general',
     part: 'Server',
     label: 'Connect an app',
     keywords: ['setup', 'claude code', 'codex', 'cursor', 'mcp', 'snippet'],

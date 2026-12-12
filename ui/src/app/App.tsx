@@ -6,7 +6,7 @@ import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
 import { SettingsSheet } from '../screens/settings/SettingsSheet';
-import { isSettingsPage, openSettings } from '../screens/settings/sheetState';
+import { openSettings, resolveSettingsPage } from '../screens/settings/sheetState';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
@@ -50,7 +50,7 @@ function saveLastRoute(path: string) {
 function SettingsLink({ page, back }: { page?: string; back: string }) {
   const [, navigate] = useLocation();
   useEffect(() => {
-    openSettings(isSettingsPage(page) ? page : undefined);
+    openSettings(resolveSettingsPage(page));
     navigate(back, { replace: true });
   }, [page, back, navigate]);
   return null;

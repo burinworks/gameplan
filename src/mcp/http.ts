@@ -59,7 +59,7 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
       key: `approve:${tokenId}:${normalizeName(name)}`,
       title: `Allow “${name.trim() || 'Unknown app'}” to use Gameplan?`,
       body: `It connected with the “${label(tokenId)}” token. Open AI Agents to allow or block it.`,
-      path: '/settings/agents',
+      path: '/settings/general',
     });
     const until = Date.now() + waitMs;
     while (status === 'pending' && Date.now() < until) {

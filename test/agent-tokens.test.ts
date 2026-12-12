@@ -70,7 +70,7 @@ describe('agent tokens', () => {
     e.approveSoon(id);
     const c = await e.open('Codex', token);
     expect(await e.list(c)).toBe(true);
-    expect(e.asked).toEqual([expect.objectContaining({ path: '/settings/agents' })]);
+    expect(e.asked).toEqual([expect.objectContaining({ path: '/settings/general' })]);
     expect(e.asked[0]!.title).toContain('Codex');
     const again = await e.open('CODEX', token);
     expect(await e.list(again)).toBe(true);

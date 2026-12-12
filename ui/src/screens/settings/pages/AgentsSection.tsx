@@ -94,24 +94,21 @@ function ConnectedApps() {
   );
 }
 
-export function AgentsPage() {
+export function AgentsSection() {
   return (
-    <div className="gp-set-cols">
-      <div className="gp-set-col">
-        <RowPanel title="Server">
-          <SettingRow id="port" />
-          <SettingRow id="connect" />
-        </RowPanel>
-        <RowPanel title="Permissions">
-          <SettingRow id="agents_need_review" />
-          <SettingRow id="agents_require_reason" />
-          <SettingRow id="agents_can_archive" />
-          <SettingRow id="agents_can_create_projects" />
-        </RowPanel>
-      </div>
-      <div className="gp-set-col">
-        <ConnectedApps />
-      </div>
-    </div>
+    <section className="gp-set-section" aria-label="AI Agents">
+      <h2 className="gp-set-section__title">AI Agents</h2>
+      <RowPanel title="Server">
+        <SettingRow id="port" />
+        <SettingRow id="connect" />
+      </RowPanel>
+      <ConnectedApps />
+      <RowPanel title="Permissions">
+        <SettingRow id="agents_need_review" />
+        <SettingRow id="agents_require_reason" />
+        <SettingRow id="agents_can_archive" />
+        <SettingRow id="agents_can_create_projects" />
+      </RowPanel>
+    </section>
   );
 }

@@ -29,10 +29,12 @@ afterEach(() => {
 });
 
 describe('General', () => {
-  it('two columns Launch | Menu bar & Dock; Hide window at login disabled while Open at login is off', async () => {
+  it('General holds Launch, Tasks & Inbox and AI Agents; Hide window at login disabled while Open at login is off', async () => {
     openSheet('general', { open_at_login: false });
     expect(await screen.findByRole('region', { name: 'Launch' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Menu bar & Dock' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Tasks & Inbox' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'AI Agents' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Menu bar & Dock' })).toBeNull();
     expect(await findRow('Hide window at login')).toHaveAttribute('aria-disabled', 'true');
     expect(rowFor('Open at login')).not.toHaveAttribute('aria-disabled');
   });
@@ -43,8 +45,9 @@ describe('General', () => {
     await waitFor(() => expect(lastPatch()).toEqual({ open_to: 'last' }));
   });
 
-  it('Badge app icon saves dock_badge and the preview badge follows it', async () => {
-    openSheet('general');
+  it('Menu bar & Dock lives on Appearance; Badge app icon saves dock_badge and the preview badge follows it', async () => {
+    openSheet('appearance');
+    expect(await screen.findByRole('region', { name: 'Menu bar & Dock' })).toBeInTheDocument();
     expect(await screen.findByTestId('dock-badge')).toBeInTheDocument();
     await pick('Badge app icon', 'Off');
     await waitFor(() => expect(lastPatch()).toEqual({ dock_badge: 'none' }));
@@ -54,7 +57,7 @@ describe('General', () => {
   });
 
   it('Show in menu bar off hides the menu bar glyph in the preview and calls native.setMenuBarIcon(false)', async () => {
-    openSheet('general');
+    openSheet('appearance');
     expect(await screen.findByTestId('menubar-glyph')).toBeInTheDocument();
     await userEvent.click(within(await findRow('Show in menu bar')).getByRole('switch'));
     await waitFor(() => expect(bridge.setMenuBarIcon).toHaveBeenCalledWith(false));
@@ -195,7 +198,7 @@ describe('Date & Time', () => {
 
 describe('Tasks & Inbox', () => {
   it('Default task duration: presets 1/7/14 and a Custom stepper share default_task_days', async () => {
-    openSheet('tasks');
+    openSheet('general');
     const group = await screen.findByRole('radiogroup', { name: 'Default task duration' });
     expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['1 day', '7 days', '14 days', 'Custom']);
     await userEvent.click(within(group).getByRole('radio', { name: '7 days' }));
@@ -209,31 +212,31 @@ describe('Tasks & Inbox', () => {
   });
 
   it('the stepper stops at 1', async () => {
-    openSheet('tasks', { default_task_days: 1 });
+    openSheet('general', { default_task_days: 1 });
     const group = await screen.findByRole('radiogroup', { name: 'Default task duration' });
     expect(within(group).getByRole('button', { name: 'Fewer days' })).toBeDisabled();
   });
 
   it('a non-preset value selects Custom', async () => {
-    openSheet('tasks', { default_task_days: 3 });
+    openSheet('general', { default_task_days: 3 });
     const g2 = await screen.findByRole('radiogroup', { name: 'Default task duration' });
     expect(within(g2).getByRole('radio', { name: 'Custom' })).toHaveAttribute('aria-checked', 'true');
     expect(within(g2).getByRole('spinbutton', { name: 'Custom duration in days' })).toHaveValue(3);
   });
 
   it('typing a custom number saves it on Enter, clamped to 1–365', async () => {
-    openSheet('tasks', { default_task_days: 3 });
+    openSheet('general', { default_task_days: 3 });
     const input = await screen.findByRole('spinbutton', { name: 'Custom duration in days' });
     await userEvent.clear(input);
     await userEvent.type(input, '500{Enter}');
     await waitFor(() => expect(lastPatch()).toEqual({ default_task_days: 365 }));
   });
 
-  it('Show rescheduled tasks on Home from saves rescheduled_days; Remove completed Inbox items saves inbox_clear_days', async () => {
-    openSheet('tasks');
-    await userEvent.click(within(await findRow('Show rescheduled tasks on Home from')).getByRole('radio', { name: 'Last 30 days' }));
+  it('Rescheduled on Home saves rescheduled_days; Clear done Inbox items saves inbox_clear_days', async () => {
+    openSheet('general');
+    await userEvent.click(within(await findRow('Rescheduled on Home')).getByRole('radio', { name: '30 days' }));
     await waitFor(() => expect(lastPatch()).toEqual({ rescheduled_days: 30 }));
-    await userEvent.click(within(rowFor('Remove completed Inbox items')).getByRole('radio', { name: 'After 7 days' }));
+    await userEvent.click(within(rowFor('Clear done Inbox items')).getByRole('radio', { name: '7 days' }));
     await waitFor(() => expect(lastPatch()).toEqual({ inbox_clear_days: 7 }));
   });
 });
@@ -288,7 +291,7 @@ describe('AI Agents', () => {
   };
 
   it('Connected apps: one card per token with the apps that used it and when', async () => {
-    openSheet('agents', {}, routes());
+    openSheet('general', {}, routes());
     const list = await screen.findByRole('region', { name: 'Connected apps' });
     await within(list).findByRole('group', { name: 'Codex' });
     expect(within(card('Codex')).getByText('Codex · 2 h ago')).toBeInTheDocument();
@@ -296,7 +299,7 @@ describe('AI Agents', () => {
   });
 
   it('a new app on a token asks: Allow and Block send the decision', async () => {
-    const { fetch } = openSheet('agents', {}, routes());
+    const { fetch } = openSheet('general', {}, routes());
     await screen.findByRole('group', { name: 'Codex' });
     expect(within(card('Codex')).getByText('“Claude Code” wants access')).toBeInTheDocument();
     await userEvent.click(within(card('Codex')).getByRole('button', { name: 'Allow Claude Code' }));
@@ -304,7 +307,7 @@ describe('AI Agents', () => {
   });
 
   it('switching a token off revokes it', async () => {
-    const { fetch } = openSheet('agents', {}, routes());
+    const { fetch } = openSheet('general', {}, routes());
     await screen.findByRole('group', { name: 'Codex' });
     expect(within(card('Codex')).getByRole('switch', { name: 'Codex' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(within(card('Codex')).getByRole('switch', { name: 'Codex' }));
@@ -312,7 +315,7 @@ describe('AI Agents', () => {
   });
 
   it('Connect an app creates a token for the chosen app and shows its snippet once', async () => {
-    const { fetch } = openSheet('agents', {}, routes());
+    const { fetch } = openSheet('general', {}, routes());
     await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
     const sheet = await screen.findByRole('dialog', { name: 'Connect an app' });
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Cursor' }));
@@ -324,7 +327,7 @@ describe('AI Agents', () => {
   });
 
   it('ChatGPT keeps its tunnel note', async () => {
-    openSheet('agents', {}, routes());
+    openSheet('general', {}, routes());
     await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));
     const sheet = await screen.findByRole('dialog', { name: 'Connect an app' });
     await userEvent.click(within(sheet).getByRole('radio', { name: 'ChatGPT' }));
@@ -332,7 +335,7 @@ describe('AI Agents', () => {
   });
 
   it('MCP server shows the address, saves a new port and says a restart is needed', async () => {
-    openSheet('agents', {}, routes());
+    openSheet('general', {}, routes());
     const row = await findRow('MCP server');
     expect(within(row).getByText('Running')).toBeInTheDocument();
     const port = await within(row).findByRole('textbox', { name: 'Port' });
@@ -342,7 +345,7 @@ describe('AI Agents', () => {
   });
 
   it('Permissions rows save their keys', async () => {
-    openSheet('agents', {}, routes());
+    openSheet('general', {}, routes());
     await userEvent.click(within(await findRow('Allow archiving')).getByRole('switch'));
     await waitFor(() => expect(lastPatch()).toEqual({ agents_can_archive: true }));
     await userEvent.click(within(rowFor('Require review for AI work')).getByRole('switch'));

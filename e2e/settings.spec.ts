@@ -14,7 +14,7 @@ const test = base.extend<object, { engine: Seeded }>({
 
 test.describe.configure({ mode: 'serial' });
 
-const PAGES = ['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Tasks & Inbox', 'AI Agents', 'Data'];
+const PAGES = ['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data'];
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 
 test('⌘, opens the sheet at 90% of the window; Esc closes', async ({ page, engine }) => {
@@ -51,9 +51,10 @@ test('/settings/data deep link opens Data over Home', async ({ page, engine }) =
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('Tasks & Inbox shows the saved default task length', async ({ page, engine }) => {
+test('the old /settings/tasks link opens General with the saved default task length', async ({ page, engine }) => {
   await page.request.patch(`${engine.baseURL}/api/settings`, { data: { default_task_days: 7 } });
   await page.goto(`${engine.baseURL}/settings/tasks`);
+  await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText('General');
   await expect(sheet(page).getByRole('radio', { name: '7 days', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.request.patch(`${engine.baseURL}/api/settings`, { data: { default_task_days: 1 } });
 });
