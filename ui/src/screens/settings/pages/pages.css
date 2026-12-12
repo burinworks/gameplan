@@ -873,17 +873,3 @@
   border-radius: 50%;
 }
 
-.gp-set-textsize input {
-  width: 120px;
-}
-.gp-set-textsize__a {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--gp-text3);
-}
-.gp-set-textsize__a--big {
-  font-size: 17px;
-}
-.gp-set-textsize__reset {
-  margin-left: 2px;
-}

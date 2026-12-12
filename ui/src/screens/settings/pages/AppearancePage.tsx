@@ -30,7 +30,6 @@ export function AppearancePage() {
           )}
         </section>
         <RowPanel title="Window">
-          <SettingRow id="text_size" />
           <SettingRow id="reduce_motion" />
           <SettingRow id="window_opacity" />
         </RowPanel>

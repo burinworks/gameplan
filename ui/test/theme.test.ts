@@ -29,7 +29,7 @@ describe('applyTheme', () => {
     expect(root.style.getPropertyValue('--gp-accent')).toBe('#2F6BF0');
   });
 
-  it('applyTheme sets text size, motion and glass', () => {
+  it('applyTheme sets motion and glass', () => {
     const el = document.createElement('div');
     mockMedia(false);
     applyTheme({ appearance: 'light', accent: '#5B5BD6', reduce_motion: 'on', window_opacity: 35 }, el);

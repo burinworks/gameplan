@@ -22,7 +22,6 @@ export const DEFAULTS = {
   start_hidden: true,
   open_to: 'home',
   dock_badge: 'inbox',
-  ui_scale: 100,
   reduce_motion: 'system',
   window_opacity: 60,
   bar_labels: 'inside',
@@ -79,7 +78,6 @@ const hotkey = (v: unknown) =>
     : 'must be null or a shortcut like Alt+Shift+Space with Cmd, Ctrl or Alt';
 
 const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>> = {
-  ui_scale: oneOf(85, 90, 100, 110, 125, 140, 160, 180),
   window_opacity: (v) => (isInt(v, 30, 80) ? null : 'must be an integer 30..80'),
   notify_time: time,
   notify_excluded_projects: (v) =>

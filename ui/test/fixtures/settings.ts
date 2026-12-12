@@ -20,7 +20,6 @@ export const settingsFixture: PublicSettings = {
   start_hidden: true,
   open_to: 'home',
   dock_badge: 'inbox',
-  ui_scale: 100,
   reduce_motion: 'system',
   window_opacity: 60,
   bar_labels: 'inside',
