@@ -169,9 +169,9 @@ describe('Dock badge', () => {
     await waitFor(() => expect(native.setDockBadge).toHaveBeenLastCalledWith(null));
   });
 
-  it('the main window never posts', async () => {
+  it('the main window posts too, so a change made in Settings shows at once', async () => {
     window.history.replaceState(null, '', '/inbox');
-    mockFetch({ '/api/settings': { ...settingsFixture, dock_badge: 'inbox' }, '/api/badge': { inbox: 2, overdue: 0, review: 0 } });
+    mockFetch({ '/api/settings': { ...settingsFixture, dock_badge: 'none' }, '/api/badge': { inbox: 2, overdue: 0, review: 0 } });
     function Probe() {
       useDockBadge();
       return null;
@@ -182,8 +182,7 @@ describe('Dock badge', () => {
         <Probe />
       </QueryClientProvider>,
     );
-    await new Promise((r) => setTimeout(r, 50));
-    expect(native.setDockBadge).not.toHaveBeenCalled();
+    await waitFor(() => expect(native.setDockBadge).toHaveBeenLastCalledWith(null));
   });
 });
 

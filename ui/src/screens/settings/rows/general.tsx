@@ -56,7 +56,7 @@ export const generalRows: RowDef[] = [
   },
   {
     id: 'menu_bar_icon',
-    page: 'general',
+    page: 'appearance',
     part: 'Menu bar & Dock',
     label: 'Show in menu bar',
     keywords: ['menu bar icon', 'tray', 'status bar'],
@@ -68,7 +68,7 @@ export const generalRows: RowDef[] = [
   },
   {
     id: 'dock_badge',
-    page: 'general',
+    page: 'appearance',
     part: 'Menu bar & Dock',
     label: 'Badge app icon',
     keywords: ['dock', 'count', 'badge'],

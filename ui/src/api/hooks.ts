@@ -196,6 +196,12 @@ export interface AgentClient {
   lastSeen: string;
   calls: number;
 }
+export type TokenName = { name: string; norm: string; status: 'pending' | 'allowed' | 'denied'; firstSeen: string };
+export type AgentToken = { id: string; label: string; legacy: boolean; createdAt: string; revokedAt: string | null; lastUsedAt: string | null; calls: number; names: TokenName[] };
+export const useAgentTokens = () => useQuery({ queryKey: ['agentTokens'], queryFn: () => api<AgentToken[]>('GET', '/api/agents/tokens'), refetchInterval: 3000 });
+export const useCreateAgentToken = () =>
+  useMutation({ mutationFn: (label: string) => api<McpConnect & { id: string; label: string }>('POST', '/api/agents/tokens', { label }), ...mut });
+
 export const useAgents = () => useQuery({ queryKey: ['agents'], queryFn: () => api<AgentClient[]>('GET', '/api/agents') });
 
 export interface DayPlanRow {

@@ -85,14 +85,9 @@ html[data-shell='tauri'] body {
   z-index: 1;
   width: 100%;
   height: 100%;
-  --gp-glass-k: calc(var(--gp-glass) / 0.6);
-  background: color-mix(
-    in srgb,
-    color-mix(in srgb, var(--gp-win), transparent clamp(0%, calc((var(--gp-glass) - 0.6) * 125%), 50%)),
-    var(--gp-panelSolid) clamp(0%, calc((1 - var(--gp-glass-k)) * 100%), 100%)
-  );
-  -webkit-backdrop-filter: blur(calc(40px * var(--gp-glass-k))) saturate(calc(1 + 0.6 * min(var(--gp-glass-k), 1)));
-  backdrop-filter: blur(calc(40px * var(--gp-glass-k))) saturate(calc(1 + 0.6 * min(var(--gp-glass-k), 1)));
+  background: color-mix(in srgb, var(--gp-panelSolid) calc(10% + (var(--gp-opacity) - 0.3) * 120%), transparent);
+  -webkit-backdrop-filter: blur(calc(24px * var(--gp-opacity))) saturate(1.4);
+  backdrop-filter: blur(calc(24px * var(--gp-opacity))) saturate(1.4);
   box-shadow: var(--gp-shadow-window);
 }
 

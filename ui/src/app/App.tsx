@@ -1,10 +1,12 @@
+import { useAppIcon } from '../shell/appIcon';
+import { useDockBadge } from '../shell/useDockBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
 import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
 import { SettingsSheet } from '../screens/settings/SettingsSheet';
-import { isSettingsPage, openSettings } from '../screens/settings/sheetState';
+import { openSettings, resolveSettingsPage } from '../screens/settings/sheetState';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
@@ -14,10 +16,10 @@ import { ProjectSettings } from '../screens/project/ProjectSettings';
 import { openTopSearch, SearchControl } from '../search/QuickSearch';
 import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
-import { onNavigate } from '../shell/native';
+import { native, onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { TopBar } from '../shell/TopBar';
-import { applyTheme, themeFrom } from '../theme';
+import { applyTheme, themeFrom, windowOpacity } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
 import './app.css';
@@ -48,7 +50,7 @@ function saveLastRoute(path: string) {
 function SettingsLink({ page, back }: { page?: string; back: string }) {
   const [, navigate] = useLocation();
   useEffect(() => {
-    openSettings(isSettingsPage(page) ? page : undefined);
+    openSettings(resolveSettingsPage(page));
     navigate(back, { replace: true });
   }, [page, back, navigate]);
   return null;
@@ -60,6 +62,8 @@ function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
 
 export function App() {
   const settings = useSettings();
+  useDockBadge();
+  useAppIcon();
   const [newProject, setNewProject] = useState(false);
   const [loc, navigate] = useLocation();
   const search = useSearch();
@@ -95,8 +99,10 @@ export function App() {
 
   const s = settings.data;
   useEffect(() => {
-    applyTheme(themeFrom(s));
-  }, [s?.appearance, s?.accent, s?.text_size, s?.compact, s?.reduce_motion, s?.transparency]);
+    const t = themeFrom(s);
+    applyTheme(t);
+    if (s) void native.setWindowOpacity(windowOpacity(t));
+  }, [s?.appearance, s?.accent, s?.reduce_motion, s?.window_opacity]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 

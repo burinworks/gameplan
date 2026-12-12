@@ -34,15 +34,23 @@ const task = async (engine: Seeded, id: string) => (await (await fetch(`${engine
 
 async function mcpCall(baseURL: string, name: string, args: Record<string, unknown>): Promise<void> {
   const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
-  const { token } = (await (await fetch(`${baseURL}/api/mcp/connect`)).json()) as { token: string };
+  const made = await fetch(`${baseURL}/api/agents/tokens`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label: 'e2e' }) });
+  const { id, token } = (await made.json()) as { id: string; token: string };
   headers.authorization = `Bearer ${token}`;
   const post = (body: unknown, extra: Record<string, string> = {}) => fetch(`${baseURL}/mcp`, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
-  const init = await post({
+  const pending = post({
     jsonrpc: '2.0',
     id: 1,
     method: 'initialize',
     params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'e2e-agent', version: '1.0.0' } },
   });
+  await expect
+    .poll(async () => {
+      const r = await fetch(`${baseURL}/api/agents/tokens/${id}/decide`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ norm: 'e2e-agent', status: 'allowed' }) });
+      return r.status;
+    })
+    .toBe(200);
+  const init = await pending;
   expect(init.ok).toBe(true);
   const sid = init.headers.get('mcp-session-id');
   expect(sid).toBeTruthy();
@@ -141,10 +149,10 @@ test.describe('smoke', () => {
   });
 
   test('6 settings dark theme', async ({ page, engine }) => {
-    await page.goto(`${engine.baseURL}/settings`);
+    await page.goto(`${engine.baseURL}/settings/appearance`);
     await expect(page.getByLabel('Settings', { exact: true })).toBeVisible();
     await shot(page, 'settings');
-    await page.getByRole('radio', { name: 'Dark' }).click();
+    await page.getByRole('radio', { name: 'Dark', exact: true }).first().click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 

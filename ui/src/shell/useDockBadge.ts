@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useBadge, useSettings, type BadgeCounts } from '../api/hooks';
-import { paths } from '../app/routes';
 import { native } from './native';
 
 export function msToMidnight(now: Date, timeZone: string): number {
@@ -12,21 +11,20 @@ export function msToMidnight(now: Date, timeZone: string): number {
 }
 
 export function useDockBadge(): void {
-  const inPopover = typeof location !== 'undefined' && location.pathname === paths.menubar;
   const qc = useQueryClient();
   const s = useSettings().data;
-  const badge = useBadge(inPopover);
+  const badge = useBadge();
   const kind = s?.dock_badge;
   const count = kind && kind !== 'none' && badge.data ? badge.data[kind as keyof BadgeCounts] : null;
 
   useEffect(() => {
-    if (!inPopover || !kind) return;
+    if (!kind) return;
     void native.setDockBadge(kind === 'none' ? null : count && count > 0 ? count : null);
-  }, [inPopover, kind, count]);
+  }, [kind, count]);
 
   const tz = s?.time_zone;
   useEffect(() => {
-    if (!inPopover || !tz) return;
+    if (!tz) return;
     let timer: ReturnType<typeof setTimeout>;
     const arm = () => {
       timer = setTimeout(() => {
@@ -36,5 +34,5 @@ export function useDockBadge(): void {
     };
     arm();
     return () => clearTimeout(timer);
-  }, [inPopover, tz, qc]);
+  }, [tz, qc]);
 }

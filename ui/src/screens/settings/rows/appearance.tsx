@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PublicSettings } from '../../../api/types';
-import { accentIconSvg, darkIconSvg } from '../../../shell/appIcon';
-import { applyTheme, themeFrom } from '../../../theme';
+import { APP_ICON_KINDS, iconSvg, type AppIconKind } from '../../../shell/appIcon';
+import { native } from '../../../shell/native';
+import { applyTheme, themeFrom, windowOpacity } from '../../../theme';
 import { ColourPicker, Segmented, Toggle, Tooltip } from '../../../ui';
 import type { RowCtx, RowDef, SettingsBody } from './types';
 
@@ -27,7 +28,7 @@ const THEMES = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 
-type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'compact' | 'reduce_motion' | 'transparency';
+type ThemeKey = 'appearance' | 'accent' | 'reduce_motion' | 'window_opacity';
 
 export function saveTheme(c: Pick<RowCtx, 's' | 'save'>, body: Pick<SettingsBody, ThemeKey>) {
   const next = { ...c.s, ...body } as PublicSettings;
@@ -77,17 +78,13 @@ export function ThemePicker(c: Pick<RowCtx, 's' | 'save'>) {
   );
 }
 
-const APP_ICONS = [
-  { value: 'default', label: 'Default' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'accent', label: 'Accent' },
-] as const;
+const APP_ICONS = APP_ICON_KINDS.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
 export const APP_ICON_TIP = "The Dock shows the standard icon while Gameplan isn't running";
 const DEFAULT_PLATE = 'linear-gradient(#5b8ff8, #2050c8)';
 
-function IconTile({ kind, accent }: { kind: string; accent: string }) {
+function IconTile({ kind, accent }: { kind: AppIconKind; accent: string }) {
   if (kind === 'default') return <span className="gp-set-icon__pic" style={{ background: DEFAULT_PLATE }} aria-hidden="true"><IconBars /></span>;
-  const svg = kind === 'dark' ? darkIconSvg() : accentIconSvg(accent);
+  const svg = iconSvg(kind as Exclude<AppIconKind, 'default'>, accent);
   return <img className="gp-set-icon__img" alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />;
 }
 
@@ -141,47 +138,48 @@ export function AccentStrip(c: Pick<RowCtx, 's' | 'save'>) {
           />
         </Tooltip>
       ))}
-      <span className={`gp-set-swatch-custom${custom ? ' is-on' : ''}`}>
-        <ColourPicker label="Custom colour" value={c.s.accent} onChange={(hex) => saveTheme(c, { accent: hex })} />
-      </span>
+      <ColourPicker label="Custom colour" buttonClassName="gp-set-swatch gp-set-swatch--custom" highlighted={custom} value={c.s.accent} onChange={(hex) => saveTheme(c, { accent: hex })} />
     </div>
   );
 }
 
 function GlassSlider(c: Pick<RowCtx, 's' | 'save'>) {
   const input = useRef<HTMLInputElement>(null);
-  const [v, setV] = useState(c.s.transparency);
+  const [v, setV] = useState(c.s.window_opacity);
   const latest = useRef(c);
   latest.current = c;
-  useEffect(() => setV(c.s.transparency), [c.s.transparency]);
+  useEffect(() => setV(c.s.window_opacity), [c.s.window_opacity]);
   useEffect(() => {
     const el = input.current;
     if (!el) return;
     const commit = () => {
       const n = Number(el.value);
-      if (n !== latest.current.s.transparency) saveTheme(latest.current, { transparency: n });
+      if (n !== latest.current.s.window_opacity) saveTheme(latest.current, { window_opacity: n });
     };
     el.addEventListener('change', commit);
     return () => el.removeEventListener('change', commit);
   }, []);
   return (
     <span className="gp-set-slider">
-      <span>Solid</span>
+      <span>Glass</span>
       <input
         ref={input}
         type="range"
-        min={0}
-        max={100}
+        min={30}
+        max={80}
         step={5}
-        aria-label="Window transparency"
+        aria-label="Window opacity"
         value={v}
         onChange={(e) => {
           const n = Number(e.currentTarget.value);
           setV(n);
-          applyTheme(themeFrom({ ...c.s, transparency: n }));
+          const t = themeFrom({ ...c.s, window_opacity: n });
+          applyTheme(t);
+          void native.setWindowOpacity(windowOpacity(t));
         }}
       />
-      <span>Glass</span>
+      <span>Solid</span>
+      <span className="gp-set-slider__value">{v}%</span>
     </span>
   );
 }
@@ -213,37 +211,6 @@ export const appearanceRows: RowDef[] = [
     render: (c) => <AccentStrip {...c} />,
   },
   {
-    id: 'text_size',
-    page: 'appearance',
-    part: 'Window',
-    label: 'Text size',
-    keywords: ['font', 'bigger', 'smaller', 'zoom'],
-    icon: 'text',
-    tile: '#2F6BF0',
-    render: (c) => (
-      <Segmented
-        label="Text size"
-        value={c.s.text_size as 's' | 'm' | 'l'}
-        options={[
-          { value: 's', label: 'Small' },
-          { value: 'm', label: 'Medium' },
-          { value: 'l', label: 'Large' },
-        ]}
-        onChange={(v) => saveTheme(c, { text_size: v })}
-      />
-    ),
-  },
-  {
-    id: 'compact',
-    page: 'appearance',
-    part: 'Window',
-    label: 'Compact mode',
-    keywords: ['density', 'dense', 'spacing'],
-    icon: 'lines',
-    tile: '#5F6670',
-    render: (c) => <Toggle label="Compact mode" checked={c.s.compact} onChange={(v) => saveTheme(c, { compact: v })} />,
-  },
-  {
     id: 'reduce_motion',
     page: 'appearance',
     part: 'Window',
@@ -265,11 +232,11 @@ export const appearanceRows: RowDef[] = [
     ),
   },
   {
-    id: 'transparency',
+    id: 'window_opacity',
     page: 'appearance',
     part: 'Window',
-    label: 'Window transparency',
-    keywords: ['glass', 'blur', 'opacity', 'translucent'],
+    label: 'Window opacity',
+    keywords: ['glass', 'blur', 'opacity', 'translucent', 'transparency'],
     icon: 'layers',
     tile: '#1E96AC',
     tooltip: 'macOS Reduce transparency makes the window solid',
@@ -293,23 +260,6 @@ export const appearanceRows: RowDef[] = [
     ),
   },
   {
-    id: 'bar_colour',
-    page: 'appearance',
-    part: 'Timeline',
-    label: 'Colour bars by',
-    keywords: ['color', 'colour', 'status'],
-    icon: 'palette',
-    tile: '#D6409F',
-    render: (c) => (
-      <Segmented
-        label="Colour bars by"
-        value={c.s.bar_colour as 'project' | 'status' | 'accent'}
-        options={[{ value: 'project', label: 'Project' }, { value: 'status', label: 'Status' }, { value: 'accent', label: 'Accent' }]}
-        onChange={(v) => c.set('bar_colour', v)}
-      />
-    ),
-  },
-  {
     id: 'grid_lines',
     page: 'appearance',
     part: 'Timeline',
@@ -320,21 +270,11 @@ export const appearanceRows: RowDef[] = [
     render: (c) => (
       <Segmented
         label="Gridlines"
-        value={c.s.grid_lines as 'none' | 'weeks' | 'days'}
-        options={[{ value: 'none', label: 'None' }, { value: 'weeks', label: 'Weeks' }, { value: 'days', label: 'Days' }]}
+        value={c.s.grid_lines as 'weeks' | 'days'}
+        options={[{ value: 'weeks', label: 'Weeks' }, { value: 'days', label: 'Days' }]}
         onChange={(v) => c.set('grid_lines', v)}
       />
     ),
-  },
-  {
-    id: 'today_line',
-    page: 'appearance',
-    part: 'Timeline',
-    label: 'Show today line',
-    keywords: ['today', 'now', 'marker'],
-    icon: 'todayLine',
-    tile: '#E5484D',
-    render: (c) => <Toggle label="Show today line" checked={c.s.today_line} onChange={(v) => c.set('today_line', v)} />,
   },
   {
     id: 'timeline_zoom',
@@ -363,7 +303,7 @@ export const appearanceRows: RowDef[] = [
     tile: '#5B5BD6',
     tooltip: APP_ICON_TIP,
     render: (c) => (
-      <Segmented label="App icon" value={c.s.app_icon as 'default' | 'dark' | 'accent'} options={APP_ICONS.map((t) => ({ ...t }))} onChange={(v) => c.set('app_icon', v)} />
+      <Segmented label="App icon" value={c.s.app_icon as AppIconKind} options={APP_ICONS} onChange={(v) => c.set('app_icon', v)} />
     ),
   },
 ];

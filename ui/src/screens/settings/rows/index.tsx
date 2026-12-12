@@ -65,7 +65,7 @@ export function Highlight({ text, keywords = [] }: { text: string; keywords?: st
   );
 }
 
-export function RowShell({ def, disabled, error, tone, children }: { def: RowDef; disabled: boolean; error?: string; tone?: 'bad'; children: ReactNode }) {
+export function RowShell({ def, disabled, error, tone, sub, children }: { def: RowDef; disabled: boolean; error?: string; tone?: 'bad'; sub?: ReactNode; children: ReactNode }) {
   const label = (
     <span className="gp-set-row__label" dir="auto">
       <Highlight text={def.label} keywords={def.keywords} />
@@ -75,7 +75,16 @@ export function RowShell({ def, disabled, error, tone, children }: { def: RowDef
     <div className={`gp-set-row${tone ? ` gp-set-row--${tone}` : ''}`} data-row={def.id} aria-disabled={disabled || undefined}>
       <span className="gp-set-row__lead">
         <Tile name={def.icon} colour={def.tile} />
-        {def.tooltip ? <Tooltip label={def.tooltip}>{label}</Tooltip> : label}
+        {sub ? (
+          <span className="gp-set-row__labels">
+            {def.tooltip ? <Tooltip label={def.tooltip}>{label}</Tooltip> : label}
+            <span className="gp-set-row__sub">{sub}</span>
+          </span>
+        ) : def.tooltip ? (
+          <Tooltip label={def.tooltip}>{label}</Tooltip>
+        ) : (
+          label
+        )}
       </span>
       <span className="gp-set-row__control">
         {error && (
@@ -103,7 +112,7 @@ function Row({ def, s }: { def: RowDef; s: PublicSettings }) {
     disabled,
   };
   return (
-    <RowShell def={def} disabled={disabled} error={error || undefined} tone={tone}>
+    <RowShell def={def} disabled={disabled} error={error || undefined} tone={tone} sub={def.sub?.(s)}>
       {def.render(ctx)}
     </RowShell>
   );
@@ -116,9 +125,9 @@ export function SettingRow({ id }: { id: RowId }) {
   return <Row def={def} s={s} />;
 }
 
-export function RowPanel({ title, children }: { title?: string; children: ReactNode }) {
+export function RowPanel({ title, label, children }: { title?: string; label?: string; children: ReactNode }) {
   return (
-    <section className="gp-set-group" aria-label={title}>
+    <section className="gp-set-group" aria-label={title ?? label}>
       {title && <h3 className="gp-set-group__title">{title}</h3>}
       <div className="gp-set-panel">{children}</div>
     </section>
