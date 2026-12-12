@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { describe, expect, it } from 'vitest';
 import { registerTools } from '../src/mcp/tools.js';
 import { mountMcp } from '../src/mcp/http.js';
+import { createAgentToken } from '../src/mcp/tokens.js';
 import { createApp } from '../src/server/app.js';
 import { setup, YOU } from './helpers.js';
 
@@ -165,8 +166,10 @@ describe('mcp over http', () => {
     await new Promise((r) => server.once('listening', r));
     const port = (server.address() as AddressInfo).port;
     try {
+      const { id, token } = createAgentToken(s.db, s.clock, 'Claude Code');
+      s.db.prepare("INSERT INTO agent_token_names(token_id, name, norm, status, first_seen) VALUES (?, 'claude-code', 'claude-code', 'allowed', '2026-11-26')").run(id);
       const client = new Client({ name: 'claude-code', version: '1.0.0' });
-      await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
+      await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
       const r = (await client.callTool({ name: 'get_today', arguments: {} })) as Res;
       expect(r.isError).not.toBe(true);
       expect(JSON.parse(r.content[0]!.text)).toEqual({ plan: [], pick_up: [], also_today: [], needs_review: [] });
@@ -234,6 +237,7 @@ describe('mcp token', () => {
   it('401 without the bearer token once mcp_token is set; works with it', async () => {
     const s = setup();
     s.store.setSettings(YOU, { mcp_token: 'secret-token-1234567890' });
+    s.db.prepare("INSERT INTO agent_clients(name, first_seen, last_seen, calls) VALUES ('chatgpt', '2026-11-01', '2026-11-01', 1)").run();
     const app = createApp({ store: s.store, db: s.db, clock: s.clock, extend: (a) => mountMcp(a, { store: s.store, db: s.db, clock: s.clock }) });
     const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
     await new Promise((r) => server.once('listening', r));

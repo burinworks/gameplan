@@ -445,8 +445,9 @@
 }
 .gp-set-app {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--gp-panel);
@@ -771,4 +772,39 @@
 }
 .gp-btn--danger {
   background: var(--gp-risk);
+}
+.gp-set-app__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.gp-set-app__ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gp-accent) 10%, transparent);
+}
+.gp-set-app__ask-actions {
+  display: flex;
+  gap: 6px;
+}
+.gp-set__btn--primary {
+  background: var(--gp-accent);
+  color: #fff;
+}
+.gp-set-app__note {
+  margin: 6px 0 0;
+  font-size: var(--gp-fs-meta);
+  color: var(--gp-text3);
+}
+.gp-set-connect__make {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
 }

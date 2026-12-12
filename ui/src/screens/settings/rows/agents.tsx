@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useInfo, useMcpConnect, useRotateToken } from '../../../api/hooks';
+import { useInfo, useMcpConnect } from '../../../api/hooks';
 import { Toggle } from '../../../ui';
-import { Endpoint, RotateSheet } from '../AppSettings';
+import { Endpoint } from '../AppSettings';
 import { ConnectSheet } from '../ConnectSheet';
 import type { RowCtx, RowDef } from './types';
 
@@ -29,33 +29,6 @@ function SetUpButton() {
         Set up…
       </button>
       {open && <ConnectSheet onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function RotateButton() {
-  const qc = useQueryClient();
-  const rotate = useRotateToken();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" className="gp-set__btn" onClick={() => setOpen(true)}>
-        Rotate…
-      </button>
-      {open && (
-        <RotateSheet
-          busy={rotate.isPending}
-          onClose={() => setOpen(false)}
-          onRotate={() =>
-            rotate.mutate(undefined, {
-              onSuccess: (fresh) => {
-                qc.setQueryData(['mcpConnect'], fresh);
-                setOpen(false);
-              },
-            })
-          }
-        />
-      )}
     </>
   );
 }
@@ -99,16 +72,6 @@ export const agentsRows: RowDef[] = [
     icon: 'link',
     tile: '#2F6BF0',
     render: () => <SetUpButton />,
-  },
-  {
-    id: 'mcp_token',
-    page: 'agents',
-    part: 'Server',
-    label: 'Access token',
-    keywords: ['token', 'rotate', 'secret', 'key'],
-    icon: 'key',
-    tile: '#D79A07',
-    render: () => <RotateButton />,
   },
   permission('agents_need_review', 'Require review for AI work', 'checkCircle', '#2E9E58', ['review', 'approve']),
   permission('agents_require_reason', 'Require a reason for date changes', 'message', '#2F6BF0', ['reason', 'dates', 'reschedule']),

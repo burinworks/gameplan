@@ -11,6 +11,7 @@ import { moveDb, optimize, storageInfo, verify } from '../storage.js';
 import { eraseAll } from '../maintenance.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
+import { createAgentToken, decide, listAgentTokens, setRevoked } from '../mcp/tokens.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
 import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
@@ -165,6 +166,24 @@ export function createApp(deps: AppDeps): Hono {
   app.get('/api/inbox', (c) => c.json(inbox(db)));
   app.get('/api/badge', (c) => c.json(badgeCounts(db, today())));
   app.get('/api/templates', (c) => c.json(listTemplates()));
+  app.get('/api/agents/tokens', (c) => c.json(listAgentTokens(db)));
+  app.post('/api/agents/tokens', async (c) => {
+    const { label } = await body<{ label?: unknown }>(c);
+    if (typeof label !== 'string') throw new GameplanError('invalid', 'label must be a string');
+    const made = createAgentToken(db, deps.clock, label);
+    const info = connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, made.token);
+    return c.json({ ...info, id: made.id, label: label.trim() }, 201);
+  });
+  app.post('/api/agents/tokens/:id/revoke', async (c) => {
+    const { revoked } = await body<{ revoked?: unknown }>(c);
+    if (typeof revoked !== 'boolean') throw new GameplanError('invalid', 'revoked must be true or false');
+    return c.json(setRevoked(db, deps.clock, c.req.param('id'), revoked));
+  });
+  app.post('/api/agents/tokens/:id/decide', async (c) => {
+    const { norm, status } = await body<{ norm?: unknown; status?: unknown }>(c);
+    if (typeof norm !== 'string' || (status !== 'allowed' && status !== 'denied')) throw new GameplanError('invalid', 'norm and status (allowed or denied) are required');
+    return c.json(decide(db, deps.clock, c.req.param('id'), norm, status));
+  });
   app.get('/api/agents', (c) => c.json(db.prepare('SELECT name, first_seen AS firstSeen, last_seen AS lastSeen, calls FROM agent_clients ORDER BY last_seen DESC').all()));
   app.get('/api/export', (c) => {
     const format = c.req.query('format') ?? 'json';
