@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDirty, planTaskSave, valuesOf, type TaskFormValues } from '../src/lib/taskSave';
+import { adoptTodos, isDirty, planTaskSave, valuesOf, type FormTodo, type TaskFormValues } from '../src/lib/taskSave';
 import { taskDetail, todo } from './fixtures/pane';
 
 const base = () => valuesOf(taskDetail({ todos: [todo({ id: 'd1', title: 'One' }), todo({ id: 'd2', title: 'Two', ord: 1, after: ['d1'] })] }));
@@ -46,5 +46,37 @@ describe('planTaskSave', () => {
       },
       { kind: 'after', key: 'n1', after: ['d2'] },
     ]);
+  });
+});
+
+describe('adoptTodos', () => {
+  const fresh: FormTodo = { key: 'k1', title: 'Three', after: ['d1'] };
+  const idOf = new Map([['k1', 'd3']]);
+  const landed = () => {
+    const v = base();
+    const cur = edit(v, { todos: [...v.todos, fresh, { key: 'k2', title: 'Four', after: ['k1'] }] });
+    return { init: adoptTodos(v, idOf, [fresh]), cur: adoptTodos(cur, idOf) };
+  };
+  const live = (title = 'Three') => edit(base(), { todos: [...base().todos, { key: 'd3', id: 'd3', title, after: ['d1'] }] });
+
+  it('a to-do the engine already made gets its id, and what waits for it points at that id', () => {
+    const { init, cur } = landed();
+    expect(init.todos.at(-1)).toEqual({ key: 'd3', id: 'd3', title: 'Three', after: ['d1'] });
+    expect(cur.todos.at(-2)).toEqual({ key: 'd3', id: 'd3', title: 'Three', after: ['d1'] });
+    expect(cur.todos.at(-1)).toEqual({ key: 'k2', title: 'Four', after: ['d3'] });
+  });
+
+  it('renaming or removing it before the retry is sent, not dropped', () => {
+    const { init, cur } = landed();
+    const renamed = edit(cur, { todos: cur.todos.map((t) => (t.key === 'd3' ? { ...t, title: 'Third' } : t)) });
+    expect(planTaskSave(init, renamed, live())).toContainEqual({ kind: 'todo~', id: 'd3', title: 'Third' });
+    const removed = edit(cur, { todos: cur.todos.filter((t) => t.key !== 'd3') });
+    expect(planTaskSave(init, removed, live())).toContainEqual({ kind: 'todo-', id: 'd3' });
+  });
+
+  it('it is not created a second time', () => {
+    const { init, cur } = landed();
+    const plus = planTaskSave(init, cur, live()).filter((o) => o.kind === 'todo+');
+    expect(plus).toEqual([{ kind: 'todo+', items: [{ key: 'k2', title: 'Four', after: [] }] }]);
   });
 });

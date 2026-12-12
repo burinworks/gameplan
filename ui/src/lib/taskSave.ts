@@ -130,6 +130,15 @@ export function planTaskSave(init: TaskFormValues, cur: TaskFormValues, live: Ta
   return ops;
 }
 
+export type SavePhase = 'editing' | 'saving';
+
+export function adoptTodos(v: TaskFormValues, idOf: ReadonlyMap<string, string>, landed: readonly FormTodo[] = []): TaskFormValues {
+  const to = (k: string) => idOf.get(k) ?? k;
+  const have = new Set(v.todos.map((t) => t.key));
+  const todos = [...v.todos, ...landed.filter((t) => !have.has(t.key))].map((t) => (idOf.has(t.key) ? { ...t, key: to(t.key), id: to(t.key), after: t.after.map(to) } : { ...t, after: t.after.map(to) }));
+  return { ...v, todos };
+}
+
 export function isDirty(init: TaskFormValues, cur: TaskFormValues): boolean {
   const norm = (v: TaskFormValues) =>
     JSON.stringify({ ...v, title: v.title.trim(), description: v.description.trim() ? v.description : '', deps: v.deps.map((d) => d.id), links: v.links.map((l) => l.id ?? l.url), todos: v.todos.filter((t) => t.title.trim()).map((t) => [t.key, t.title.trim(), t.after]) });
