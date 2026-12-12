@@ -103,3 +103,12 @@ test('the Send at time picker opens its list', async ({ page, engine }, info) =>
   await page.waitForTimeout(150);
   await page.screenshot({ path: `test-results/settings/${info.project.name}-time-picker.png` });
 });
+
+test('the app icon picker shows 13 icons', async ({ page, engine }, info) => {
+  await page.goto(`${engine.baseURL}/settings/appearance`);
+  const group = sheet(page).getByRole('radiogroup', { name: 'App icon' });
+  await expect(group.getByRole('radio')).toHaveCount(13);
+  await group.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await group.screenshot({ path: `test-results/settings/${info.project.name}-app-icons.png` });
+});

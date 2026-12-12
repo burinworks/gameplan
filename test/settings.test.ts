@@ -112,6 +112,12 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { ui_scale: 120 }), 'invalid', 'ui_scale');
   });
 
+  it('app_icon accepts the new icon styles', () => {
+    const { store } = setup();
+    for (const v of ['glass', 'paper', 'sunset', 'aurora', 'neon', 'pixel', 'clay', 'blueprint', 'playbook', 'spectrum']) store.setSettings(YOU, { app_icon: v });
+    expectCode(() => store.setSettings(YOU, { app_icon: 'rainbow' }), 'invalid', 'app_icon');
+  });
+
   it('agents still cannot patch any setting', () => {
     const { store } = setup();
     expectCode(() => store.setSettings({ actor: 'ai:Codex' }, { agent_blocklist: [] }), 'forbidden');

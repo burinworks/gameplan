@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PublicSettings } from '../../../api/types';
-import { accentIconSvg, darkIconSvg } from '../../../shell/appIcon';
+import { APP_ICON_KINDS, iconSvg, type AppIconKind } from '../../../shell/appIcon';
 import { native } from '../../../shell/native';
 import { applyUiZoom, scaleIndex, UI_SCALES } from '../../../lib/uiScale';
 import { applyTheme, themeFrom, windowOpacity } from '../../../theme';
@@ -79,17 +79,13 @@ export function ThemePicker(c: Pick<RowCtx, 's' | 'save'>) {
   );
 }
 
-const APP_ICONS = [
-  { value: 'default', label: 'Default' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'accent', label: 'Accent' },
-] as const;
+const APP_ICONS = APP_ICON_KINDS.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
 export const APP_ICON_TIP = "The Dock shows the standard icon while Gameplan isn't running";
 const DEFAULT_PLATE = 'linear-gradient(#5b8ff8, #2050c8)';
 
-function IconTile({ kind, accent }: { kind: string; accent: string }) {
+function IconTile({ kind, accent }: { kind: AppIconKind; accent: string }) {
   if (kind === 'default') return <span className="gp-set-icon__pic" style={{ background: DEFAULT_PLATE }} aria-hidden="true"><IconBars /></span>;
-  const svg = kind === 'dark' ? darkIconSvg() : accentIconSvg(accent);
+  const svg = iconSvg(kind as Exclude<AppIconKind, 'default'>, accent);
   return <img className="gp-set-icon__img" alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />;
 }
 
@@ -383,7 +379,7 @@ export const appearanceRows: RowDef[] = [
     tile: '#5B5BD6',
     tooltip: APP_ICON_TIP,
     render: (c) => (
-      <Segmented label="App icon" value={c.s.app_icon as 'default' | 'dark' | 'accent'} options={APP_ICONS.map((t) => ({ ...t }))} onChange={(v) => c.set('app_icon', v)} />
+      <Segmented label="App icon" value={c.s.app_icon as AppIconKind} options={APP_ICONS} onChange={(v) => c.set('app_icon', v)} />
     ),
   },
 ];

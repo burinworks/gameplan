@@ -64,7 +64,7 @@ const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
   bar_labels: ['inside', 'beside', 'hidden'],
   grid_lines: ['weeks', 'days'],
   timeline_zoom: ['day', 'week', 'month'],
-  app_icon: ['default', 'dark', 'accent'],
+  app_icon: ['default', 'dark', 'accent', 'glass', 'paper', 'sunset', 'aurora', 'neon', 'pixel', 'clay', 'blueprint', 'playbook', 'spectrum'],
   notify_due: ['day', 'day_before'],
   backup_every: ['hourly', 'daily', 'weekly', 'off'],
 };
