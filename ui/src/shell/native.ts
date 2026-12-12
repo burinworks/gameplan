@@ -17,6 +17,19 @@ async function call(cmd: string, args?: Record<string, unknown>): Promise<void> 
   }
 }
 
+export async function invokeValue<T>(cmd: string, args?: Record<string, unknown>, fallback: T | null = null): Promise<T | null> {
+  if (!isTauri()) return fallback;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<T>(cmd, args);
+  } catch (e) {
+    console.warn(`gameplan shell: ${cmd} failed`, e);
+    return null;
+  }
+}
+
+export type HotkeyErrors = { capture?: string; popover?: string };
+
 export const native = {
   openMain: (path?: string): Promise<void> => call('open_main', { path: path ?? null }),
   setLoginItem: (on: boolean): Promise<void> => call('set_login_item', { on }),
@@ -24,19 +37,32 @@ export const native = {
   hidePopover: (): Promise<void> => call('hide_popover'),
   fitPopover: (height: number): Promise<void> => call('fit_popover', { height }),
   quit: (): Promise<void> => call('quit'),
+  setAppIcon: (png: number[] | null): Promise<void> => call('set_app_icon', { png }),
+  setHotkeys: async (h: { capture: string | null; popover: string | null }): Promise<HotkeyErrors> =>
+    (await invokeValue<HotkeyErrors>('set_hotkeys', h, {})) ?? {},
+  notify: (n: { title: string; body: string; path: string }): Promise<void> => call('notify', { title: n.title, body: n.body, path: n.path }),
+  notifyPermission: async (): Promise<boolean> => (await invokeValue<boolean>('notify_permission', undefined, true)) ?? false,
+  pickFolder: async (): Promise<string | null> => invokeValue<string>('pick_folder'),
+  reveal: (path: string): Promise<void> => call('reveal_path', { path }),
+  restartEngine: (): Promise<void> => call('restart_engine'),
+  setDockBadge: (count: number | null): Promise<void> => call('set_dock_badge', { count }),
 };
 
 export function onNavigate(cb: (path: string) => void): () => void {
+  return onShellEvent<string>('gp://navigate', cb);
+}
+
+export function onShellEvent<T = unknown>(name: string, cb: (payload: T) => void): () => void {
   if (!isTauri()) return () => {};
   let stop: (() => void) | undefined;
   let stopped = false;
   void import('@tauri-apps/api/event')
-    .then(({ listen }) => listen<string>('gp://navigate', (e) => cb(e.payload)))
+    .then(({ listen }) => listen<T>(name, (e) => cb(e.payload)))
     .then((un) => {
       if (stopped) un();
       else stop = un;
     })
-    .catch((e) => console.warn('gameplan shell: navigate listener failed', e));
+    .catch((e) => console.warn(`gameplan shell: ${name} listener failed`, e));
   return () => {
     stopped = true;
     stop?.();

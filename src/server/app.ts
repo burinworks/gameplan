@@ -1,13 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import type { Notice } from '../notify.js';
+import { FILE_RE } from '../backup.js';
+import { importJson, summarize } from '../import.js';
+import { moveDb, optimize, storageInfo, verify } from '../storage.js';
+import { eraseAll } from '../maintenance.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
-import { exportJson, exportMarkdown } from '../export.js';
-import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates } from '../domain/queries.js';
+import { exportCsv, exportJson, exportMarkdown } from '../export.js';
+import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { revert } from '../domain/revert.js';
 import { search } from '../domain/search.js';
@@ -21,6 +26,7 @@ import { GameplanError, PROJECT_STATUS, type Ctx, type EventRow, type LogEntry, 
 export interface Backups {
   last(): { file: string; at: string } | null;
   now(): { file: string; at: string } | null;
+  list(): { dir: string; items: { file: string; at: string; bytes: number }[] };
 }
 
 export interface AppDeps {
@@ -33,6 +39,8 @@ export interface AppDeps {
   dbPath?: string;
   version?: string;
   port?: number;
+  notices?: { on(fn: (n: Notice) => void): () => void };
+  storage?: { dbPath: string; pointerFile: string; backupDir: () => string };
 }
 
 const YOU: Ctx = { actor: 'you' };
@@ -62,8 +70,14 @@ export function createApp(deps: AppDeps): Hono {
   const { store, db } = deps;
   const app = new Hono();
   const today = () => store.today();
+  let moving = false;
+  const resyncSubs = new Set<() => void>();
+  const resync = () => resyncSubs.forEach((f) => f());
 
   app.use('*', async (c, next) => {
+    if (moving && c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      return c.json({ error: { code: 'conflict', message: 'Gameplan is moving its database. It restarts in a moment.' } }, 409);
+    }
     if (c.req.path === '/mcp' || c.req.path.startsWith('/mcp/')) return next();
     const host = c.req.header('host') ?? new URL(c.req.url).host;
     const deny = (message: string) => c.json({ error: { code: 'forbidden', message } }, 403);
@@ -149,6 +163,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(getDayPlan(db, date));
   });
   app.get('/api/inbox', (c) => c.json(inbox(db)));
+  app.get('/api/badge', (c) => c.json(badgeCounts(db, today())));
   app.get('/api/templates', (c) => c.json(listTemplates()));
   app.get('/api/agents', (c) => c.json(db.prepare('SELECT name, first_seen AS firstSeen, last_seen AS lastSeen, calls FROM agent_clients ORDER BY last_seen DESC').all()));
   app.get('/api/export', (c) => {
@@ -160,7 +175,11 @@ export function createApp(deps: AppDeps): Hono {
       c.header('content-disposition', `attachment; filename="${name}.md"`);
       return c.body(exportMarkdown(db, project), 200, { 'content-type': 'text/markdown; charset=utf-8' });
     }
-    if (format !== 'json') throw new GameplanError('invalid', 'format must be json or md');
+    if (format === 'csv') {
+      c.header('content-disposition', `attachment; filename="${name}.csv"`);
+      return c.body(exportCsv(db), 200, { 'content-type': 'text/csv; charset=utf-8' });
+    }
+    if (format !== 'json') throw new GameplanError('invalid', 'format must be json, md or csv');
     c.header('content-disposition', `attachment; filename="${name}.json"`);
     const data = exportJson(db);
     data.tables.settings = (data.tables.settings as { key: string; value_json: string }[]).map((r) =>
@@ -186,6 +205,63 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(data);
   });
   app.get('/api/backup', (c) => c.json({ last: deps.backups?.last() ?? null }));
+  app.get('/api/backups', (c) => c.json(deps.backups?.list() ?? { dir: null, items: [] }));
+  const backupFile = (c: Context) => {
+    const file = c.req.param('file') ?? '';
+    if (!FILE_RE.test(file) || !deps.backups) throw new GameplanError('invalid', 'not a backup file');
+    const path = join(deps.backups.list().dir, file);
+    if (!existsSync(path)) throw new GameplanError('not_found', 'backup not found');
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) as unknown;
+    } catch {
+      throw new GameplanError('invalid', 'This backup cannot be read');
+    }
+  };
+  app.get('/api/backups/:file/summary', (c) => c.json(summarize(backupFile(c))));
+  app.post('/api/backups/:file/restore', (c) => {
+    const data = backupFile(c);
+    deps.backups!.now();
+    const r = importJson(db, data, 'replace');
+    resync();
+    return c.json(r);
+  });
+  const storage = () => {
+    if (!deps.storage) throw new GameplanError('invalid', 'storage is not configured');
+    return deps.storage;
+  };
+  app.get('/api/storage', (c) => c.json(storageInfo(db, storage().dbPath, storage().backupDir())));
+  app.post('/api/storage/verify', (c) => c.json(verify(db, deps.clock)));
+  app.post('/api/storage/optimize', (c) => c.json(optimize(db, storage().dbPath)));
+  app.post('/api/storage/move', async (c) => {
+    const { dir } = await body<{ dir?: unknown }>(c);
+    if (typeof dir !== 'string' || !dir.startsWith('/') || dir.includes('\0')) throw new GameplanError('invalid', 'dir must be an absolute folder path');
+    const st = storage();
+    moving = true;
+    try {
+      const r = moveDb(db, st.dbPath, dir, st.pointerFile);
+      return c.json({ restart: true, dbPath: r.dbPath });
+    } catch (err) {
+      moving = false;
+      throw err;
+    }
+  });
+  app.post('/api/erase', async (c) => {
+    const { confirm } = await body<{ confirm?: unknown }>(c);
+    if (confirm !== 'erase') throw new GameplanError('invalid', 'type erase to confirm');
+    deps.backups?.now();
+    eraseAll(db);
+    resync();
+    return c.json({ ok: true });
+  });
+  app.post('/api/import', async (c) => {
+    const mode = c.req.query('mode');
+    if (mode !== 'merge' && mode !== 'replace') throw new GameplanError('invalid', 'mode must be merge or replace');
+    const data = await body<unknown>(c);
+    if (mode === 'replace') deps.backups?.now();
+    const r = importJson(db, data, mode);
+    resync();
+    return c.json(r);
+  });
 
   app.post('/api/projects', async (c) => c.json(store.createProject(YOU, await body(c)), 201));
   app.patch('/api/projects/:slug', async (c) => c.json(store.configureProject(YOU, c.req.param('slug'), await body(c))));
@@ -281,12 +357,26 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   app.get('/events', (c) => {
-    const queue: EventRow[] = [];
+    const queue: ({ event: 'change'; e: EventRow } | { event: 'notice'; n: Notice } | { event: 'resync' })[] = [];
     let wake: (() => void) | null = null;
-    const off = store.onChange((e) => {
-      queue.push(e);
+    const offChange = store.onChange((e) => {
+      queue.push({ event: 'change', e });
       wake?.();
     });
+    const offNotice = c.req.query('notices') !== '1' ? undefined : deps.notices?.on((n) => {
+      queue.push({ event: 'notice', n });
+      wake?.();
+    });
+    const onResync = () => {
+      queue.push({ event: 'resync' });
+      wake?.();
+    };
+    resyncSubs.add(onResync);
+    const off = () => {
+      offChange();
+      offNotice?.();
+      resyncSubs.delete(onResync);
+    };
     return streamSSE(c, async (stream) => {
       let open = true;
       stream.onAbort(() => {
@@ -304,8 +394,10 @@ export function createApp(deps: AppDeps): Hono {
         await stream.writeSSE({ event: 'ready', data: JSON.stringify({ today: today() }) });
         while (open) {
           while (queue.length) {
-            const e = queue.shift()!;
-            await stream.writeSSE({ event: 'change', id: e.id, data: JSON.stringify(e) });
+            const item = queue.shift()!;
+            if (item.event === 'change') await stream.writeSSE({ event: 'change', id: item.e.id, data: JSON.stringify(item.e) });
+            else if (item.event === 'notice') await stream.writeSSE({ event: 'notice', data: JSON.stringify(item.n) });
+            else await stream.writeSSE({ event: 'resync', data: '' });
           }
           if (!open) break;
           await new Promise<void>((r) => (wake = r));

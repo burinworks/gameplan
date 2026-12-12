@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gameplan_lib::{commands, engine, windows};
+use gameplan_lib::{commands, dock, engine, hotkeys, menu, notices, windows};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -16,6 +16,8 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .manage(engine::Engine::default())
         .invoke_handler(tauri::generate_handler![
@@ -24,8 +26,18 @@ fn main() {
             commands::set_menu_bar_icon,
             commands::hide_popover,
             commands::fit_popover,
-            commands::quit
+            commands::quit,
+            commands::set_dock_badge,
+            commands::pick_folder,
+            commands::reveal_path,
+            commands::restart_engine,
+            dock::set_app_icon,
+            hotkeys::set_hotkeys,
+            notices::notify,
+            notices::notify_permission
         ])
+        .menu(menu::build)
+        .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
         .setup(move |app| {
             let handle = app.handle().clone();
             match engine::start(&handle) {
@@ -33,9 +45,9 @@ fn main() {
                     if let Err(err) = windows::create_popover(&handle, e.port) {
                         eprintln!("gameplan: menu bar popover: {err}");
                     }
-                    commands::reconcile(&handle, e.port);
+                    let start_hidden = commands::reconcile(&handle, e.port).map_or(true, |s| s.start_hidden);
                     let has_tray = handle.tray_by_id(gameplan_lib::tray::TRAY).is_some();
-                    if !at_login || !has_tray {
+                    if commands::show_main_at_start(at_login, start_hidden, has_tray) {
                         windows::show_main(&handle, e.port, None);
                     } else {
                         #[cfg(target_os = "macos")]
@@ -52,7 +64,7 @@ fn main() {
         RunEvent::Reopen { .. } => {
             let port = handle.state::<engine::Engine>().port();
             if port != 0 {
-                windows::show_main(handle, port, None);
+                windows::show_main(handle, port, notices::take_reopen_path().as_deref());
             }
         }
         RunEvent::Exit => engine::stop(handle),

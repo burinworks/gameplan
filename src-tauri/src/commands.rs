@@ -30,6 +30,30 @@ pub fn fit_popover(app: AppHandle, height: f64) {
 }
 
 #[tauri::command]
+pub async fn pick_folder(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder()).await.ok()??;
+    picked.into_path().ok().map(|p| p.to_string_lossy().into_owned())
+}
+
+pub fn reveal_args(path: &str) -> [&str; 2] {
+    ["-R", path]
+}
+
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    if !path.starts_with('/') {
+        return Err("not an absolute path".into());
+    }
+    std::process::Command::new("open").args(reveal_args(&path)).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn restart_engine(app: AppHandle) -> Result<u16, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::restart(&app)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub fn quit(app: AppHandle) {
     app.exit(0);
 }
@@ -52,22 +76,38 @@ pub fn apply_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
 pub struct ShellSettings {
     pub open_at_login: bool,
     pub menu_bar_icon: bool,
+    pub start_hidden: bool,
+    pub hotkey_capture: Option<String>,
+    pub hotkey_popover: Option<String>,
 }
 
 pub fn parse_shell_settings(json: &str) -> ShellSettings {
     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     let flag = |k: &str| v.get(k).and_then(|x| x.as_bool()).unwrap_or(true);
-    ShellSettings { open_at_login: flag("open_at_login"), menu_bar_icon: flag("menu_bar_icon") }
+    let text = |k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
+    ShellSettings { open_at_login: flag("open_at_login"), menu_bar_icon: flag("menu_bar_icon"), start_hidden: flag("start_hidden"), hotkey_capture: text("hotkey_capture"), hotkey_popover: text("hotkey_popover") }
 }
 
 pub fn reconcile_plan(settings_body: Option<&str>) -> Option<ShellSettings> {
     settings_body.map(parse_shell_settings)
 }
 
-pub fn reconcile(app: &AppHandle, port: u16) {
+pub fn show_main_at_start(at_login: bool, start_hidden: bool, has_tray: bool) -> bool {
+    !(at_login && start_hidden && has_tray)
+}
+
+#[tauri::command]
+pub fn set_dock_badge(app: AppHandle, count: Option<i64>) {
+    let n = count.filter(|n| *n > 0);
+    if let Some(win) = app.webview_windows().values().next() {
+        let _ = win.set_badge_count(n);
+    }
+}
+
+pub fn reconcile(app: &AppHandle, port: u16) -> Option<ShellSettings> {
     let Some(s) = reconcile_plan(engine::get_json(port, "/api/settings").as_deref()) else {
         let _ = tray::set_visible(app, true);
-        return;
+        return None;
     };
     if let Err(e) = apply_login_item(app, s.open_at_login) {
         eprintln!("gameplan: login item: {e}");
@@ -75,6 +115,10 @@ pub fn reconcile(app: &AppHandle, port: u16) {
     if let Err(e) = tray::set_visible(app, s.menu_bar_icon) {
         eprintln!("gameplan: menu bar icon: {e}");
     }
+    for (slot, err) in crate::hotkeys::apply(app, s.hotkey_capture.as_deref(), s.hotkey_popover.as_deref()) {
+        eprintln!("gameplan: global shortcut {slot}: {err}");
+    }
+    Some(s)
 }
 
 #[cfg(test)]
@@ -84,16 +128,38 @@ mod tests {
     #[test]
     fn settings_flags_read_from_the_engine() {
         let s = parse_shell_settings(r#"{"open_at_login":false,"menu_bar_icon":true,"port":4747}"#);
-        assert_eq!(s, ShellSettings { open_at_login: false, menu_bar_icon: true });
+        assert_eq!(s, ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None });
     }
     #[test]
     fn no_answer_from_the_engine_changes_nothing() {
         assert_eq!(reconcile_plan(None), None);
-        assert_eq!(reconcile_plan(Some(r#"{"open_at_login":false}"#)), Some(ShellSettings { open_at_login: false, menu_bar_icon: true }));
+        assert_eq!(reconcile_plan(Some(r#"{"open_at_login":false}"#)), Some(ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None }));
+    }
+    #[test]
+    fn hidden_only_for_login_launch_with_tray_and_setting_on() {
+        assert!(!show_main_at_start(true, true, true));
+        assert!(show_main_at_start(true, false, true));
+        assert!(show_main_at_start(false, true, true));
+        assert!(show_main_at_start(true, true, false));
+    }
+    #[test]
+    fn reveal_selects_the_file_in_finder() {
+        assert_eq!(reveal_args("/a b/gameplan.db"), ["-R", "/a b/gameplan.db"]);
+    }
+    #[test]
+    fn hotkeys_read_as_optional_strings() {
+        let s = parse_shell_settings(r#"{"hotkey_capture":"Alt+Shift+Space","hotkey_popover":null}"#);
+        assert_eq!(s.hotkey_capture.as_deref(), Some("Alt+Shift+Space"));
+        assert_eq!(s.hotkey_popover, None);
+    }
+    #[test]
+    fn start_hidden_defaults_on_when_missing() {
+        assert!(parse_shell_settings("{}").start_hidden);
+        assert!(!parse_shell_settings(r#"{"start_hidden":false}"#).start_hidden);
     }
     #[test]
     fn missing_or_broken_settings_keep_both_on() {
-        assert_eq!(parse_shell_settings("{}"), ShellSettings { open_at_login: true, menu_bar_icon: true });
-        assert_eq!(parse_shell_settings("nope"), ShellSettings { open_at_login: true, menu_bar_icon: true });
+        assert_eq!(parse_shell_settings("{}"), ShellSettings { open_at_login: true, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None });
+        assert_eq!(parse_shell_settings("nope"), ShellSettings { open_at_login: true, menu_bar_icon: true, start_hidden: true, hotkey_capture: None, hotkey_popover: None });
     }
 }

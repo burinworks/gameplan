@@ -33,7 +33,7 @@ describe('migration 002 on a populated v1 database', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'gp-m2-')), 'g.db');
     const before = v1Db(path);
     const db = openDb(path);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(6);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(7);
     for (const t of SNAP) {
       const rows = db.prepare(`SELECT * FROM ${t} ORDER BY id`).all() as Record<string, unknown>[];
       if (t === 'tasks') {

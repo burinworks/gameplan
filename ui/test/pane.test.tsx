@@ -16,6 +16,7 @@ import { TaskPane } from '../src/pane/TaskPane';
 import { readFileSync } from 'node:fs';
 import paneCss from '../src/pane/task-pane.css?raw';
 import { Toaster } from '../src/ui/Toaster';
+import { settingsFixture } from './fixtures/settings';
 import { mockFetch } from './setup';
 import { projectTree, taskDetail, todo, treeTask } from './fixtures/pane';
 
@@ -763,6 +764,14 @@ describe('NewTask', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/milestones/m1/tasks')).toEqual([{ title: 'Ship it', start: tomorrow(), end: tomorrow() }]));
     await waitFor(() => expect(screen.getByTestId('search').textContent).toContain('task=tNew'));
+  });
+
+  it('New task uses default_task_days for its end date', async () => {
+    const { fetchMock } = mount(<NewTask slug="acme" milestoneId="m1" />, { ...routes, '/api/settings': { ...settingsFixture, default_task_days: 7 } });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ship it' } });
+    await waitFor(() => expect(grp('End').getByRole('button', { name: /,/ })).toHaveTextContent(String(Number(addDays(tomorrow(), 6).slice(8)))));
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/milestones/m1/tasks')).toEqual([{ title: 'Ship it', start: tomorrow(), end: addDays(tomorrow(), 6) }]));
   });
 
   it('moving Start keeps the length; End only changes the end', async () => {

@@ -107,6 +107,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   const tool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, fn: (args: z.infer<z.ZodObject<S>>) => unknown) => {
     server.registerTool(name, { description, inputSchema: shape }, (async (args: z.infer<z.ZodObject<S>>) => {
       try {
+        const client = deps.actor().replace(/^ai:/, '');
+        if (getSettings(db).agent_blocklist.includes(client)) throw new GameplanError('forbidden', 'This app is blocked in Gameplan settings');
         touch();
         const out = fn(args);
         return { content: [{ type: 'text' as const, text: JSON.stringify(out ?? { ok: true }) }] };

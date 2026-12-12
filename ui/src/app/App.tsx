@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
 import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
-import { AppSettings } from '../screens/settings/AppSettings';
+import { SettingsSheet } from '../screens/settings/SettingsSheet';
+import { isSettingsPage, openSettings } from '../screens/settings/sheetState';
 import { Home } from '../screens/home/Home';
 import { Inbox } from '../screens/inbox/Inbox';
 import { Archived } from '../screens/archive/Archived';
@@ -16,15 +17,42 @@ import { EngineDown } from '../shell/EngineDown';
 import { onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { TopBar } from '../shell/TopBar';
-import { applyTheme } from '../theme';
+import { applyTheme, themeFrom } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
 import './app.css';
 import { AppActionsContext } from './appActions';
 import { useArchivedFlag } from './archived';
 import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
-import { useShortcut } from './shortcuts';
+import { KEYS, useShortcut } from './shortcuts';
 import { skipNextExit } from '../ui/motion';
+
+export const LAST_ROUTE_KEY = 'gp.lastRoute';
+
+function readLastRoute(): string | null {
+  try {
+    const v = localStorage.getItem(LAST_ROUTE_KEY);
+    return v && v.startsWith('/') && !v.startsWith('/settings') && !v.startsWith(paths.menubar) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastRoute(path: string) {
+  try {
+    localStorage.setItem(LAST_ROUTE_KEY, path);
+  } catch {
+  }
+}
+
+function SettingsLink({ page, back }: { page?: string; back: string }) {
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    openSettings(isSettingsPage(page) ? page : undefined);
+    navigate(back, { replace: true });
+  }, [page, back, navigate]);
+  return null;
+}
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
   return <ProjectScreen slug={slug} tab={isTab(tab) ? tab : 'timeline'} />;
@@ -44,26 +72,45 @@ export function App() {
   const archivedView = useArchivedFlag(slug);
   const closePane = useCloseTask();
   const { openNewTask } = usePaneNav();
+  const lastScreen = useRef(paths.home);
+  const onSettingsRoute = loc === '/settings' || loc.startsWith('/settings/');
+  const boot = useRef({ path: loc, last: readLastRoute(), done: false });
+  useEffect(() => {
+    if (onSettingsRoute) return;
+    const here = loc + (search ? `?${search}` : '');
+    lastScreen.current = here;
+    if (loc !== paths.menubar) saveLastRoute(here);
+  }, [loc, search, onSettingsRoute]);
+  const openTo = settings.data?.open_to;
+  useEffect(() => {
+    const b = boot.current;
+    if (b.done || !openTo) return;
+    b.done = true;
+    if (b.path !== paths.home) return;
+    const target = openTo === 'inbox' ? paths.inbox : openTo === 'last' ? b.last : null;
+    if (target && target !== paths.home) navigate(target, { replace: true });
+  }, [openTo, navigate]);
 
   const actions = useMemo(() => ({ openNewProject: () => setNewProject(true), openSearch: openTopSearch }), []);
 
   const s = settings.data;
   useEffect(() => {
-    applyTheme({ appearance: (s?.appearance as 'system' | 'light' | 'dark' | undefined) ?? 'system', accent: s?.accent ?? '#2F6BF0' });
-  }, [s?.appearance, s?.accent]);
+    applyTheme(themeFrom(s));
+  }, [s?.appearance, s?.accent, s?.text_size, s?.compact, s?.reduce_motion, s?.transparency]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 
-  useShortcut('mod+k', openTopSearch);
+  useShortcut(KEYS.search, openTopSearch);
   useShortcut('/', openTopSearch);
-  useShortcut('mod+shift+n', () => setNewProject(true));
-  useShortcut('mod+n', () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
+  useShortcut(KEYS.settings, () => openSettings());
+  useShortcut(KEYS.newProject, () => setNewProject(true));
+  useShortcut(KEYS.newTask, () => slug && openNewTask(slug), { when: () => !!slug && !archivedView });
   const tabKey = (tab: ProjectTab) => () => slug && navigate(paths.project(slug, tab));
   const onTabs = { when: () => !!slug && !loc.endsWith('/settings') };
-  useShortcut('mod+1', tabKey('timeline'), onTabs);
-  useShortcut('mod+2', tabKey('list'), onTabs);
-  useShortcut('mod+3', tabKey('updates'), onTabs);
-  useShortcut('mod+z', () => {
+  useShortcut(KEYS.timeline, tabKey('timeline'), onTabs);
+  useShortcut(KEYS.list, tabKey('list'), onTabs);
+  useShortcut(KEYS.updates, tabKey('updates'), onTabs);
+  useShortcut(KEYS.undo, () => {
     undoLast().catch((e: unknown) => setErrorLine(e instanceof Error ? e.message : 'Could not undo'));
   });
   useShortcut('escape', () => {
@@ -100,9 +147,7 @@ export function App() {
               <Route path="/search">
                 <SearchScreen />
               </Route>
-              <Route path={paths.settings}>
-                <AppSettings />
-              </Route>
+              <Route path="/settings/:page?">{(p) => <SettingsLink page={p.page} back={lastScreen.current} />}</Route>
               <Route path="/p/:slug/settings">{(p) => <ProjectSettings slug={p.slug} />}</Route>
               <Route path="/p/:slug/:tab?">{(p) => <ProjectRoute slug={p.slug} tab={p.tab} />}</Route>
               <Route>
@@ -120,6 +165,7 @@ export function App() {
         </div>
         </div>
       </div>
+      <SettingsSheet />
       {newProject && <NewProject onClose={() => setNewProject(false)} />}
     </div>
     </AppActionsContext.Provider>

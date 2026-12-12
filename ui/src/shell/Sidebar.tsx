@@ -9,11 +9,13 @@ import { Button } from '../ui/Button';
 import { Icon, type IconName } from '../ui/Icon';
 import { CountValue } from '../ui/CountValue';
 import { Menu, type MenuItem } from '../ui/Menu';
+import { openSettings, useSettingsSheet } from '../screens/settings/sheetState';
+import type { MouseEvent } from 'react';
 import './sidebar.css';
 
-function NavLink({ to, icon, label, count, active, small }: { to: string; icon: IconName; label: string; count?: number; active: boolean; small?: boolean }) {
+function NavLink({ to, icon, label, count, active, small, onClick }: { to: string; icon: IconName; label: string; count?: number; active: boolean; small?: boolean; onClick?: (e: MouseEvent) => void }) {
   return (
-    <Link href={to} className={`gp-nav${active ? ' is-current' : ''}${small ? ' gp-nav--small' : ''}`} aria-current={active ? 'page' : undefined}>
+    <Link href={to} onClick={onClick} className={`gp-nav${active ? ' is-current' : ''}${small ? ' gp-nav--small' : ''}`} aria-current={active ? 'page' : undefined}>
       <Icon name={icon} size={small ? 14 : 16} />
       <span className="gp-nav__label">{label}</span>
       {count !== undefined && (
@@ -32,6 +34,7 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
   const projects = useProjects('all');
   const inbox = useInbox();
   const overview = useOverview();
+  const sheet = useSettingsSheet();
   const current = useProject(slug);
   const [confirming, setConfirming] = useState(false);
   const now = today();
@@ -93,7 +96,16 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
 
       <NavLink to={paths.archive} icon="archive" label="Archived" count={overview.data?.count} active={loc === paths.archive} small />
       <div className="gp-sidebar__spacer" />
-      <NavLink to={paths.settings} icon="settings" label="Settings" active={loc === paths.settings} />
+      <NavLink
+        to={paths.settings()}
+        icon="settings"
+        label="Settings"
+        active={sheet.open}
+        onClick={(e) => {
+          e.preventDefault();
+          openSettings();
+        }}
+      />
 
       {confirming && proj && <ArchiveProjectSheet project={proj} onClose={() => setConfirming(false)} />}
     </nav>

@@ -500,3 +500,43 @@ describe('Timeline groups (QA round 1)', () => {
     expect(stroke('a>b')).toBe('var(--gp-arrow)');
   });
 });
+
+describe('timeline display settings', () => {
+  it('todayLine=false removes the today line', () => {
+    setup(rowOf(bar()), { todayLine: false });
+    expect(document.querySelector('.tl-today-line')).toBeNull();
+  });
+
+  it('todayLine defaults on', () => {
+    setup(rowOf(bar()));
+    expect(document.querySelector('.tl-today-line')).not.toBeNull();
+  });
+
+  it('barLabels=hidden renders no bar text; beside puts it after the bar', () => {
+    const { unmount } = setup(rowOf(bar({ end: '2026-12-20' })), { barLabels: 'hidden' });
+    expect(document.querySelector('[data-label]')).toBeNull();
+    expect(document.querySelector('[data-label-outside]')).toBeNull();
+    unmount();
+    setup(rowOf(bar({ end: '2026-12-20' })), { barLabels: 'beside' });
+    expect(document.querySelector('[data-label]')).toBeNull();
+    expect(document.querySelector('[data-label-outside]')).toHaveTextContent('Draft the spec');
+  });
+
+  it('barColour=status colours bars by status; accent uses --gp-accent', () => {
+    const { unmount } = setup(rowOf(bar({ status: 'done' })), { barColour: 'status' });
+    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('var(--gp-ok)');
+    unmount();
+    setup(rowOf(bar()), { barColour: 'accent' });
+    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('var(--gp-accent)');
+    expect(el('b1').style.getPropertyValue('--bar-strip')).toBe('var(--gp-accent)');
+  });
+
+  it('gridLines=days draws a line per day at week zoom; none hides week lines', () => {
+    const { unmount } = setup(rowOf(bar()), { gridLines: 'days' });
+    expect(document.querySelectorAll('.tl-dayline').length).toBeGreaterThan(20);
+    unmount();
+    const { container } = setup(rowOf(bar()), { gridLines: 'none' });
+    expect(document.querySelectorAll('.tl-dayline')).toHaveLength(0);
+    expect(container.querySelector('.tl')).toHaveClass('tl--grid-none');
+  });
+});

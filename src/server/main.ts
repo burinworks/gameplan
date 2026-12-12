@@ -3,19 +3,23 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
-import { lastBackup, snapshot, startBackups } from '../backup.js';
+import { backupDir, lastBackup, listBackups, snapshot, startBackups } from '../backup.js';
 import { systemClock } from '../clock.js';
 import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
 import { getSettings } from '../domain/settings.js';
+import { purgeAgentActivity, purgeArchivedProjects, purgeInbox, startMaintenance } from '../maintenance.js';
+import { startNotices, type Notice } from '../notify.js';
+import { finishMove, resolveDbPath } from '../storage.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
 import { createApp } from './app.js';
 import { readyLine, removeRuntime, runtimePath, watchLifeline, writeRuntime } from './runtime.js';
 import { resolveUiDir } from './ui-dir.js';
 
-const dbPath = process.env.GAMEPLAN_DB ?? join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
-const backupDir = join(dirname(dbPath), 'backups');
+const defaultDbPath = join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
+const pointerFile = join(dirname(defaultDbPath), 'db-location.json');
+const dbPath = resolveDbPath(process.env, pointerFile, defaultDbPath);
 declare const __GAMEPLAN_VERSION__: string | undefined;
 const bundled = typeof __GAMEPLAN_VERSION__ !== 'undefined';
 const version = bundled
@@ -39,13 +43,24 @@ const uiDir = bundled
   : resolveUiDir(dirname(fileURLToPath(import.meta.url)), process.env.GAMEPLAN_UI);
 
 const db = openDb(dbPath);
+if (!process.env.GAMEPLAN_DB) finishMove(pointerFile, dbPath);
 const clock = systemClock;
 const store = new Store(db, clock);
 ensureMcpToken(store);
 const port = Number(process.env.GAMEPLAN_PORT ?? getSettings(db).port ?? 4747);
-const stopBackups = startBackups(db, backupDir, clock);
+const backupsAt = () => backupDir(getSettings(db), process.env.GAMEPLAN_DB ? dbPath : defaultDbPath);
+const stopBackups = startBackups(db, backupsAt, clock);
+const noticeSubs = new Set<(n: Notice) => void>();
+const notices = { on: (fn: (n: Notice) => void) => (noticeSubs.add(fn), () => void noticeSubs.delete(fn)) };
+const stopNotices = startNotices(db, clock, (n) => (noticeSubs.forEach((f) => f(n)), noticeSubs.size > 0), (fn) => store.onChange(fn));
+const stopMaintenance = startMaintenance(db, clock, [
+  (d, today, s) => void purgeInbox(d, today, s.inbox_clear_days),
+  (d, today, s) => void purgeArchivedProjects(d, today, s.archive_purge_days),
+  (d, today, s) => void purgeAgentActivity(d, today, s.activity_keep_days),
+]);
 let closeMcp = (): void => {};
 const app = createApp({
+  notices,
   store,
   db,
   clock,
@@ -53,17 +68,19 @@ const app = createApp({
   dbPath,
   version,
   port,
+  storage: { dbPath, pointerFile, backupDir: backupsAt },
   backups: {
-    last: () => lastBackup(backupDir),
+    last: () => lastBackup(backupsAt()),
     now: () => {
-      snapshot(db, backupDir, clock, true);
-      return lastBackup(backupDir);
+      snapshot(db, backupsAt(), clock, true);
+      return lastBackup(backupsAt());
     },
+    list: () => ({ dir: backupsAt(), items: listBackups(backupsAt()) }),
   },
   extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version })),
 });
 
-const runtimeFile = runtimePath(dbPath);
+const runtimeFile = runtimePath(process.env.GAMEPLAN_DB ? dbPath : defaultDbPath);
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port }, (info) => {
   console.log(`gameplan listening on http://127.0.0.1:${info.port} (mcp: /mcp) · db ${dbPath}`);
   const rt = { port: info.port, pid: process.pid, version, startedAt: new Date().toISOString() };
@@ -90,6 +107,8 @@ const shutdown = () => {
   stopping = true;
   removeRuntime(runtimeFile, process.pid);
   stopBackups();
+  stopMaintenance();
+  stopNotices();
   closeMcp();
   server.close();
   db.close();

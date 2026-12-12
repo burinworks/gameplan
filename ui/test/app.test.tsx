@@ -4,6 +4,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
+import { settingsFixture } from './fixtures/settings';
 import { mockFetch } from './setup';
 
 function setup(path: string, searchPath = '') {
@@ -38,5 +39,51 @@ describe('App routes', () => {
     expect(screen.getByRole('region', { name: 'Project' })).toBeInTheDocument();
     expect(screen.getByRole('complementary')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Task' })).toBeInTheDocument();
+  });
+});
+
+describe('Open on launch', () => {
+  const boot = (open_to: string, path = '/') => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    mockFetch({
+      '/api/projects': [],
+      '/api/inbox': { count: 0, items: [] },
+      '/api/overview': { archived: [], count: 0 },
+      '/api/settings': { ...settingsFixture, open_to },
+    });
+    const loc = memoryLocation({ path, record: true });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <App />
+        </Router>
+      </QueryClientProvider>,
+    );
+    return loc;
+  };
+
+  it('open_to=inbox lands on /inbox at boot', async () => {
+    const loc = boot('inbox');
+    await waitFor(() => expect(loc.history!.at(-1)).toBe('/inbox'));
+  });
+
+  it('open_to=last restores gp.lastRoute; later moves are saved', async () => {
+    localStorage.setItem('gp.lastRoute', '/archive');
+    const loc = boot('last');
+    await waitFor(() => expect(loc.history!.at(-1)).toBe('/archive'));
+    await waitFor(() => expect(localStorage.getItem('gp.lastRoute')).toBe('/archive'));
+  });
+
+  it('a boot path other than / is kept', async () => {
+    const loc = boot('inbox', '/archive');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(loc.history!.at(-1)).toBe('/archive');
+  });
+
+  it('open_to=home stays home', async () => {
+    localStorage.setItem('gp.lastRoute', '/archive');
+    const loc = boot('home');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(loc.history!.at(-1)).toBe('/');
   });
 });

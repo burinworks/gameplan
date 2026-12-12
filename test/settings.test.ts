@@ -44,4 +44,34 @@ describe('settings', () => {
     expect(() => assertAgentAllowed(DEFAULTS, 'ai:x', 'move_dates', 'slipped')).not.toThrow();
     expectCode(() => assertAgentAllowed({ ...DEFAULTS, agents_can_create_projects: false }, 'ai:x', 'create_project'), 'forbidden', 'agents_can_create_projects');
   });
+
+  it('new keys have the spec defaults', () => {
+    const { db } = setup();
+    expect(getSettings(db)).toMatchObject({ start_hidden: true, open_to: 'home', dock_badge: 'inbox', transparency: 60,
+      working_days: [1, 2, 3, 4, 5], default_task_days: 1, hotkey_capture: 'Alt+Shift+Space', hotkey_popover: null,
+      backup_every: 'daily', backup_keep: 30, backup_dir: null, agent_blocklist: [], activity_keep_days: 0 });
+  });
+
+  it('validates the new keys', () => {
+    const { store } = setup();
+    expectCode(() => store.setSettings(YOU, { working_days: [] }), 'invalid', 'working_days');
+    expectCode(() => store.setSettings(YOU, { working_days: [1, 1] }), 'invalid', 'working_days');
+    expectCode(() => store.setSettings(YOU, { working_days: [7] }), 'invalid', 'working_days');
+    expectCode(() => store.setSettings(YOU, { notify_due_time: '24:00' }), 'invalid', 'notify_due_time');
+    expectCode(() => store.setSettings(YOU, { hotkey_capture: 'Shift+A' }), 'invalid', 'hotkey_capture');
+    expectCode(() => store.setSettings(YOU, { transparency: 101 }), 'invalid', 'transparency');
+    expectCode(() => store.setSettings(YOU, { default_task_days: 0 }), 'invalid', 'default_task_days');
+    expectCode(() => store.setSettings(YOU, { backup_keep: 20 }), 'invalid', 'backup_keep');
+    expectCode(() => store.setSettings(YOU, { backup_dir: 'relative/dir' }), 'invalid', 'backup_dir');
+    expectCode(() => store.setSettings(YOU, { agent_blocklist: [''] }), 'invalid', 'agent_blocklist');
+    expectCode(() => store.setSettings(YOU, { open_to: 'nowhere' } as never), 'invalid', 'open_to');
+    const s = store.setSettings(YOU, { working_days: [0, 6], hotkey_popover: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    expect(s).toMatchObject({ working_days: [0, 6], hotkey_popover: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    store.setSettings(YOU, { hotkey_capture: null });
+  });
+
+  it('agents still cannot patch any setting', () => {
+    const { store } = setup();
+    expectCode(() => store.setSettings({ actor: 'ai:Codex' }, { agent_blocklist: [] }), 'forbidden');
+  });
 });

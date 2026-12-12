@@ -253,3 +253,29 @@ describe('mcp token', () => {
     }
   });
 });
+
+describe('per-app blocking', () => {
+  const calls = (db: ReturnType<typeof setup>['db'], name: string) =>
+    (db.prepare('SELECT calls FROM agent_clients WHERE name = ?').get(name) as { calls: number } | undefined)?.calls ?? 0;
+
+  it('a blocked client gets forbidden and is not counted', async () => {
+    const { store, db, call } = await connect('Codex');
+    store.setSettings(YOU, { agent_blocklist: ['Codex'] });
+    const r = await call('list_projects', {});
+    expect(r.isError).toBe(true);
+    expect(r.text).toBe('forbidden: This app is blocked in Gameplan settings');
+    expect(calls(db, 'Codex')).toBe(0);
+  });
+
+  it('a new client is allowed and listed; unblocking lets it back in', async () => {
+    const { store, db, call } = await connect('Cursor');
+    store.setSettings(YOU, { agent_blocklist: ['Codex'] });
+    expect((await call('list_projects', {})).isError).toBe(false);
+    expect(calls(db, 'Cursor')).toBe(1);
+    store.setSettings(YOU, { agent_blocklist: ['Cursor'] });
+    expect((await call('list_projects', {})).isError).toBe(true);
+    store.setSettings(YOU, { agent_blocklist: [] });
+    expect((await call('list_projects', {})).isError).toBe(false);
+    expect(calls(db, 'Cursor')).toBe(2);
+  });
+});

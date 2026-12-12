@@ -85,9 +85,14 @@ html[data-shell='tauri'] body {
   z-index: 1;
   width: 100%;
   height: 100%;
-  background: var(--gp-win);
-  -webkit-backdrop-filter: var(--gp-blur-win);
-  backdrop-filter: var(--gp-blur-win);
+  --gp-glass-k: calc(var(--gp-glass) / 0.6);
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--gp-win), transparent clamp(0%, calc((var(--gp-glass) - 0.6) * 125%), 50%)),
+    var(--gp-panelSolid) clamp(0%, calc((1 - var(--gp-glass-k)) * 100%), 100%)
+  );
+  -webkit-backdrop-filter: blur(calc(40px * var(--gp-glass-k))) saturate(calc(1 + 0.6 * min(var(--gp-glass-k), 1)));
+  backdrop-filter: blur(calc(40px * var(--gp-glass-k))) saturate(calc(1 + 0.6 * min(var(--gp-glass-k), 1)));
   box-shadow: var(--gp-shadow-window);
 }
 
@@ -106,22 +111,39 @@ html[data-shell='tauri'] body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-motion='full']) {
     --gp-press-scale: 1;
     --gp-pop-scale: 1;
     --gp-shift: 0;
   }
-  *,
-  *::before,
-  *::after {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
     transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke, stroke-dashoffset !important;
   }
-  .gp-todos__list .gp-todo[data-state='closing'] {
+  :root:not([data-motion='full']) .gp-todos__list .gp-todo[data-state='closing'] {
     animation: gp-todo-fade var(--gp-d-1) ease forwards;
   }
-  .gp-leave[data-state='closing'] {
+  :root:not([data-motion='full']) .gp-leave[data-state='closing'] {
     animation: gp-leave-fade var(--gp-d-1) ease forwards;
   }
+}
+
+:root[data-motion='reduce'] {
+  --gp-press-scale: 1;
+  --gp-pop-scale: 1;
+  --gp-shift: 0;
+}
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke, stroke-dashoffset !important;
+}
+:root[data-motion='reduce'] .gp-todos__list .gp-todo[data-state='closing'] {
+  animation: gp-todo-fade var(--gp-d-1) ease forwards;
+}
+:root[data-motion='reduce'] .gp-leave[data-state='closing'] {
+  animation: gp-leave-fade var(--gp-d-1) ease forwards;
 }
 
 @media (prefers-contrast: more) {

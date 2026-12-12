@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuBar } from '../src/screens/menubar/MenuBar';
+import { noticeHub } from '../src/api/live';
+import { useNotices } from '../src/shell/useNotices';
+import { useDockBadge } from '../src/shell/useDockBadge';
 import { homeFixture } from './fixtures/home';
+import { settingsFixture } from './fixtures/settings';
 import { mockFetch } from './setup';
 
 const native = vi.hoisted(() => ({
@@ -13,14 +17,29 @@ const native = vi.hoisted(() => ({
   fitPopover: vi.fn(async () => undefined),
   setLoginItem: vi.fn(async () => undefined),
   setMenuBarIcon: vi.fn(async () => undefined),
+  setDockBadge: vi.fn(async () => undefined),
+  setAppIcon: vi.fn(async () => undefined),
+  notify: vi.fn(async (_n: unknown) => undefined),
 }));
-vi.mock('../src/shell/native', () => ({ native, isTauri: () => false, onNavigate: () => () => {} }));
+const shellEvents = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('../src/shell/native', () => ({
+  native,
+  isTauri: () => false,
+  onNavigate: () => () => {},
+  onShellEvent: (name: string, cb: () => void) => {
+    shellEvents.set(name, cb);
+    return () => shellEvents.delete(name);
+  },
+}));
 
 type HomeOver = Partial<typeof homeFixture>;
 
-function setup(over: HomeOver = {}, capture: 'ok' | 'network' = 'ok') {
+function setup(over: HomeOver = {}, capture: 'ok' | 'network' = 'ok', extra: Record<string, unknown> = {}) {
   const posts: unknown[] = [];
   const f = mockFetch({
+    '/api/settings': settingsFixture,
+    '/api/badge': { inbox: 0, overdue: 0, review: 0 },
+    ...extra,
     '/api/home': () => ({ ...homeFixture, ...over }),
     'POST /api/inbox': ({ body }: { body: unknown }) => {
       if (capture === 'network') throw new TypeError('Failed to fetch');
@@ -130,5 +149,74 @@ describe('MenuBar popover', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
     expect(field).toHaveFocus();
+  });
+});
+
+describe('Dock badge', () => {
+  beforeEach(() => {
+    native.setDockBadge.mockClear();
+    window.history.replaceState(null, '', '/menubar');
+  });
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('popover posts the chosen badge count', async () => {
+    setup({}, 'ok', { '/api/settings': { ...settingsFixture, dock_badge: 'overdue' }, '/api/badge': { inbox: 2, overdue: 3, review: 1 } });
+    await waitFor(() => expect(native.setDockBadge).toHaveBeenLastCalledWith(3));
+  });
+
+  it('dock_badge none clears the badge', async () => {
+    setup({}, 'ok', { '/api/settings': { ...settingsFixture, dock_badge: 'none' }, '/api/badge': { inbox: 2, overdue: 3, review: 1 } });
+    await waitFor(() => expect(native.setDockBadge).toHaveBeenLastCalledWith(null));
+  });
+
+  it('the main window never posts', async () => {
+    window.history.replaceState(null, '', '/inbox');
+    mockFetch({ '/api/settings': { ...settingsFixture, dock_badge: 'inbox' }, '/api/badge': { inbox: 2, overdue: 0, review: 0 } });
+    function Probe() {
+      useDockBadge();
+      return null;
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Probe />
+      </QueryClientProvider>,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(native.setDockBadge).not.toHaveBeenCalled();
+  });
+});
+
+describe('Quick add shortcut', () => {
+  it('gp://capture focuses the capture field', async () => {
+    const { field } = setup();
+    field.blur();
+    expect(field).not.toHaveFocus();
+    act(() => shellEvents.get('gp://capture')?.());
+    expect(field).toHaveFocus();
+  });
+});
+
+describe('Notices', () => {
+  const n = { key: 'digest:2026-12-10', title: 'Today', body: '2 due · 1 slipped', path: '/' };
+  beforeEach(() => native.notify.mockClear());
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('popover posts notice events; main window ignores them', async () => {
+    window.history.replaceState(null, '', '/menubar');
+    setup();
+    act(() => noticeHub.emit(n));
+    expect(native.notify).toHaveBeenCalledWith(n);
+  });
+
+  it('main window ignores notice events', () => {
+    window.history.replaceState(null, '', '/inbox');
+    function Probe() {
+      useNotices();
+      return null;
+    }
+    render(<Probe />);
+    act(() => noticeHub.emit(n));
+    expect(native.notify).not.toHaveBeenCalled();
   });
 });

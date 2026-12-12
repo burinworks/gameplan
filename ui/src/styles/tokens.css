@@ -137,6 +137,9 @@
   --gp-peekW: 600px;
   --gp-day: 16px;
   --gp-rowPitch: 46px;
+  --gp-setRow: 46px;
+  --gp-panelPadScale: 1;
+  --gp-glass: 0.6;
 
   --gp-r2: 2px;
   --gp-r3: 3px;
@@ -240,4 +243,62 @@
   --gp-bar-tint: 22%;
   --gp-bar-progress: 34%;
   --gp-line-track: 28%;
+}
+
+:root[data-text-size='s'] {
+  --gp-fs-display: 20px;
+  --gp-lh-display: 26px;
+  --gp-fs-title: 17.5px;
+  --gp-lh-title: 22px;
+  --gp-fs-heading: 15.5px;
+  --gp-lh-heading: 20px;
+  --gp-fs-sheet: 14px;
+  --gp-lh-sheet: 18.5px;
+  --gp-fs-section: 12px;
+  --gp-lh-section: 16.5px;
+  --gp-fs-body: 12px;
+  --gp-lh-body: 16.5px;
+  --gp-fs-small: 11.5px;
+  --gp-lh-small: 14.5px;
+  --gp-fs-meta: 11px;
+  --gp-lh-meta: 14.5px;
+  --gp-fs-caption: 10.5px;
+  --gp-lh-caption: 14px;
+  --gp-fs-micro: 10px;
+  --gp-lh-micro: 13px;
+  --gp-fs-mono: 11px;
+}
+
+:root[data-text-size='l'] {
+  --gp-fs-display: 24px;
+  --gp-lh-display: 30px;
+  --gp-fs-title: 20.5px;
+  --gp-lh-title: 26px;
+  --gp-fs-heading: 18.5px;
+  --gp-lh-heading: 24px;
+  --gp-fs-sheet: 16px;
+  --gp-lh-sheet: 21.5px;
+  --gp-fs-section: 14px;
+  --gp-lh-section: 19.5px;
+  --gp-fs-body: 14px;
+  --gp-lh-body: 19.5px;
+  --gp-fs-small: 13.5px;
+  --gp-lh-small: 17.5px;
+  --gp-fs-meta: 13px;
+  --gp-lh-meta: 17.5px;
+  --gp-fs-caption: 12.5px;
+  --gp-lh-caption: 16px;
+  --gp-fs-micro: 12px;
+  --gp-lh-micro: 15px;
+  --gp-fs-mono: 13px;
+}
+
+:root[data-compact] {
+  --gp-row: 28px;
+  --gp-rowSm: 26px;
+  --gp-rowPitch: 42px;
+  --gp-resultRow: 48px;
+  --gp-quickRow: 36px;
+  --gp-setRow: 42px;
+  --gp-panelPadScale: 0.75;
 }

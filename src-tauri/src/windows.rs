@@ -140,6 +140,16 @@ pub fn toggle_popover(app: &AppHandle) {
     let _ = w.set_focus();
 }
 
+pub fn show_popover(app: &AppHandle) {
+    use tauri_plugin_positioner::{Position, WindowExt};
+    let Some(w) = app.get_webview_window(MENUBAR) else { return };
+    if w.move_window(Position::TrayBottomCenter).is_err() {
+        let _ = w.move_window(Position::TopRight);
+    }
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
 pub fn hide_popover(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MENUBAR) {
         let _ = w.hide();

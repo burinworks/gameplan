@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useHome } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { useCaptureField } from '../../lib/useCaptureField';
-import { native } from '../../shell/native';
+import { native, onShellEvent } from '../../shell/native';
+import { useAppIcon } from '../../shell/appIcon';
+import { useDockBadge } from '../../shell/useDockBadge';
+import { useNotices } from '../../shell/useNotices';
 import { CaptureInput } from '../../ui/CaptureInput';
 import '../../ui/primitives.css';
 import './menubar.css';
@@ -14,12 +17,19 @@ export function MenuBar() {
   const field = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const cap = useCaptureField({ toastErrors: false });
+  useDockBadge();
+  useAppIcon();
+  useNotices();
 
   useEffect(() => {
     field.current?.focus();
     const onFocus = () => field.current?.focus();
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    const stopCapture = onShellEvent('gp://capture', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      stopCapture();
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -102,7 +112,7 @@ export function MenuBar() {
       <button type="button" className="gp-mb__row" onClick={() => open()}>
         <span className="gp-mb__title">Open Gameplan</span>
       </button>
-      <button type="button" className="gp-mb__row" onClick={() => open(paths.settings)}>
+      <button type="button" className="gp-mb__row" onClick={() => open(paths.settings())}>
         <span className="gp-mb__title">Settings…</span>
       </button>
       <button type="button" className="gp-mb__row" onClick={() => void native.quit()}>
