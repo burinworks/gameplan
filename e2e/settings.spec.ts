@@ -55,7 +55,7 @@ test('the old /settings/tasks link opens General with the saved default task len
   await page.request.patch(`${engine.baseURL}/api/settings`, { data: { default_task_days: 7 } });
   await page.goto(`${engine.baseURL}/settings/tasks`);
   await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText('General');
-  await expect(sheet(page).getByRole('radio', { name: '7 days', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet(page).getByRole('region', { name: 'Default task duration' }).getByRole('radio', { name: '7 days', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.request.patch(`${engine.baseURL}/api/settings`, { data: { default_task_days: 1 } });
 });
 
@@ -84,4 +84,14 @@ test('the time zone picker opens on top of the sheet, below its button', async (
   expect(s.y).toBeGreaterThan(b.y + b.height - 1);
   expect(s.y).toBeLessThan(b.y + b.height + 40);
   await expect(page.locator('.gp-tz')).toHaveCSS('position', 'fixed');
+});
+
+test('text size slider shows the saved scale', async ({ page, engine }, info) => {
+  await page.request.patch(`${engine.baseURL}/api/settings`, { data: { ui_scale: 140 } });
+  await page.goto(`${engine.baseURL}/settings/appearance`);
+  await expect(sheet(page).getByRole('slider', { name: 'Text size' })).toHaveAttribute('aria-valuetext', '140%');
+  await page.setViewportSize({ width: 1028, height: 643 });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `test-results/settings/${info.project.name}-text-140.png` });
+  await page.request.patch(`${engine.baseURL}/api/settings`, { data: { ui_scale: 100 } });
 });

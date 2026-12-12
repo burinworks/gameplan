@@ -341,3 +341,32 @@ mod popover_tests {
         assert_eq!(popover_origin(None, 600.0, screen, 2.0), (800.0, 220.0));
     }
 }
+
+pub fn ui_zoom(zoom: f64) -> f64 {
+    if zoom.is_finite() {
+        zoom.clamp(0.85, 1.8)
+    } else {
+        1.0
+    }
+}
+
+#[tauri::command]
+pub fn set_ui_zoom(app: AppHandle, zoom: f64) -> Result<(), String> {
+    match app.get_webview_window(MAIN) {
+        Some(w) => w.set_zoom(ui_zoom(zoom)).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod zoom_tests {
+    use super::ui_zoom;
+
+    #[test]
+    fn ui_zoom_stays_between_85_and_180_percent() {
+        assert_eq!(ui_zoom(0.5), 0.85);
+        assert_eq!(ui_zoom(1.25), 1.25);
+        assert_eq!(ui_zoom(3.0), 1.8);
+        assert_eq!(ui_zoom(f64::INFINITY), 1.0);
+    }
+}

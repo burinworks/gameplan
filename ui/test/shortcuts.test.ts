@@ -58,6 +58,18 @@ describe('APP_SHORTCUTS', () => {
       ['Undo', '⌘Z'],
       ['Jump to today', 'T'],
       ['Settings', '⌘,'],
+      ['Bigger · smaller · actual text size', '⌘+ ⌘− ⌘0'],
     ]);
+  });
+});
+
+describe('text size shortcuts', () => {
+  it('⌘= and ⌘− step through the text size levels; ⌘0 resets', async () => {
+    const { nextScale } = await import('../src/lib/uiScale');
+    expect(nextScale(100, 1)).toBe(110);
+    expect(nextScale(100, -1)).toBe(90);
+    expect(nextScale(180, 1)).toBe(180);
+    expect(nextScale(85, -1)).toBe(85);
+    expect(nextScale(120, 1)).toBe(125);
   });
 });

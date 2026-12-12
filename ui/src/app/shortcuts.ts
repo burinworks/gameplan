@@ -51,6 +51,9 @@ export const KEYS = {
   undo: 'mod+z',
   today: 't',
   settings: 'mod+,',
+  textBigger: 'mod+=',
+  textSmaller: 'mod+-',
+  textReset: 'mod+0',
 } as const;
 
 export function displayCombo(combo: string): string {
@@ -69,4 +72,5 @@ export const APP_SHORTCUTS: { combo: string; label: string; display: string }[] 
   { combo: KEYS.undo, label: 'Undo', display: displayCombo(KEYS.undo) },
   { combo: KEYS.today, label: 'Jump to today', display: displayCombo(KEYS.today) },
   { combo: KEYS.settings, label: 'Settings', display: displayCombo(KEYS.settings) },
+  { combo: KEYS.textBigger, label: 'Bigger · smaller · actual text size', display: '⌘+ ⌘− ⌘0' },
 ];

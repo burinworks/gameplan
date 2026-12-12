@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PublicSettings } from '../../../api/types';
 import { accentIconSvg, darkIconSvg } from '../../../shell/appIcon';
 import { native } from '../../../shell/native';
+import { applyUiZoom, scaleIndex, UI_SCALES } from '../../../lib/uiScale';
 import { applyTheme, themeFrom, windowOpacity } from '../../../theme';
 import { ColourPicker, Segmented, Toggle, Tooltip } from '../../../ui';
 import type { RowCtx, RowDef, SettingsBody } from './types';
@@ -28,7 +29,7 @@ const THEMES = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 
-type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'reduce_motion' | 'window_opacity';
+type ThemeKey = 'appearance' | 'accent' | 'reduce_motion' | 'window_opacity';
 
 export function saveTheme(c: Pick<RowCtx, 's' | 'save'>, body: Pick<SettingsBody, ThemeKey>) {
   const next = { ...c.s, ...body } as PublicSettings;
@@ -147,6 +148,70 @@ export function AccentStrip(c: Pick<RowCtx, 's' | 'save'>) {
   );
 }
 
+function TextSizeSlider(c: Pick<RowCtx, 's' | 'save'>) {
+  const input = useRef<HTMLInputElement>(null);
+  const [i, setI] = useState(scaleIndex(c.s.ui_scale));
+  const latest = useRef(c);
+  latest.current = c;
+  useEffect(() => setI(scaleIndex(c.s.ui_scale)), [c.s.ui_scale]);
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const commit = () => {
+      const n = UI_SCALES[Number(el.value)]!;
+      if (n !== latest.current.s.ui_scale) void latest.current.save({ ui_scale: n });
+    };
+    el.addEventListener('change', commit);
+    return () => el.removeEventListener('change', commit);
+  }, []);
+  const pct = UI_SCALES[i]!;
+  return (
+    <span className="gp-set-slider gp-set-textsize">
+      <span className="gp-set-textsize__a" aria-hidden="true">
+        A
+      </span>
+      <input
+        ref={input}
+        type="range"
+        min={0}
+        max={UI_SCALES.length - 1}
+        step={1}
+        list="gp-text-size-ticks"
+        aria-label="Text size"
+        aria-valuetext={`${pct}%`}
+        value={i}
+        onChange={(e) => {
+          const n = Number(e.currentTarget.value);
+          setI(n);
+          applyUiZoom(UI_SCALES[n]!);
+        }}
+      />
+      <datalist id="gp-text-size-ticks">
+        {UI_SCALES.map((_, k) => (
+          <option key={k} value={k} />
+        ))}
+      </datalist>
+      <span className="gp-set-textsize__a gp-set-textsize__a--big" aria-hidden="true">
+        A
+      </span>
+      <span className="gp-set-slider__value">{pct}%</span>
+      <button
+        type="button"
+        className="gp-set__btn gp-set-textsize__reset"
+        aria-label="Reset text size"
+        disabled={pct === 100}
+        onClick={() => {
+          setI(scaleIndex(100));
+          applyUiZoom(100);
+          void c.save({ ui_scale: 100 });
+        }}
+      >
+        Reset
+      </button>
+    </span>
+  );
+}
+
 function GlassSlider(c: Pick<RowCtx, 's' | 'save'>) {
   const input = useRef<HTMLInputElement>(null);
   const [v, setV] = useState(c.s.window_opacity);
@@ -222,18 +287,8 @@ export const appearanceRows: RowDef[] = [
     keywords: ['font', 'bigger', 'smaller', 'zoom'],
     icon: 'text',
     tile: '#2F6BF0',
-    render: (c) => (
-      <Segmented
-        label="Text size"
-        value={c.s.text_size as 's' | 'm' | 'l'}
-        options={[
-          { value: 's', label: 'Small' },
-          { value: 'm', label: 'Medium' },
-          { value: 'l', label: 'Large' },
-        ]}
-        onChange={(v) => saveTheme(c, { text_size: v })}
-      />
-    ),
+    tooltip: 'Scales everything in the window. ⌘+ and ⌘− also work',
+    render: (c) => <TextSizeSlider {...c} />,
   },
   {
     id: 'reduce_motion',

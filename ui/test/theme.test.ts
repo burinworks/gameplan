@@ -32,11 +32,10 @@ describe('applyTheme', () => {
   it('applyTheme sets text size, motion and glass', () => {
     const el = document.createElement('div');
     mockMedia(false);
-    applyTheme({ appearance: 'light', accent: '#5B5BD6', text_size: 'l', reduce_motion: 'on', window_opacity: 35 }, el);
-    expect(el.dataset).toMatchObject({ theme: 'light', textSize: 'l', motion: 'reduce' });
+    applyTheme({ appearance: 'light', accent: '#5B5BD6', reduce_motion: 'on', window_opacity: 35 }, el);
+    expect(el.dataset).toMatchObject({ theme: 'light', motion: 'reduce' });
     expect(el.style.getPropertyValue('--gp-opacity')).toBe('0.35');
-    applyTheme({ appearance: 'light', accent: '#5B5BD6', text_size: 'm', reduce_motion: 'off', window_opacity: 95 }, el);
-    expect(el.dataset.textSize).toBeUndefined();
+    applyTheme({ appearance: 'light', accent: '#5B5BD6', reduce_motion: 'off', window_opacity: 95 }, el);
     expect(el.style.getPropertyValue('--gp-opacity')).toBe('0.8');
     expect(el.dataset.motion).toBe('full');
   });

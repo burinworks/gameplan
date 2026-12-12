@@ -12,6 +12,7 @@ const bridge = vi.hoisted(() => ({
   pickFolder: vi.fn(async (): Promise<string | null> => null),
   reveal: vi.fn(async (_p: string) => undefined),
   restartEngine: vi.fn(async () => undefined),
+  setUiZoom: vi.fn(async (_z: number) => undefined),
   setHotkeys: vi.fn(async (_h: { capture: string | null; popover: string | null }): Promise<{ capture?: string; popover?: string }> => ({})),
 }));
 vi.mock('../src/shell/native', async (orig) => {
@@ -104,10 +105,29 @@ describe('Appearance', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  it('Text size and Reduce motion save their keys; Compact mode is gone', async () => {
+  it('Text size is a stepped slider from 85% to 180% that scales the window live and saves ui_scale', async () => {
+    openSheet('appearance', { ui_scale: 100 });
+    const row = await findRow('Text size');
+    const slider = within(row).getByRole('slider', { name: 'Text size' });
+    expect(slider).toHaveAttribute('aria-valuetext', '100%');
+    fireEvent.change(slider, { target: { value: '4' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '125%');
+    expect(bridge.setUiZoom).toHaveBeenLastCalledWith(1.25);
+    fireEvent.change(slider, { target: { value: '7' } });
+    fireEvent(slider, new Event('change', { bubbles: true }));
+    await waitFor(() => expect(lastPatch()).toEqual({ ui_scale: 180 }));
+    expect(within(row).getByText('180%')).toBeInTheDocument();
+  });
+
+  it('Text size Reset goes back to 100%', async () => {
+    openSheet('appearance', { ui_scale: 140 });
+    await userEvent.click(within(await findRow('Text size')).getByRole('button', { name: 'Reset text size' }));
+    await waitFor(() => expect(lastPatch()).toEqual({ ui_scale: 100 }));
+  });
+
+  it('Reduce motion saves its key; Compact mode is gone', async () => {
     openSheet('appearance');
-    await userEvent.click(within(await findRow('Text size')).getByRole('radio', { name: 'Large' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ text_size: 'l' }));
+    await findRow('Reduce motion');
     expect(screen.queryByText('Compact mode')).toBeNull();
     await userEvent.click(within(rowFor('Reduce motion')).getByRole('radio', { name: 'On' }));
     await waitFor(() => expect(lastPatch()).toEqual({ reduce_motion: 'on' }));

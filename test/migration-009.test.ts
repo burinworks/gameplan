@@ -28,6 +28,16 @@ describe('migration 009: one switch and one time for reminders and the summary',
     expect(getSettings(db)).toMatchObject({ notify_daily: true, notify_time: '08:30' });
   });
 
+  it.each([
+    ['s', 90],
+    ['m', 100],
+    ['l', 110],
+  ])('text size %s becomes a %s percent interface scale', (size, scale) => {
+    const db = openDb(v8With({ text_size: size }));
+    expect(getSettings(db).ui_scale).toBe(scale);
+    expect(db.prepare("SELECT key FROM settings WHERE key = 'text_size'").all()).toEqual([]);
+  });
+
   it('day-before reminders stay as they were', () => {
     const db = openDb(v8With({ notify_due: 'day_before' }));
     expect(getSettings(db)).toMatchObject({ notify_daily: true, notify_due: 'day_before', notify_time: '09:00' });

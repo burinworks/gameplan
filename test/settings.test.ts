@@ -104,6 +104,14 @@ describe('settings', () => {
     expect(store.setSettings(YOU, { notify_excluded_projects: ['p1'] }).notify_excluded_projects).toEqual(['p1']);
   });
 
+  it('text size is a whole-interface scale with 8 levels, default 100%', () => {
+    const { store, db } = setup();
+    expect(getSettings(db).ui_scale).toBe(100);
+    expect(getSettings(db)).not.toHaveProperty('text_size');
+    for (const v of [85, 90, 100, 110, 125, 140, 160, 180]) store.setSettings(YOU, { ui_scale: v });
+    expectCode(() => store.setSettings(YOU, { ui_scale: 120 }), 'invalid', 'ui_scale');
+  });
+
   it('agents still cannot patch any setting', () => {
     const { store } = setup();
     expectCode(() => store.setSettings({ actor: 'ai:Codex' }, { agent_blocklist: [] }), 'forbidden');

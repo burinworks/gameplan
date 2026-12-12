@@ -33,6 +33,7 @@ fn main() {
             commands::restart_engine,
             dock::set_app_icon,
             windows::set_window_opacity,
+            windows::set_ui_zoom,
             hotkeys::set_hotkeys,
             notices::notify,
             notices::notify_permission

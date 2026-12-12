@@ -2,7 +2,8 @@ import { useAppIcon } from '../shell/appIcon';
 import { useDockBadge } from '../shell/useDockBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
-import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArchivedView, setErrorLine, usePatchSettings, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
 import { SettingsSheet } from '../screens/settings/SettingsSheet';
@@ -19,6 +20,7 @@ import { EngineDown } from '../shell/EngineDown';
 import { native, onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { TopBar } from '../shell/TopBar';
+import { applyUiZoom, canZoom, nextScale } from '../lib/uiScale';
 import { applyTheme, themeFrom, windowOpacity } from '../theme';
 import { Toaster } from '../ui/Toaster';
 import '../ui/primitives.css';
@@ -102,7 +104,21 @@ export function App() {
     const t = themeFrom(s);
     applyTheme(t);
     if (s) void native.setWindowOpacity(windowOpacity(t));
-  }, [s?.appearance, s?.accent, s?.text_size, s?.reduce_motion, s?.window_opacity]);
+  }, [s?.appearance, s?.accent, s?.reduce_motion, s?.window_opacity]);
+
+  useEffect(() => {
+    if (s) applyUiZoom(s.ui_scale);
+  }, [s?.ui_scale]);
+
+  const qc = useQueryClient();
+  const patchSettings = usePatchSettings();
+  const saveScale = (v: number) => {
+    applyUiZoom(v);
+    patchSettings.mutate({ ui_scale: v }, { onSuccess: (fresh) => qc.setQueryData(['settings'], fresh) });
+  };
+  useShortcut(KEYS.textBigger, () => s && saveScale(nextScale(s.ui_scale, 1)), { when: canZoom });
+  useShortcut(KEYS.textSmaller, () => s && saveScale(nextScale(s.ui_scale, -1)), { when: canZoom });
+  useShortcut(KEYS.textReset, () => saveScale(100), { when: canZoom });
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 
