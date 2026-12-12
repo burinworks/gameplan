@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { api } from '../../../api/client';
 import { useAgentTokens, type AgentToken } from '../../../api/hooks';
 import { fmtAgo } from '../../../lib/format';
-import { Toggle } from '../../../ui';
+import { Toggle, Tooltip } from '../../../ui';
+import { Icon } from '../../../ui/Icon';
 import { RowPanel, SettingRow } from '../rows';
 
 function agoLong(iso: string, now: Date): string {
@@ -26,16 +27,19 @@ function usedBy(t: AgentToken, now: Date): string {
   return `${apps.length ? apps.join(', ') : 'Used'} · ${agoLong(t.lastUsedAt, now)}`;
 }
 
-function TokenCard({ t, i, now }: { t: AgentToken; i: number; now: Date }) {
+function TokenRow({ t, i, now }: { t: AgentToken; i: number; now: Date }) {
   const qc = useQueryClient();
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const done = { onSuccess: () => void qc.invalidateQueries({ queryKey: ['agentTokens'] }), onError: (e: Error) => setError(e.message || 'Could not save') };
   const run = useMutation({
     mutationFn: ({ path, body }: { path: string; body: unknown }) => api<AgentToken>('POST', `/api/agents/tokens/${encodeURIComponent(t.id)}/${path}`, body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['agentTokens'] }),
-    onError: (e) => setError(e instanceof Error ? e.message : 'Could not save'),
+    ...done,
   });
+  const remove = useMutation({ mutationFn: () => api<null>('DELETE', `/api/agents/tokens/${encodeURIComponent(t.id)}`), ...done });
   const pending = t.names.filter((n) => n.status === 'pending');
   const denied = t.names.filter((n) => n.status === 'denied');
+  const sub = t.revokedAt ? 'Switched off' : usedBy(t, now);
   return (
     <div className={`gp-set-app${pending.length ? ' gp-set-app--ask' : ''}`} role="group" aria-label={t.label}>
       <div className="gp-set-app__row">
@@ -44,9 +48,28 @@ function TokenCard({ t, i, now }: { t: AgentToken; i: number; now: Date }) {
         </span>
         <span className="gp-set-app__text">
           <b dir="auto">{t.label}</b>
-          <span dir="auto">{t.revokedAt ? 'Switched off' : usedBy(t, now)}</span>
+          <span dir="auto">{denied.length ? `${sub} · Blocked: ${denied.map((n) => n.name).join(', ')}` : sub}</span>
         </span>
-        <Toggle label={t.label} checked={!t.revokedAt} onChange={(on) => run.mutate({ path: 'revoke', body: { revoked: !on } })} />
+        {confirming ? (
+          <span className="gp-set-app__confirm">
+            <span>Delete?</span>
+            <button type="button" className="gp-set__btn" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+            <button type="button" className="gp-set__btn gp-set__btn--danger" aria-label={`Confirm delete ${t.label}`} onClick={() => remove.mutate()}>
+              Delete
+            </button>
+          </span>
+        ) : (
+          <>
+            <Tooltip label="Delete">
+              <button type="button" className="gp-set-app__delete" aria-label={`Delete ${t.label}`} onClick={() => setConfirming(true)}>
+                <Icon name="trash" size={14} />
+              </button>
+            </Tooltip>
+            <Toggle label={t.label} checked={!t.revokedAt} onChange={(on) => run.mutate({ path: 'revoke', body: { revoked: !on } })} />
+          </>
+        )}
       </div>
       {pending.map((n) => (
         <div key={n.norm} className="gp-set-app__ask">
@@ -61,12 +84,6 @@ function TokenCard({ t, i, now }: { t: AgentToken; i: number; now: Date }) {
           </span>
         </div>
       ))}
-      {denied.length > 0 && (
-        <p className="gp-set-app__note" dir="auto">
-          Blocked: {denied.map((n) => n.name).join(', ')}
-        </p>
-      )}
-      {t.legacy && <p className="gp-set-app__note">The one token every app shared before per-app tokens. Retire it once every app has its own token.</p>}
       {error && (
         <p className="gp-set-row__error" role="alert">
           {error}
@@ -83,13 +100,12 @@ function ConnectedApps() {
   return (
     <section className="gp-set-group" aria-label="Connected apps">
       <h3 className="gp-set-group__title">Connected apps</h3>
-      <div className="gp-set-apps">
+      <div className="gp-set-panel gp-set-apps">
         {list.map((t, i) => (
-          <TokenCard key={t.id} t={t} i={i} now={now} />
+          <TokenRow key={t.id} t={t} i={i} now={now} />
         ))}
         {tokens.data?.length === 0 && <p className="gp-set-empty">No apps connected yet</p>}
       </div>
-      <p className="gp-set__note">Switching an app off stops its token at once. It can't stop malware already running on this Mac, which could read tokens from other apps' settings files.</p>
     </section>
   );
 }

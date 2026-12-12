@@ -3,7 +3,8 @@ import { serve } from '@hono/node-server';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createAgentToken, decide, listAgentTokens, normalizeName, setRevoked } from '../src/mcp/tokens.js';
+import { createAgentToken, decide, deleteAgentToken, listAgentTokens, normalizeName, setRevoked } from '../src/mcp/tokens.js';
+import { getSettings } from '../src/domain/settings.js';
 import { mountMcp } from '../src/mcp/http.js';
 import { createApp } from '../src/server/app.js';
 import { setup, YOU } from './helpers.js';
@@ -104,6 +105,30 @@ describe('agent tokens', () => {
     await expect(c.callTool({ name: 'list_projects', arguments: {} })).rejects.toThrow();
   });
 
+  it('deleting a token removes it from the list and cuts off an open session', async () => {
+    const e = await engine();
+    const { id, token } = createAgentToken(e.db, e.clock, 'Codex');
+    e.approveSoon(id);
+    const c = await e.open('Codex', token);
+    expect(await e.list(c)).toBe(true);
+    deleteAgentToken(e.db, id);
+    expect(listAgentTokens(e.db)).toEqual([]);
+    expect(e.db.prepare('SELECT 1 FROM agent_token_names WHERE token_id = ?').all(id)).toEqual([]);
+    await expect(c.callTool({ name: 'list_projects', arguments: {} })).rejects.toThrow();
+  });
+
+  it('deleting the shared legacy token clears the shared secret so it stops working for good', async () => {
+    const e = await engine({ legacy: 'secret-token-1234567890' });
+    e.db.prepare("INSERT INTO agent_clients(name, first_seen, last_seen, calls) VALUES ('Claude Code', '2026-11-01', '2026-11-20', 3)").run();
+    const c = await e.open('Claude Code', 'secret-token-1234567890');
+    expect(await e.list(c)).toBe(true);
+    deleteAgentToken(e.db, 'legacy');
+    expect(getSettings(e.db).mcp_token).toBeFalsy();
+    expect(listAgentTokens(e.db)).toEqual([]);
+    await expect(e.open('Claude Code', 'secret-token-1234567890')).rejects.toThrow();
+    expect(listAgentTokens(e.db)).toEqual([]);
+  });
+
   it('no token at all is refused, even with no shared token set', async () => {
     const e = await engine();
     const bare = await fetch(e.url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: '{}' });
@@ -144,5 +169,9 @@ describe('agent tokens', () => {
     s.db.prepare("INSERT INTO agent_token_names(token_id, name, norm, status, first_seen) VALUES (?, 'Cursor', 'cursor', 'pending', '2026-12-12')").run(made.body.id);
     expect((await j('POST', `/api/agents/tokens/${made.body.id}/decide`, { norm: 'cursor', status: 'allowed' })).body.names).toEqual([expect.objectContaining({ status: 'allowed' })]);
     expect((await j('POST', '/api/agents/tokens/nope/revoke', { revoked: true })).status).toBe(404);
+    const gone = await app.request(`/api/agents/tokens/${made.body.id}`, { method: 'DELETE' });
+    expect(gone.status).toBe(204);
+    expect((await j('GET', '/api/agents/tokens')).body).toEqual([]);
+    expect((await app.request('/api/agents/tokens/nope', { method: 'DELETE' })).status).toBe(404);
   });
 });

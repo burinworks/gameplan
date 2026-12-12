@@ -282,6 +282,7 @@ describe('AI Agents', () => {
     'POST /api/agents/tokens': () => ({ ...connectFor('tok-new', info.port), id: 't-new', label: 'Cursor' }),
     'POST /api/agents/tokens/t-codex/decide': () => tokensFixture()[0],
     'POST /api/agents/tokens/t-codex/revoke': () => ({ ...tokensFixture()[0], revokedAt: new Date().toISOString() }),
+    'DELETE /api/agents/tokens/t-codex': () => new Response(null, { status: 204 }),
   });
   const card = (name: string) => screen.getByRole('group', { name });
   const posted = (fetch: ReturnType<typeof openSheet>['fetch'], path: string) => {
@@ -289,12 +290,27 @@ describe('AI Agents', () => {
     return call ? JSON.parse(((call[1] as RequestInit).body as string) ?? 'null') : undefined;
   };
 
-  it('Connected apps: one card per token with the apps that used it and when', async () => {
+  it('Connected apps: plain rows in one panel, with the apps that used each token and when; no warning note', async () => {
     openSheet('general', {}, routes());
     const list = await screen.findByRole('region', { name: 'Connected apps' });
     await within(list).findByRole('group', { name: 'Codex' });
+    expect(list.querySelectorAll('.gp-set-panel')).toHaveLength(1);
+    expect(within(list).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Codex', 'Shared token (legacy)']);
     expect(within(card('Codex')).getByText('Codex · 2 h ago')).toBeInTheDocument();
-    expect(within(card('Shared token (legacy)')).getByText(/Retire it once every app has its own token/)).toBeInTheDocument();
+    expect(screen.queryByText(/can't stop malware/)).toBeNull();
+  });
+
+  it('Delete asks once, then deletes the token', async () => {
+    const { fetch } = openSheet('general', {}, routes());
+    await screen.findByRole('group', { name: 'Codex' });
+    await userEvent.click(within(card('Codex')).getByRole('button', { name: 'Delete Codex' }));
+    const deleted = () => fetch.mock.calls.some(([u, i]) => String(u).endsWith('/api/agents/tokens/t-codex') && (i as RequestInit | undefined)?.method === 'DELETE');
+    expect(deleted()).toBe(false);
+    await userEvent.click(within(card('Codex')).getByRole('button', { name: 'Cancel' }));
+    expect(within(card('Codex')).queryByRole('button', { name: 'Confirm delete Codex' })).toBeNull();
+    await userEvent.click(within(card('Codex')).getByRole('button', { name: 'Delete Codex' }));
+    await userEvent.click(within(card('Codex')).getByRole('button', { name: 'Confirm delete Codex' }));
+    await waitFor(() => expect(deleted()).toBe(true));
   });
 
   it('a new app on a token asks: Allow and Block send the decision', async () => {
