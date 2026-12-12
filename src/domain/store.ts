@@ -3,6 +3,7 @@ import { addDays, isDate, type Clock } from '../clock.js';
 import { newId, slugify } from '../ids.js';
 import { planMilestone } from './plan.js';
 import { INBOX_MAX, inboxLines, inboxTitle, isMultiline, normalizeInboxText, plainToMd } from './inbox-text.js';
+import { inboxState, isTaskOpen, routeTaskStatus, taskLifecycle, taskStatusAfter, type Routing, type TaskEvent } from './lifecycle.js';
 import { templateById, type Template } from './templates.js';
 import { assertAgentAllowed, getSettings, validateSettingsPatch, type Settings, type SettingsPatch } from './settings.js';
 import {
@@ -322,7 +323,16 @@ export class Store {
   }
 
   routeStatus(c: Ctx, next: TaskStatus): TaskStatus {
-    return next === 'done' && isAgent(c.actor) && this.settings().agents_need_review ? 'review' : next;
+    return routeTaskStatus(next, this.routing(c));
+  }
+
+  routing(c: Ctx): Routing {
+    return { agent: isAgent(c.actor), needsReview: this.settings().agents_need_review };
+  }
+
+  private fire(c: WCtx, t: Task, event: TaskEvent): void {
+    const next = taskStatusAfter(t.status, event, this.routing(c));
+    if (next !== null) this.patchTask(c, t.id, { status: next });
   }
 
   q(sql: string): StatementSync {
@@ -862,8 +872,8 @@ export class Store {
     return this.write(ctx, (c) => {
       this.guardTask(id);
       const t = this.task(id);
-      if (t.status !== 'review') throw new GameplanError('invalid', `task "${t.title}" is ${t.status}, not waiting for review`);
-      const next: TaskStatus = decision === 'accept' ? 'done' : 'doing';
+      const next = taskLifecycle.next(t.status, decision);
+      if (next === null) throw new GameplanError('invalid', `task "${t.title}" is ${t.status}, not waiting for review`);
       this.quietly(() => this.patchTask(c, id, { status: next }));
       this.record(c, {
         entity: 'task',
@@ -871,7 +881,7 @@ export class Store {
         projectId: this.projectIdOfTask(id),
         label: t.title,
         kind: decision === 'accept' ? 'review_accepted' : 'review_sent_back',
-        before: { status: 'review' },
+        before: { status: t.status },
         after: { status: next },
         reason: decision === 'send_back' ? note : (ctx.reason ?? null),
       });
@@ -991,7 +1001,7 @@ export class Store {
       for (const it of list) {
         this.guardTask(it.taskId);
         const t = this.task(it.taskId);
-        if (t.status !== 'todo' && t.status !== 'doing') throw new GameplanError('invalid', `task "${t.title}" is ${t.status} — only open tasks (todo, doing) can be planned`);
+        if (!isTaskOpen(t.status)) throw new GameplanError('invalid', `task "${t.title}" is ${t.status} — only open tasks (todo, doing) can be planned`);
       }
       const before = this.dayPlan(date).map((x) => ({ taskId: x.taskId, when: x.when }));
       if (same(before, list)) return this.dayPlan(date);
@@ -1027,7 +1037,8 @@ export class Store {
   triageInbox(ctx: Ctx, id: string, to: TriageTarget): { item: InboxItem; created?: { entity: 'task' | 'todo'; id: string } } {
     return this.write(ctx, (c) => {
       const item = this.inboxItem(id);
-      if (item.triagedAt || item.archivedAt) throw new GameplanError('conflict', `inbox item "${inboxTitle(item.text).slice(0, 40)}" was already ${item.triagedAt ? 'triaged' : 'dismissed'}`);
+      const state = inboxState(item);
+      if (state !== 'open') throw new GameplanError('conflict', `inbox item "${inboxTitle(item.text).slice(0, 40)}" was already ${state}`);
       const as = oneOf('as', to?.as, ['task', 'todo', 'dismiss'] as const);
       let created: { entity: 'task' | 'todo'; id: string } | undefined;
       let projectId: string | null = null;
@@ -1086,7 +1097,7 @@ export class Store {
         this.record(c, { entity: 'todo', entityId: ids[i]!, projectId, label: title, kind: 'created', after: { taskId, title, task: t.title } });
       });
       this.assertTodosAcyclic(taskId);
-      if (opts.reopen !== false && (t.status === 'done' || t.status === 'review')) this.patchTask(c, taskId, { status: 'doing' });
+      if (opts.reopen !== false) this.fire(c, t, 'todos_added');
       return ids.map((id) => this.todo(id));
     });
   }
@@ -1134,11 +1145,7 @@ export class Store {
       this.applyTodoDone(c, id, done);
       const t = this.task(td.taskId);
       const todos = this.todosOf(t.id);
-      let next: TaskStatus | null = null;
-      if (done && todos.every((x) => x.done) && t.status !== 'done' && t.status !== 'cancelled' && t.status !== 'review') next = this.routeStatus(c, 'done');
-      else if (done && t.status === 'todo') next = 'doing';
-      else if (!done && (t.status === 'done' || t.status === 'review')) next = 'doing';
-      if (next) this.patchTask(c, t.id, { status: next });
+      this.fire(c, t, !done ? 'todo_unticked' : todos.every((x) => x.done) ? 'todos_completed' : 'todo_ticked');
       return this.todo(id);
     });
   }
@@ -1157,7 +1164,7 @@ export class Store {
         this.record(c, { entity: 'todo', entityId: sib.id, projectId, label: sib.title, kind: 'updated', before: { after: sib.after }, after: { after: next } });
       }
       const rest = this.todosOf(t.id);
-      if (!td.done && t.status === 'doing' && rest.length > 0 && rest.every((x) => x.done)) this.patchTask(c, t.id, { status: this.routeStatus(c, 'done') });
+      if (!td.done && rest.length > 0 && rest.every((x) => x.done)) this.fire(c, t, 'last_open_todo_removed');
     });
   }
 

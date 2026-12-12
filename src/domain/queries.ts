@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { addDays, asWeekStart, startOfWeek, weekday } from '../clock.js';
 import { linkIsBad, milestoneHealth, milestoneSpan, rollup, taskHealth, taskProgress, todoStates, type Health, type Progress, type TodoState, type DepInfo } from './derive.js';
 import { inboxLines, inboxTitle } from './inbox-text.js';
+import { isTaskClosed, sqlList, statusesIn } from './lifecycle.js';
 import type { Settings } from './settings.js';
 import {
   GameplanError,
@@ -21,6 +22,7 @@ import {
   type Project,
   type ProjectStatus,
   type Task,
+  type TaskStatus,
   type Todo,
 } from './types.js';
 
@@ -55,7 +57,7 @@ export function depsOf(db: DatabaseSync, taskId: string): (DepInfo & { id: strin
         kind: 'task',
         title: String(r.t_title),
         end: (r.t_end as string | null) ?? null,
-        open: r.t_status !== 'done' && r.t_status !== 'cancelled',
+        open: !isTaskClosed(r.t_status as TaskStatus),
       });
     } else {
       if (r.m_arch) continue;
@@ -193,7 +195,7 @@ function buildTree(db: DatabaseSync, pr: Row, today: string): ProjectTree {
       reasons: h.reasons,
       ...(h.daysLate !== undefined ? { daysLate: h.daysLate } : {}),
       dependsOn: d.map((x) => ({ depId: x.depId, id: x.id, title: x.title, kind: x.kind, bad: isOpen(t.status) && x.open && linkIsBad(x.end, t.start) })),
-      blocks: blocksOf(db, t.id, t.status === 'done' || t.status === 'cancelled' ? null : t.end),
+      blocks: blocksOf(db, t.id, isTaskClosed(t.status) ? null : t.end),
       todos: tds.map((x) => ({ ...x, state: states[x.id]! })),
       context: ctx,
       deliverables: del,
@@ -604,7 +606,7 @@ export function badgeCounts(db: DatabaseSync, today: string): { inbox: number; o
     WHERE t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL AND p.status = 'active'`;
   return {
     inbox: n('SELECT COUNT(*) AS n FROM inbox_items WHERE triaged_at IS NULL AND archived_at IS NULL'),
-    overdue: n(`SELECT COUNT(*) AS n ${live} AND t."end" IS NOT NULL AND t."end" < ? AND t.status NOT IN ('done', 'cancelled', 'review')`, today),
+    overdue: n(`SELECT COUNT(*) AS n ${live} AND t."end" IS NOT NULL AND t."end" < ? AND t.status IN (${sqlList(statusesIn('open'))})`, today),
     review: n(`SELECT COUNT(*) AS n ${live} AND t.status = 'review'`),
   };
 }

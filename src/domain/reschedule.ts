@@ -1,5 +1,6 @@
 import { addDays, diffDays, isDate } from '../clock.js';
 import { taskHealth } from './derive.js';
+import { isTaskClosed } from './lifecycle.js';
 import { depsOf } from './queries.js';
 import { assertAgentAllowed } from './settings.js';
 import { checkSpan, type Store, type WCtx } from './store.js';
@@ -54,7 +55,7 @@ export function rescheduleTask(store: Store, ctx: Ctx, taskId: string, input: Re
           seen.add(dep);
           queue.push(dep);
           const t = store.task(dep, { archived: true });
-          const movable = !t.archivedAt && t.status !== 'done' && t.status !== 'cancelled' && t.start !== null && t.end !== null;
+          const movable = !t.archivedAt && !isTaskClosed(t.status) && t.start !== null && t.end !== null;
           if (movable) plan.push({ id: t.id, to: { start: addDays(t.start!, delta), end: addDays(t.end!, delta) } });
         }
       }
