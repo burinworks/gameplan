@@ -30,7 +30,6 @@ export function AppearancePage() {
         </section>
         <RowPanel title="Window">
           <SettingRow id="text_size" />
-          <SettingRow id="compact" />
           <SettingRow id="reduce_motion" />
           <SettingRow id="transparency" />
         </RowPanel>
@@ -39,9 +38,7 @@ export function AppearancePage() {
         <RowPanel title="Timeline">
           <TimelinePreview s={s} />
           <SettingRow id="bar_labels" />
-          <SettingRow id="bar_colour" />
           <SettingRow id="grid_lines" />
-          <SettingRow id="today_line" />
           <SettingRow id="timeline_zoom" />
         </RowPanel>
         <section className="gp-set-group" aria-label="App icon">

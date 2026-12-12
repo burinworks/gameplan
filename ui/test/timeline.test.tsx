@@ -502,12 +502,7 @@ describe('Timeline groups (QA round 1)', () => {
 });
 
 describe('timeline display settings', () => {
-  it('todayLine=false removes the today line', () => {
-    setup(rowOf(bar()), { todayLine: false });
-    expect(document.querySelector('.tl-today-line')).toBeNull();
-  });
-
-  it('todayLine defaults on', () => {
+  it('the today line always shows', () => {
     setup(rowOf(bar()));
     expect(document.querySelector('.tl-today-line')).not.toBeNull();
   });
@@ -522,21 +517,16 @@ describe('timeline display settings', () => {
     expect(document.querySelector('[data-label-outside]')).toHaveTextContent('Draft the spec');
   });
 
-  it('barColour=status colours bars by status; accent uses --gp-accent', () => {
-    const { unmount } = setup(rowOf(bar({ status: 'done' })), { barColour: 'status' });
-    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('var(--gp-ok)');
-    unmount();
-    setup(rowOf(bar()), { barColour: 'accent' });
-    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('var(--gp-accent)');
-    expect(el('b1').style.getPropertyValue('--bar-strip')).toBe('var(--gp-accent)');
+  it('bars always use their project colour', () => {
+    setup(rowOf(bar({ status: 'done', fill: '#123456' })));
+    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('#123456');
   });
 
-  it('gridLines=days draws a line per day at week zoom; none hides week lines', () => {
+  it('gridLines=days draws a line per day at week zoom; weeks draws none', () => {
     const { unmount } = setup(rowOf(bar()), { gridLines: 'days' });
     expect(document.querySelectorAll('.tl-dayline').length).toBeGreaterThan(20);
     unmount();
-    const { container } = setup(rowOf(bar()), { gridLines: 'none' });
+    setup(rowOf(bar()), { gridLines: 'weeks' });
     expect(document.querySelectorAll('.tl-dayline')).toHaveLength(0);
-    expect(container.querySelector('.tl')).toHaveClass('tl--grid-none');
   });
 });

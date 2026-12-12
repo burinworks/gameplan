@@ -100,7 +100,7 @@ export function App() {
   const s = settings.data;
   useEffect(() => {
     applyTheme(themeFrom(s));
-  }, [s?.appearance, s?.accent, s?.text_size, s?.compact, s?.reduce_motion, s?.transparency]);
+  }, [s?.appearance, s?.accent, s?.text_size, s?.reduce_motion, s?.transparency]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
 

@@ -2,7 +2,6 @@ export interface ThemeSettings {
   appearance: 'system' | 'light' | 'dark';
   accent: string;
   text_size?: 's' | 'm' | 'l';
-  compact?: boolean;
   reduce_motion?: 'system' | 'on' | 'off';
   transparency?: number;
 }
@@ -17,7 +16,6 @@ export function themeFrom(s: Partial<Record<keyof ThemeSettings, unknown>> | und
     appearance: (s?.appearance as ThemeSettings['appearance']) ?? 'system',
     accent: (s?.accent as string) ?? DEFAULT_ACCENT,
     text_size: (s?.text_size as ThemeSettings['text_size']) ?? 'm',
-    compact: (s?.compact as boolean) ?? false,
     reduce_motion: (s?.reduce_motion as ThemeSettings['reduce_motion']) ?? 'system',
     transparency: (s?.transparency as number) ?? 60,
   };
@@ -31,9 +29,6 @@ export function applyTheme(settings: ThemeSettings, root: HTMLElement = document
   const size = settings.text_size ?? 'm';
   if (size === 'm') delete root.dataset.textSize;
   else root.dataset.textSize = size;
-
-  if (settings.compact) root.dataset.compact = '';
-  else delete root.dataset.compact;
 
   const motion = settings.reduce_motion ?? 'system';
   root.dataset.motion = motion === 'on' || (motion === 'system' && media('(prefers-reduced-motion: reduce)')) ? 'reduce' : 'full';

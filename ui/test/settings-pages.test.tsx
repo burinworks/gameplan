@@ -101,12 +101,11 @@ describe('Appearance', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  it('Text size, Compact mode and Reduce motion save their keys', async () => {
+  it('Text size and Reduce motion save their keys; Compact mode is gone', async () => {
     openSheet('appearance');
     await userEvent.click(within(await findRow('Text size')).getByRole('radio', { name: 'Large' }));
     await waitFor(() => expect(lastPatch()).toEqual({ text_size: 'l' }));
-    await userEvent.click(within(rowFor('Compact mode')).getByRole('switch'));
-    await waitFor(() => expect(lastPatch()).toEqual({ compact: true }));
+    expect(screen.queryByText('Compact mode')).toBeNull();
     await userEvent.click(within(rowFor('Reduce motion')).getByRole('radio', { name: 'On' }));
     await waitFor(() => expect(lastPatch()).toEqual({ reduce_motion: 'on' }));
   });
@@ -124,18 +123,17 @@ describe('Appearance', () => {
 });
 
 describe('Appearance › Timeline', () => {
-  it('rows save their keys and the preview follows Bar labels and Show today line', async () => {
+  it('rows save their keys; bar colour, today line and grid off are not settings', async () => {
     openSheet('appearance');
     const preview = await screen.findByTestId('timeline-preview');
     expect(preview.querySelectorAll('[data-label]')).toHaveLength(3);
     await userEvent.click(within(await findRow('Bar labels')).getByRole('radio', { name: 'Hidden' }));
     await waitFor(() => expect(lastPatch()).toEqual({ bar_labels: 'hidden' }));
     await waitFor(() => expect(preview.querySelectorAll('[data-label]')).toHaveLength(0));
-    await userEvent.click(within(rowFor('Show today line')).getByRole('switch'));
-    await waitFor(() => expect(lastPatch()).toEqual({ today_line: false }));
-    await waitFor(() => expect(preview.querySelector('.tl-today-line')).toBeNull());
-    await userEvent.click(within(rowFor('Colour bars by')).getByRole('radio', { name: 'Status' }));
-    await waitFor(() => expect(lastPatch()).toEqual({ bar_colour: 'status' }));
+    expect(preview.querySelector('.tl-today-line')).not.toBeNull();
+    expect(screen.queryByText('Show today line')).toBeNull();
+    expect(screen.queryByText('Colour bars by')).toBeNull();
+    expect(within(rowFor('Gridlines')).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Weeks', 'Days']);
     await userEvent.click(within(rowFor('Gridlines')).getByRole('radio', { name: 'Days' }));
     await waitFor(() => expect(lastPatch()).toEqual({ grid_lines: 'days' }));
     await userEvent.click(within(rowFor('Default zoom')).getByRole('radio', { name: 'Month' }));

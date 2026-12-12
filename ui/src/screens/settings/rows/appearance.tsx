@@ -27,7 +27,7 @@ const THEMES = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 
-type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'compact' | 'reduce_motion' | 'transparency';
+type ThemeKey = 'appearance' | 'accent' | 'text_size' | 'reduce_motion' | 'transparency';
 
 export function saveTheme(c: Pick<RowCtx, 's' | 'save'>, body: Pick<SettingsBody, ThemeKey>) {
   const next = { ...c.s, ...body } as PublicSettings;
@@ -232,16 +232,6 @@ export const appearanceRows: RowDef[] = [
     ),
   },
   {
-    id: 'compact',
-    page: 'appearance',
-    part: 'Window',
-    label: 'Compact mode',
-    keywords: ['density', 'dense', 'spacing'],
-    icon: 'lines',
-    tile: '#5F6670',
-    render: (c) => <Toggle label="Compact mode" checked={c.s.compact} onChange={(v) => saveTheme(c, { compact: v })} />,
-  },
-  {
     id: 'reduce_motion',
     page: 'appearance',
     part: 'Window',
@@ -291,23 +281,6 @@ export const appearanceRows: RowDef[] = [
     ),
   },
   {
-    id: 'bar_colour',
-    page: 'appearance',
-    part: 'Timeline',
-    label: 'Colour bars by',
-    keywords: ['color', 'colour', 'status'],
-    icon: 'palette',
-    tile: '#D6409F',
-    render: (c) => (
-      <Segmented
-        label="Colour bars by"
-        value={c.s.bar_colour as 'project' | 'status' | 'accent'}
-        options={[{ value: 'project', label: 'Project' }, { value: 'status', label: 'Status' }, { value: 'accent', label: 'Accent' }]}
-        onChange={(v) => c.set('bar_colour', v)}
-      />
-    ),
-  },
-  {
     id: 'grid_lines',
     page: 'appearance',
     part: 'Timeline',
@@ -318,21 +291,11 @@ export const appearanceRows: RowDef[] = [
     render: (c) => (
       <Segmented
         label="Gridlines"
-        value={c.s.grid_lines as 'none' | 'weeks' | 'days'}
-        options={[{ value: 'none', label: 'None' }, { value: 'weeks', label: 'Weeks' }, { value: 'days', label: 'Days' }]}
+        value={c.s.grid_lines as 'weeks' | 'days'}
+        options={[{ value: 'weeks', label: 'Weeks' }, { value: 'days', label: 'Days' }]}
         onChange={(v) => c.set('grid_lines', v)}
       />
     ),
-  },
-  {
-    id: 'today_line',
-    page: 'appearance',
-    part: 'Timeline',
-    label: 'Show today line',
-    keywords: ['today', 'now', 'marker'],
-    icon: 'todayLine',
-    tile: '#E5484D',
-    render: (c) => <Toggle label="Show today line" checked={c.s.today_line} onChange={(v) => c.set('today_line', v)} />,
   },
   {
     id: 'timeline_zoom',

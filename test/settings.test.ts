@@ -70,6 +70,22 @@ describe('settings', () => {
     store.setSettings(YOU, { hotkey_capture: null });
   });
 
+  it('compact mode, bar colour and the today-line toggle are gone; grid lines cannot be switched off', () => {
+    const { store, db } = setup();
+    for (const k of ['compact', 'bar_colour', 'today_line']) {
+      expect(getSettings(db)).not.toHaveProperty(k);
+      expectCode(() => store.setSettings(YOU, { [k]: true } as never), 'invalid', k);
+    }
+    expectCode(() => store.setSettings(YOU, { grid_lines: 'none' } as never), 'invalid', 'grid_lines');
+    store.setSettings(YOU, { grid_lines: 'days' });
+  });
+
+  it('a stored value that is no longer valid falls back to the default', () => {
+    const { db } = setup();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value_json) VALUES ('grid_lines', '\"none\"')").run();
+    expect(getSettings(db).grid_lines).toBe('weeks');
+  });
+
   it('agents still cannot patch any setting', () => {
     const { store } = setup();
     expectCode(() => store.setSettings({ actor: 'ai:Codex' }, { agent_blocklist: [] }), 'forbidden');

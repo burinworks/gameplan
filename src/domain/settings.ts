@@ -23,13 +23,10 @@ export const DEFAULTS = {
   open_to: 'home',
   dock_badge: 'inbox',
   text_size: 'm',
-  compact: false,
   reduce_motion: 'system',
   transparency: 60,
   bar_labels: 'inside',
-  bar_colour: 'project',
   grid_lines: 'weeks',
-  today_line: true,
   timeline_zoom: 'week',
   app_icon: 'default',
   notify_due: 'day',
@@ -66,8 +63,7 @@ const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
   text_size: ['s', 'm', 'l'],
   reduce_motion: ['system', 'on', 'off'],
   bar_labels: ['inside', 'beside', 'hidden'],
-  bar_colour: ['project', 'status', 'accent'],
-  grid_lines: ['none', 'weeks', 'days'],
+  grid_lines: ['weeks', 'days'],
   timeline_zoom: ['day', 'week', 'month'],
   app_icon: ['default', 'dark', 'accent'],
   notify_due: ['off', 'day', 'day_before'],
@@ -108,7 +104,9 @@ export function getSettings(db: DatabaseSync): Settings {
   for (const r of db.prepare('SELECT key, value_json FROM settings').all() as { key: string; value_json: string }[]) {
     if (!(r.key in DEFAULTS)) continue;
     try {
-      out[r.key] = JSON.parse(r.value_json);
+      const v: unknown = JSON.parse(r.value_json);
+      if (r.key !== 'mcp_token') validateSettingsPatch({ [r.key]: v });
+      out[r.key] = v;
     } catch {
     }
   }

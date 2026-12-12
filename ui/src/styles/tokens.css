@@ -293,12 +293,3 @@
   --gp-fs-mono: 13px;
 }
 
-:root[data-compact] {
-  --gp-row: 28px;
-  --gp-rowSm: 26px;
-  --gp-rowPitch: 42px;
-  --gp-resultRow: 48px;
-  --gp-quickRow: 36px;
-  --gp-setRow: 42px;
-  --gp-panelPadScale: 0.75;
-}
