@@ -97,14 +97,13 @@ function ConnectedApps() {
   const tokens = useAgentTokens();
   const now = new Date();
   const list = [...(tokens.data ?? [])].sort((a, b) => Number(b.names.some((n) => n.status === 'pending')) - Number(a.names.some((n) => n.status === 'pending')));
+  if (!list.length) return null;
   return (
     <section className="gp-set-group" aria-label="Connected apps">
-      <h3 className="gp-set-group__title">Connected apps</h3>
       <div className="gp-set-panel gp-set-apps">
         {list.map((t, i) => (
           <TokenRow key={t.id} t={t} i={i} now={now} />
         ))}
-        {tokens.data?.length === 0 && <p className="gp-set-empty">No apps connected yet</p>}
       </div>
     </section>
   );
@@ -114,12 +113,12 @@ export function AgentsSection() {
   return (
     <section className="gp-set-section" aria-label="AI Agents">
       <h2 className="gp-set-section__title">AI Agents</h2>
-      <RowPanel title="Server">
+      <RowPanel label="Server">
         <SettingRow id="port" />
         <SettingRow id="connect" />
       </RowPanel>
       <ConnectedApps />
-      <RowPanel title="Permissions">
+      <RowPanel label="Permissions">
         <SettingRow id="agents_need_review" />
         <SettingRow id="agents_require_reason" />
         <SettingRow id="agents_can_archive" />

@@ -341,6 +341,36 @@ describe('AI Agents', () => {
     expect(within(sheet).getByText(/shown only now/)).toBeInTheDocument();
   });
 
+  it('General has no subtitles under the section headings', async () => {
+    openSheet('general', {}, routes());
+    await screen.findByRole('region', { name: 'AI Agents' });
+    await findRow('MCP server');
+    expect(document.querySelectorAll('.gp-set-group__title')).toHaveLength(0);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Launch', 'Tasks & Inbox', 'AI Agents']);
+  });
+
+  it('with no connected apps there is no empty Connected apps box', async () => {
+    openSheet('general', {}, { ...routes(), '/api/agents/tokens': () => [] });
+    await findRow('MCP server');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Connected apps' })).toBeNull());
+  });
+
+  it('MCP server has a switch; off saves mcp_enabled false and says Off', async () => {
+    openSheet('general', {}, routes());
+    const row = await findRow('MCP server');
+    const sw = within(row).getByRole('switch', { name: 'MCP server' });
+    expect(sw).toBeChecked();
+    await userEvent.click(sw);
+    await waitFor(() => expect(lastPatch()).toEqual({ mcp_enabled: false }));
+  });
+
+  it('MCP server row says Off and hides the address when mcp_enabled is false', async () => {
+    openSheet('general', { mcp_enabled: false }, routes());
+    const row = await findRow('MCP server');
+    expect(within(row).getByText('Off')).toBeInTheDocument();
+    expect(within(row).queryByRole('textbox', { name: 'Port' })).toBeNull();
+  });
+
   it('Connect an app: apps are a grid of choices; Other asks for the app name and uses it as the label', async () => {
     const { fetch } = openSheet('general', {}, routes());
     await userEvent.click(within(await findRow('Connect an app')).getByRole('button', { name: 'Set up…' }));

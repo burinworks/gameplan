@@ -183,6 +183,23 @@ describe('mcp over http', () => {
   });
 });
 
+describe('mcp server switch', () => {
+  it('with mcp_enabled off, /mcp refuses every request with 503 and turning it back on serves again', async () => {
+    const s = setup();
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, extend: (a) => mountMcp(a, { store: s.store, db: s.db, clock: s.clock }) });
+    const { token } = createAgentToken(s.db, s.clock, 'Claude Code');
+    const post = () =>
+      app.request('/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: '{}' });
+    expect((await post()).status).toBe(400);
+    s.store.setSettings(YOU, { mcp_enabled: false });
+    const off = await post();
+    expect(off.status).toBe(503);
+    expect(JSON.stringify(await off.json())).toMatch(/turned off/);
+    s.store.setSettings(YOU, { mcp_enabled: true });
+    expect((await post()).status).toBe(400);
+  });
+});
+
 describe('mcp work features', () => {
   it('complete_todo on the last to-do returns review; set_resume_note stores the agent', async () => {
     const { call, msId, store } = await connect();

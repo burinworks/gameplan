@@ -18,6 +18,7 @@ export const DEFAULTS = {
   agents_can_archive: false,
   agents_can_create_projects: true,
   port: 4747,
+  mcp_enabled: true,
   mcp_token: null as string | null,
   start_hidden: true,
   open_to: 'home',

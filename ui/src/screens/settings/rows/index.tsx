@@ -125,9 +125,9 @@ export function SettingRow({ id }: { id: RowId }) {
   return <Row def={def} s={s} />;
 }
 
-export function RowPanel({ title, children }: { title?: string; children: ReactNode }) {
+export function RowPanel({ title, label, children }: { title?: string; label?: string; children: ReactNode }) {
   return (
-    <section className="gp-set-group" aria-label={title}>
+    <section className="gp-set-group" aria-label={title ?? label}>
       {title && <h3 className="gp-set-group__title">{title}</h3>}
       <div className="gp-set-panel">{children}</div>
     </section>

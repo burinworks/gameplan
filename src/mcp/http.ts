@@ -4,6 +4,7 @@ import { StreamableHTTPTransport } from '@hono/mcp';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Hono } from 'hono';
 import type { Clock } from '../clock.js';
+import { getSettings } from '../domain/settings.js';
 import type { Store } from '../domain/store.js';
 import type { Notice } from '../notify.js';
 import { askName, findTokenId, isRevoked, nameStatus, normalizeName, touchToken, type NameStatus } from './tokens.js';
@@ -81,6 +82,7 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
   sweep.unref();
 
   app.all('/mcp', async (c) => {
+    if (!getSettings(deps.db).mcp_enabled) return c.json(rpcError('Gameplan’s MCP server is turned off. Turn it on in Gameplan › Settings › General.'), 503);
     const bearer = /^Bearer\s+(.+)$/i.exec(c.req.header('authorization') ?? '')?.[1]?.trim() ?? '';
     const tokenId = findTokenId(deps.db, deps.clock, bearer);
     if (!tokenId || isRevoked(deps.db, tokenId)) {

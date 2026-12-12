@@ -53,13 +53,18 @@ export const agentsRows: RowDef[] = [
     keywords: ['port', 'address', 'endpoint', 'url', 'running'],
     icon: 'server',
     tile: '#8E5CE6',
-    sub: () => (
+    sub: (s) => (
       <span className="gp-set__running">
-        <span className="gp-set__dot" aria-hidden="true" />
-        Running
+        <span className={`gp-set__dot${s.mcp_enabled ? '' : ' gp-set__dot--off'}`} aria-hidden="true" />
+        {s.mcp_enabled ? 'Running' : 'Off'}
       </span>
     ),
-    render: (c) => <ServerControl save={c.save} />,
+    render: (c) => (
+      <>
+        {c.s.mcp_enabled && <ServerControl save={c.save} />}
+        <Toggle label="MCP server" checked={c.s.mcp_enabled} onChange={(v) => c.set('mcp_enabled', v)} />
+      </>
+    ),
   },
   {
     id: 'connect',
