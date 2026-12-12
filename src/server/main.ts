@@ -77,7 +77,7 @@ const app = createApp({
     },
     list: () => ({ dir: backupsAt(), items: listBackups(backupsAt()) }),
   },
-  extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version })),
+  extend: (a) => (closeMcp = mountMcp(a, { store, db, clock, version, onApproval: (n) => noticeSubs.forEach((f) => f(n)) })),
 });
 
 const runtimeFile = runtimePath(process.env.GAMEPLAN_DB ? dbPath : defaultDbPath);
