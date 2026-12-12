@@ -43,7 +43,9 @@ pub fn apply(app: &AppHandle, capture: Option<&str>, popover: Option<&str>) -> H
             if e.state() != ShortcutState::Pressed {
                 return;
             }
-            if slot == CAPTURE {
+            if slot == CAPTURE && windows::main_is_focused(app) {
+                let _ = app.emit_to(windows::MAIN, "gp://capture", ());
+            } else if slot == CAPTURE {
                 windows::show_popover(app);
                 let _ = app.emit_to(windows::MENUBAR, "gp://capture", ());
             } else {

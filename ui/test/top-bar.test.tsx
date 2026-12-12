@@ -9,6 +9,15 @@ import { MOTION } from '../src/ui/motion';
 import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
 
+const shellEvents = vi.hoisted(() => new Map<string, () => void>());
+vi.mock('../src/shell/native', async (orig) => ({
+  ...(await orig<typeof import('../src/shell/native')>()),
+  onShellEvent: (name: string, cb: () => void) => {
+    shellEvents.set(name, cb);
+    return () => shellEvents.delete(name);
+  },
+}));
+
 function renderApp() {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   mockFetch({
@@ -56,6 +65,13 @@ function renderBar(post: (body: { text: string }) => unknown = (b) => ({ id: `i-
 afterEach(() => vi.useRealTimers());
 
 describe('TopBar', () => {
+  it('the Quick add shortcut focuses the in-app capture field when Gameplan is in front', () => {
+    const { field } = renderBar();
+    field.blur();
+    act(() => shellEvents.get('gp://capture')?.());
+    expect(field).toHaveFocus();
+  });
+
   it('bar and spacer are drag regions; controls are not', () => {
     renderApp();
     const bar = screen.getByRole('toolbar');

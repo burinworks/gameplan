@@ -125,7 +125,6 @@ pub fn create_popover(app: &AppHandle, port: u16) -> tauri::Result<()> {
 }
 
 pub fn toggle_popover(app: &AppHandle) {
-    use tauri_plugin_positioner::{Position, WindowExt};
     let Some(w) = app.get_webview_window(MENUBAR) else { return };
     if w.is_visible().unwrap_or(false) {
         let _ = w.hide();
@@ -135,17 +134,14 @@ pub fn toggle_popover(app: &AppHandle) {
     if just_hid {
         return;
     }
-    let _ = w.move_window(Position::TrayBottomCenter);
+    place_popover(app, &w);
     let _ = w.show();
     let _ = w.set_focus();
 }
 
 pub fn show_popover(app: &AppHandle) {
-    use tauri_plugin_positioner::{Position, WindowExt};
     let Some(w) = app.get_webview_window(MENUBAR) else { return };
-    if w.move_window(Position::TrayBottomCenter).is_err() {
-        let _ = w.move_window(Position::TopRight);
-    }
+    place_popover(app, &w);
     let _ = w.show();
     let _ = w.set_focus();
 }
@@ -272,5 +268,76 @@ mod opacity_tests {
         assert_eq!(effect_alpha(0.55), 0.55);
         assert_eq!(effect_alpha(1.4), 1.0);
         assert_eq!(effect_alpha(f64::NAN), 1.0);
+    }
+}
+
+pub type Frame = (f64, f64, f64, f64);
+
+pub fn popover_origin(tray: Option<Frame>, win_w: f64, screen: Frame, scale: f64) -> (f64, f64) {
+    let (sx, sy, sw, sh) = screen;
+    let gap = 6.0 * scale;
+    match tray {
+        Some((x, y, w, h)) => {
+            let left = x + w / 2.0 - win_w / 2.0;
+            let max = (sx + sw - win_w - gap).max(sx + gap);
+            (left.clamp(sx + gap, max), y + h + gap)
+        }
+        None => (sx + (sw - win_w) / 2.0, sy + sh * 0.22),
+    }
+}
+
+fn tray_frame(app: &AppHandle) -> Option<Frame> {
+    let rect = app.tray_by_id(crate::tray::TRAY)?.rect().ok().flatten()?;
+    let scale = app.primary_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
+    let p = rect.position.to_physical::<f64>(scale);
+    let s = rect.size.to_physical::<f64>(scale);
+    if s.width <= 0.0 || s.height <= 0.0 {
+        return None;
+    }
+    Some((p.x, p.y, s.width, s.height))
+}
+
+pub fn place_popover(app: &AppHandle, w: &WebviewWindow) {
+    let tray = tray_frame(app);
+    let monitor = match tray {
+        Some((x, y, _, _)) => app.monitor_from_point(x, y).ok().flatten(),
+        None => app
+            .cursor_position()
+            .ok()
+            .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten()),
+    }
+    .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(m) = monitor else { return };
+    let scale = m.scale_factor();
+    let screen = (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64);
+    let win_w = w.outer_size().map(|s| s.width as f64).unwrap_or(POPOVER_W * scale);
+    let (x, y) = popover_origin(tray, win_w, screen, scale);
+    let _ = w.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
+pub fn main_is_focused(app: &AppHandle) -> bool {
+    app.get_webview_window(MAIN).is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
+}
+
+#[cfg(test)]
+mod popover_tests {
+    use super::popover_origin;
+
+    #[test]
+    fn the_popover_sits_centred_under_the_tray_icon() {
+        let screen = (0.0, 0.0, 3024.0, 1964.0);
+        assert_eq!(popover_origin(Some((2000.0, 0.0, 44.0, 48.0)), 640.0, screen, 2.0), (1702.0, 60.0));
+    }
+
+    #[test]
+    fn it_stays_on_screen_near_the_right_edge() {
+        let screen = (0.0, 0.0, 3024.0, 1964.0);
+        assert_eq!(popover_origin(Some((2990.0, 0.0, 30.0, 48.0)), 640.0, screen, 2.0).0, 3024.0 - 640.0 - 12.0);
+    }
+
+    #[test]
+    fn with_no_tray_icon_it_opens_centred_near_the_top() {
+        let screen = (100.0, 0.0, 2000.0, 1000.0);
+        assert_eq!(popover_origin(None, 600.0, screen, 2.0), (800.0, 220.0));
     }
 }
