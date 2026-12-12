@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useRevert, useTriage, type TriageTarget } from '../../api/hooks';
+import { setErrorLine, useRevert, useTriage, type TriageTarget } from '../../api/hooks';
 import { undoStack } from '../../api/live';
+import { toast, TOAST_MS } from '../../ui/toast';
 import type { InboxEntry } from './ItemActions';
 
 type InboxData = { count: number; items: InboxEntry[] };
@@ -11,7 +11,6 @@ export function useInboxTriage() {
   const qc = useQueryClient();
   const triage = useTriage();
   const revert = useRevert();
-  const [undo, setUndo] = useState<{ message: string; id: string } | null>(null);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: KEY });
 
@@ -25,7 +24,7 @@ export function useInboxTriage() {
       { id, to },
       {
         onSuccess: () => {
-          setUndo({ message, id });
+          toast({ message, duration: TOAST_MS, action: { label: 'Undo', onClick: () => undo(id) } });
           refresh();
         },
         onError: () => {
@@ -41,14 +40,12 @@ export function useInboxTriage() {
     );
   };
 
-  const undoLast = () => {
-    const id = undo?.id;
-    setUndo(null);
-    if (!id) return;
+  const undo = (id: string) => {
     void undoStack.waitFor((e) => e.kind === 'triaged' && e.entityId === id).then((eventId) => {
       if (eventId) revert.mutate(eventId, { onSuccess: refresh });
+      else setErrorLine("Can't undo that. Find it in Updates to bring it back.");
     });
   };
 
-  return { run, undo, undoLast, clearUndo: () => setUndo(null) };
+  return { run };
 }

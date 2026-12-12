@@ -5,7 +5,7 @@ import { paths } from '../../app/routes';
 import { useShortcut } from '../../app/shortcuts';
 import { useDateTimePrefs } from '../../lib/useDateTimePrefs';
 import { useCaptureField } from '../../lib/useCaptureField';
-import { CaptureInput, EmptyState, MOTION, Page, Undo, useLeavingList } from '../../ui';
+import { CaptureInput, EmptyState, MOTION, Page, useLeavingList } from '../../ui';
 import { InboxPeek } from './InboxPeek';
 import { InboxRow } from './InboxRow';
 import { ItemActions, type InboxEntry } from './ItemActions';
@@ -86,7 +86,6 @@ export function Inbox() {
           inputRef={captureRef}
         />
       </div>
-      {triage.undo && <Undo key={triage.undo.id} message={triage.undo.message} onUndo={triage.undoLast} onExpire={triage.clearUndo} />}
       {rows.length === 0 && !inbox.isPending ? (
         <EmptyState
           icon="inbox"
