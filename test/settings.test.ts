@@ -47,8 +47,8 @@ describe('settings', () => {
 
   it('new keys have the spec defaults', () => {
     const { db } = setup();
-    expect(getSettings(db)).toMatchObject({ start_hidden: true, open_to: 'home', dock_badge: 'inbox', transparency: 60,
-      working_days: [1, 2, 3, 4, 5], default_task_days: 1, hotkey_capture: 'Alt+Shift+Space', hotkey_popover: null,
+    expect(getSettings(db)).toMatchObject({ start_hidden: true, open_to: 'home', dock_badge: 'inbox', window_opacity: 60,
+      working_days: [1, 2, 3, 4, 5], default_task_days: 1, hotkey_capture: 'Alt+Shift+Space',
       backup_every: 'daily', backup_keep: 30, backup_dir: null, agent_blocklist: [], activity_keep_days: 0 });
   });
 
@@ -57,17 +57,67 @@ describe('settings', () => {
     expectCode(() => store.setSettings(YOU, { working_days: [] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { working_days: [1, 1] }), 'invalid', 'working_days');
     expectCode(() => store.setSettings(YOU, { working_days: [7] }), 'invalid', 'working_days');
-    expectCode(() => store.setSettings(YOU, { notify_due_time: '24:00' }), 'invalid', 'notify_due_time');
+    expectCode(() => store.setSettings(YOU, { notify_reminders_time: '24:00' }), 'invalid', 'notify_reminders_time');
     expectCode(() => store.setSettings(YOU, { hotkey_capture: 'Shift+A' }), 'invalid', 'hotkey_capture');
-    expectCode(() => store.setSettings(YOU, { transparency: 101 }), 'invalid', 'transparency');
     expectCode(() => store.setSettings(YOU, { default_task_days: 0 }), 'invalid', 'default_task_days');
     expectCode(() => store.setSettings(YOU, { backup_keep: 20 }), 'invalid', 'backup_keep');
     expectCode(() => store.setSettings(YOU, { backup_dir: 'relative/dir' }), 'invalid', 'backup_dir');
     expectCode(() => store.setSettings(YOU, { agent_blocklist: [''] }), 'invalid', 'agent_blocklist');
     expectCode(() => store.setSettings(YOU, { open_to: 'nowhere' } as never), 'invalid', 'open_to');
-    const s = store.setSettings(YOU, { working_days: [0, 6], hotkey_popover: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
-    expect(s).toMatchObject({ working_days: [0, 6], hotkey_popover: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    const s = store.setSettings(YOU, { working_days: [0, 6], hotkey_capture: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    expect(s).toMatchObject({ working_days: [0, 6], hotkey_capture: 'Cmd+Alt+G', backup_dir: '/tmp/b', default_task_days: 3 });
+    expect(s).not.toHaveProperty('hotkey_popover');
     store.setSettings(YOU, { hotkey_capture: null });
+  });
+
+  it('compact mode, bar colour and the today-line toggle are gone; grid lines cannot be switched off', () => {
+    const { store, db } = setup();
+    for (const k of ['compact', 'bar_colour', 'today_line']) {
+      expect(getSettings(db)).not.toHaveProperty(k);
+      expectCode(() => store.setSettings(YOU, { [k]: true } as never), 'invalid', k);
+    }
+    expectCode(() => store.setSettings(YOU, { grid_lines: 'none' } as never), 'invalid', 'grid_lines');
+    store.setSettings(YOU, { grid_lines: 'days' });
+  });
+
+  it('a stored value that is no longer valid falls back to the default', () => {
+    const { db } = setup();
+    db.prepare("INSERT OR REPLACE INTO settings (key, value_json) VALUES ('grid_lines', '\"none\"')").run();
+    expect(getSettings(db).grid_lines).toBe('weeks');
+  });
+
+  it('window opacity runs 30..80 (default 60) and replaces transparency', () => {
+    const { store, db } = setup();
+    expect(getSettings(db).window_opacity).toBe(60);
+    expect(getSettings(db)).not.toHaveProperty('transparency');
+    expectCode(() => store.setSettings(YOU, { window_opacity: 25 }), 'invalid', 'window_opacity');
+    expectCode(() => store.setSettings(YOU, { window_opacity: 85 }), 'invalid', 'window_opacity');
+    expect(store.setSettings(YOU, { window_opacity: 30 }).window_opacity).toBe(30);
+  });
+
+  it('reminders and the summary share one switch, one time and a project exclusion list', () => {
+    const { store, db } = setup();
+    expect(getSettings(db)).toMatchObject({
+      notify_reminders: true,
+      notify_reminders_time: '09:00',
+      notify_due: 'day',
+      notify_reminders_excluded: [],
+      notify_summary: false,
+      notify_summary_time: '08:30',
+      notify_summary_excluded: [],
+    });
+    for (const k of ['notify_daily', 'notify_time', 'notify_excluded_projects', 'notify_digest', 'notify_digest_time', 'notify_due_time']) expect(getSettings(db)).not.toHaveProperty(k);
+    expectCode(() => store.setSettings(YOU, { notify_due: 'off' } as never), 'invalid', 'notify_due');
+    expectCode(() => store.setSettings(YOU, { notify_summary_time: '9am' }), 'invalid', 'notify_summary_time');
+    expectCode(() => store.setSettings(YOU, { notify_reminders_excluded: [1] as never }), 'invalid', 'notify_reminders_excluded');
+    expectCode(() => store.setSettings(YOU, { notify_summary_excluded: 'p1' as never }), 'invalid', 'notify_summary_excluded');
+    expect(store.setSettings(YOU, { notify_summary_excluded: ['p1'] }).notify_summary_excluded).toEqual(['p1']);
+  });
+
+  it('app_icon accepts the new icon styles', () => {
+    const { store } = setup();
+    for (const v of ['glass', 'paper', 'sunset', 'aurora', 'neon', 'pixel', 'clay', 'blueprint', 'playbook', 'spectrum']) store.setSettings(YOU, { app_icon: v });
+    expectCode(() => store.setSettings(YOU, { app_icon: 'rainbow' }), 'invalid', 'app_icon');
   });
 
   it('agents still cannot patch any setting', () => {

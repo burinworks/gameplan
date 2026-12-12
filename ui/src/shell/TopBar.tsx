@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { closeSettings } from '../screens/settings/sheetState';
+import { onShellEvent } from './native';
 import { useCaptureField } from '../lib/useCaptureField';
 import { CaptureInput } from '../ui/CaptureInput';
 import { Icon } from '../ui/Icon';
@@ -31,6 +33,20 @@ function CaptureControl() {
   const cap = useCaptureField({ onAdded: () => setNote((n) => ({ kind: 'added', n: (n?.n ?? 0) + 1 })) });
   const input = useRef<HTMLTextAreaElement>(null);
   const narrow = useNarrow(input);
+
+  useEffect(
+    () =>
+      onShellEvent('gp://capture', () => {
+        const focus = () => {
+          input.current?.focus();
+          input.current?.select();
+        };
+        closeSettings();
+        focus();
+        requestAnimationFrame(focus);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!note) return;

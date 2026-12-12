@@ -5,24 +5,27 @@ import './home.css';
 
 const MAX = 3;
 
+type HomeData = NonNullable<ReturnType<typeof useHome>['data']>;
+
+export function planCandidates(h: HomeData | undefined) {
+  if (!h) return [];
+  const seen = new Set<string>();
+  const out: { id: string; title: string; projectName: string; color: string | null }[] = [];
+  for (const t of [...h.todayTasks, ...h.pickUp.map((p) => p.task), ...h.alsoToday]) {
+    if (seen.has(t.id)) continue;
+    seen.add(t.id);
+    out.push(t);
+  }
+  return out;
+}
+
 export function PlanPicker({ onClose }: { onClose(): void }) {
   const home = useHome();
   const plan = usePlanDay();
   const [picked, setPicked] = useState<string[]>([]);
   const [when, setWhen] = useState<Record<string, string>>({});
 
-  const candidates = useMemo(() => {
-    const h = home.data;
-    if (!h) return [];
-    const seen = new Set<string>();
-    const out: { id: string; title: string; projectName: string; color: string | null }[] = [];
-    for (const t of [...h.todayTasks, ...h.pickUp.map((p) => p.task), ...h.alsoToday]) {
-      if (seen.has(t.id)) continue;
-      seen.add(t.id);
-      out.push(t);
-    }
-    return out;
-  }, [home.data]);
+  const candidates = useMemo(() => planCandidates(home.data), [home.data]);
 
   const toggle = (id: string, on: boolean) => setPicked((p) => (on ? (p.length < MAX && !p.includes(id) ? [...p, id] : p) : p.filter((x) => x !== id)));
 

@@ -3,6 +3,7 @@ import { useSettings } from '../../../api/hooks';
 import { RowPanel, SettingRow, useSaveSettings } from '../rows';
 import { Tooltip } from '../../../ui';
 import { AccentStrip, APP_ICON_TIP, AppIconPicker, ThemePicker } from '../rows/appearance';
+import { MenuBarDockPanel } from './GeneralPage';
 import { TimelinePreview } from './TimelinePreview';
 
 export { ACCENTS } from '../rows/appearance';
@@ -29,19 +30,16 @@ export function AppearancePage() {
           )}
         </section>
         <RowPanel title="Window">
-          <SettingRow id="text_size" />
-          <SettingRow id="compact" />
           <SettingRow id="reduce_motion" />
-          <SettingRow id="transparency" />
+          <SettingRow id="window_opacity" />
         </RowPanel>
       </div>
       <div className="gp-set-col">
+        <MenuBarDockPanel />
         <RowPanel title="Timeline">
           <TimelinePreview s={s} />
           <SettingRow id="bar_labels" />
-          <SettingRow id="bar_colour" />
           <SettingRow id="grid_lines" />
-          <SettingRow id="today_line" />
           <SettingRow id="timeline_zoom" />
         </RowPanel>
         <section className="gp-set-group" aria-label="App icon">

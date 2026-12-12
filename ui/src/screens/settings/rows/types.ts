@@ -24,6 +24,7 @@ export interface RowDef {
   icon: SettingsIcon;
   tile: string;
   tooltip?: string;
+  sub?: (s: PublicSettings) => ReactNode;
   hidden?: (s: PublicSettings) => boolean;
   disabled?: (s: PublicSettings) => boolean;
   useTone?: () => 'bad' | undefined;

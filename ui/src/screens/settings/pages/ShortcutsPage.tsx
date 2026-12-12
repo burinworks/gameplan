@@ -28,7 +28,7 @@ export function ShortcutsPage() {
                 <Tile name={r.icon} colour={r.tile} />
                 <span>{r.label}</span>
               </div>
-              <HotkeyControl id={r.id as 'hotkey_capture' | 'hotkey_popover'} label={r.label} c={{ s, save }} />
+              <HotkeyControl label={r.label} c={{ s, save }} />
             </div>
           ))}
         </div>

@@ -40,10 +40,10 @@ describe('Settings sheet', () => {
     expect(screen.getByRole('region', { name: 'Inbox' })).toBeInTheDocument();
   });
 
-  it('nav lists 8 pages in order; ↓ moves to the next page', async () => {
+  it('nav lists 6 pages in order; ↓ moves to the next page', async () => {
     openSheet('general');
     const items = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(items).toEqual(['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Tasks & Inbox', 'AI Agents', 'Data']);
+    expect(items).toEqual(['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data']);
     screen.getByRole('tab', { name: 'General' }).focus();
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');
@@ -53,8 +53,14 @@ describe('Settings sheet', () => {
 
   it('clicking a page swaps the title', async () => {
     openSheet('general');
-    await userEvent.click(screen.getByRole('tab', { name: 'AI Agents' }));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('AI Agents');
+    await userEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Data');
+  });
+
+  it.each(['agents', 'tasks'])('old /settings/%s links open General', async (old) => {
+    const { resolveSettingsPage } = await import('../src/screens/settings/sheetState');
+    expect(resolveSettingsPage(old)).toBe('general');
+    expect(resolveSettingsPage('nope')).toBeUndefined();
   });
 
   it.each([
@@ -100,7 +106,7 @@ describe('Settings sheet', () => {
     it('highlights the matched part of the label', async () => {
       openSheet('general');
       await userEvent.type(screen.getByRole('searchbox'), 'summ');
-      expect(screen.getAllByText(/^summ$/i, { selector: 'mark' })).toHaveLength(2);
+      expect(screen.getAllByText(/^summ$/i, { selector: 'mark' })).toHaveLength(3);
     });
 
     it('no match → "No settings match “…”"; Esc clears to the last page, next Esc closes', async () => {
@@ -123,12 +129,12 @@ describe('Settings sheet', () => {
     });
 
     it('results keep the disabled state of the page and the controls work', async () => {
-      openSheet('general');
-      await userEvent.type(screen.getByRole('searchbox'), 'summ');
-      const time = () => document.querySelector('[data-row="notify_digest_time"]');
-      await waitFor(() => expect(time()).toHaveAttribute('aria-disabled', 'true'));
-      await userEvent.click(await screen.findByRole('switch', { name: 'Daily summary' }));
-      await waitFor(() => expect(time()).not.toHaveAttribute('aria-disabled'));
+      openSheet('general', { notify_reminders: false });
+      await userEvent.type(screen.getByRole('searchbox'), 'remind');
+      const due = () => document.querySelector('[data-row="notify_due"]');
+      await waitFor(() => expect(due()).toHaveAttribute('aria-disabled', 'true'));
+      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders' }));
+      await waitFor(() => expect(due()).not.toHaveAttribute('aria-disabled'));
     });
 
     it('results show the inline error of a refused change', async () => {

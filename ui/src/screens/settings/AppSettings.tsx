@@ -78,7 +78,7 @@ export function Endpoint({ endpoint, port, configured, onSave }: { endpoint: str
     <div className="gp-set__stack">
       <div className="gp-set__mono gp-set__endpoint">
         <span className="gp-set__code gp-selectable">
-          {head}
+          {head.replace(/^https?:\/\//, '')}
           <input
             className="gp-set__port num"
             aria-label="Port"

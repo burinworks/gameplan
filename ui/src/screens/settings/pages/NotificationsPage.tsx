@@ -26,12 +26,15 @@ export function NotificationsPage() {
       <div className="gp-set-cols">
         <div className="gp-set-col">
           <RowPanel title="Reminders">
+            <SettingRow id="notify_reminders" />
             <SettingRow id="notify_due" />
-            <SettingRow id="notify_due_time" />
+            <SettingRow id="notify_reminders_time" />
+            <SettingRow id="notify_reminders_excluded" />
           </RowPanel>
           <RowPanel title="Daily summary">
-            <SettingRow id="notify_digest" />
-            <SettingRow id="notify_digest_time" />
+            <SettingRow id="notify_summary" />
+            <SettingRow id="notify_summary_time" />
+            <SettingRow id="notify_summary_excluded" />
           </RowPanel>
         </div>
         <div className="gp-set-col">

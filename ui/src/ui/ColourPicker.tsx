@@ -9,9 +9,11 @@ export interface ColourPickerProps {
   onChange: (hex: string) => void;
   label: string;
   caption?: string;
+  buttonClassName?: string;
+  highlighted?: boolean;
 }
 
-export function ColourPicker({ value, onChange, label, caption }: ColourPickerProps) {
+export function ColourPicker({ value, onChange, label, caption, buttonClassName, highlighted }: ColourPickerProps) {
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -48,7 +50,15 @@ export function ColourPicker({ value, onChange, label, caption }: ColourPickerPr
   return (
     <>
       <Tooltip label="Change colour">
-        <button ref={btn} type="button" className="gp-cp__btn" aria-label={label} style={{ ['--swatch' as string]: value }} onClick={() => setOpen((o) => !o)} />
+        <button
+          ref={btn}
+          type="button"
+          className={buttonClassName ?? 'gp-cp__btn'}
+          aria-label={label}
+          data-custom={highlighted || undefined}
+          style={{ ['--swatch' as string]: value }}
+          onClick={() => setOpen((o) => !o)}
+        />
       </Tooltip>
       <Popover open={open} onClose={() => setOpen(false)} anchor={btn} label={label} role="dialog" align="start" gap={6} nudge={-8} closeOnTab className="gp-cp">
         {caption && <div className="gp-cp__caption">{caption}</div>}

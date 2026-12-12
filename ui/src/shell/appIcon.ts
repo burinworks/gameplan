@@ -1,24 +1,19 @@
 import { useEffect } from 'react';
 import { useSettings } from '../api/hooks';
-import { paths } from '../app/routes';
+import { plainSvg, STYLED } from './appIconArt';
 import { native } from './native';
 
-export type AppIconKind = 'default' | 'dark' | 'accent';
+export const APP_ICON_KINDS = ['default', 'dark', 'accent', 'glass', 'paper', 'sunset', 'aurora', 'neon', 'pixel', 'clay', 'blueprint', 'playbook', 'spectrum'] as const;
+export type AppIconKind = (typeof APP_ICON_KINDS)[number];
 
-const BARS = `<rect x="250" y="318" width="330" height="92" rx="46"/>
-    <rect x="388" y="466" width="386" height="92" rx="46" fill-opacity="0.85"/>
-    <rect x="310" y="614" width="250" height="92" rx="46" fill-opacity="0.7"/>`;
+export const accentIconSvg = (accent: string): string => plainSvg(accent);
+export const darkIconSvg = (): string => plainSvg('#1C1C1E');
 
-const icon = (plate: string, bars = '#fff') => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.28"/></filter></defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="${plate}" filter="url(#sh)"/>
-  <g fill="${bars}">
-    ${BARS}
-  </g>
-</svg>`;
-
-export const accentIconSvg = (accent: string): string => icon(accent);
-export const darkIconSvg = (): string => icon('#1C1C1E');
+export function iconSvg(kind: Exclude<AppIconKind, 'default'>, accent: string): string {
+  if (kind === 'dark') return darkIconSvg();
+  if (kind === 'accent') return accentIconSvg(accent);
+  return STYLED[kind]();
+}
 
 async function render(svg: string): Promise<number[] | null> {
   const img = new Image();
@@ -35,16 +30,15 @@ async function render(svg: string): Promise<number[] | null> {
 
 export async function iconBytes(kind: AppIconKind, accent: string): Promise<number[] | null> {
   if (kind === 'default') return null;
-  return render(kind === 'dark' ? darkIconSvg() : accentIconSvg(accent));
+  return render(iconSvg(kind, accent));
 }
 
 export function useAppIcon(): void {
-  const inPopover = typeof location !== 'undefined' && location.pathname === paths.menubar;
   const s = useSettings().data;
   const kind = s?.app_icon as AppIconKind | undefined;
   const accent = kind === 'accent' ? s?.accent : undefined;
   useEffect(() => {
-    if (!inPopover || !kind) return;
+    if (!kind) return;
     let live = true;
     void iconBytes(kind, accent ?? '#2F6BF0')
       .then((png) => (live ? native.setAppIcon(png) : undefined))
@@ -52,5 +46,5 @@ export function useAppIcon(): void {
     return () => {
       live = false;
     };
-  }, [inPopover, kind, accent]);
+  }, [kind, accent]);
 }

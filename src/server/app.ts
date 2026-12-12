@@ -11,7 +11,7 @@ import { moveDb, optimize, storageInfo, verify } from '../storage.js';
 import { eraseAll } from '../maintenance.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
-import { createAgentToken, decide, listAgentTokens, setRevoked } from '../mcp/tokens.js';
+import { createAgentToken, decide, deleteAgentToken, listAgentTokens, setRevoked } from '../mcp/tokens.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
 import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
@@ -178,6 +178,10 @@ export function createApp(deps: AppDeps): Hono {
     const { revoked } = await body<{ revoked?: unknown }>(c);
     if (typeof revoked !== 'boolean') throw new GameplanError('invalid', 'revoked must be true or false');
     return c.json(setRevoked(db, deps.clock, c.req.param('id'), revoked));
+  });
+  app.delete('/api/agents/tokens/:id', (c) => {
+    deleteAgentToken(db, c.req.param('id'));
+    return c.body(null, 204);
   });
   app.post('/api/agents/tokens/:id/decide', async (c) => {
     const { norm, status } = await body<{ norm?: unknown; status?: unknown }>(c);

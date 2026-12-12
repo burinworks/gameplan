@@ -18,29 +18,28 @@ export const DEFAULTS = {
   agents_can_archive: false,
   agents_can_create_projects: true,
   port: 4747,
+  mcp_enabled: true,
   mcp_token: null as string | null,
   start_hidden: true,
   open_to: 'home',
   dock_badge: 'inbox',
-  text_size: 'm',
-  compact: false,
   reduce_motion: 'system',
-  transparency: 60,
+  window_opacity: 60,
   bar_labels: 'inside',
-  bar_colour: 'project',
   grid_lines: 'weeks',
-  today_line: true,
   timeline_zoom: 'week',
   app_icon: 'default',
+  notify_reminders: true,
+  notify_reminders_time: '09:00',
   notify_due: 'day',
-  notify_due_time: '09:00',
-  notify_digest: false,
-  notify_digest_time: '08:30',
+  notify_reminders_excluded: [] as string[],
+  notify_summary: false,
+  notify_summary_time: '08:30',
+  notify_summary_excluded: [] as string[],
   notify_overdue: true,
   notify_review: true,
   notify_follow_focus: true,
   hotkey_capture: 'Alt+Shift+Space' as string | null,
-  hotkey_popover: null as string | null,
   working_days: [1, 2, 3, 4, 5] as number[],
   default_task_days: 1,
   inbox_clear_days: 0,
@@ -63,14 +62,12 @@ const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
   appearance: ['system', 'light', 'dark'],
   open_to: ['home', 'last', 'inbox'],
   dock_badge: ['none', 'inbox', 'overdue', 'review'],
-  text_size: ['s', 'm', 'l'],
   reduce_motion: ['system', 'on', 'off'],
   bar_labels: ['inside', 'beside', 'hidden'],
-  bar_colour: ['project', 'status', 'accent'],
-  grid_lines: ['none', 'weeks', 'days'],
+  grid_lines: ['weeks', 'days'],
   timeline_zoom: ['day', 'week', 'month'],
-  app_icon: ['default', 'dark', 'accent'],
-  notify_due: ['off', 'day', 'day_before'],
+  app_icon: ['default', 'dark', 'accent', 'glass', 'paper', 'sunset', 'aurora', 'neon', 'pixel', 'clay', 'blueprint', 'playbook', 'spectrum'],
+  notify_due: ['day', 'day_before'],
   backup_every: ['hourly', 'daily', 'weekly', 'off'],
 };
 
@@ -83,12 +80,16 @@ const hotkey = (v: unknown) =>
     ? null
     : 'must be null or a shortcut like Alt+Shift+Space with Cmd, Ctrl or Alt';
 
+const projectIds = (v: unknown) =>
+  Array.isArray(v) && v.length <= 1000 && v.every((n) => typeof n === 'string' && n !== '') ? null : 'must be a list of project ids';
+
 const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>> = {
-  transparency: (v) => (isInt(v, 0, 100) ? null : 'must be an integer 0..100'),
-  notify_due_time: time,
-  notify_digest_time: time,
+  window_opacity: (v) => (isInt(v, 30, 80) ? null : 'must be an integer 30..80'),
+  notify_reminders_time: time,
+  notify_summary_time: time,
+  notify_reminders_excluded: projectIds,
+  notify_summary_excluded: projectIds,
   hotkey_capture: hotkey,
-  hotkey_popover: hotkey,
   working_days: (v) =>
     Array.isArray(v) && v.length > 0 && v.every((d) => isInt(d, 0, 6)) && new Set(v).size === v.length
       ? null
@@ -108,7 +109,9 @@ export function getSettings(db: DatabaseSync): Settings {
   for (const r of db.prepare('SELECT key, value_json FROM settings').all() as { key: string; value_json: string }[]) {
     if (!(r.key in DEFAULTS)) continue;
     try {
-      out[r.key] = JSON.parse(r.value_json);
+      const v: unknown = JSON.parse(r.value_json);
+      if (r.key !== 'mcp_token') validateSettingsPatch({ [r.key]: v });
+      out[r.key] = v;
     } catch {
     }
   }

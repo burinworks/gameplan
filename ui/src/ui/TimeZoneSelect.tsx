@@ -34,7 +34,7 @@ export function TimeZoneSelect({ value, onChange, label }: { value: string; onCh
           <Icon name="chevronDown" size={12} />
         </span>
       </button>
-      <Popover open={open} onClose={() => (setOpen(false), setQ(''))} anchor={btn} label={label} role="dialog" align="end" gap={6} focus="input" className="gp-tz">
+      <Popover open={open} onClose={() => (setOpen(false), setQ(''))} anchor={btn} label={label} role="dialog" align="end" gap={6} focus="input" className="gp-menu gp-tz">
         <input
           type="search"
           role="searchbox"
