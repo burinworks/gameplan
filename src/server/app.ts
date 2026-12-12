@@ -11,7 +11,7 @@ import { moveDb, optimize, PINNED_MESSAGE, storageInfo, verify } from '../storag
 import { eraseAll } from '../maintenance.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
-import { createAgentToken, decide, deleteAgentToken, listAgentTokens, setRevoked } from '../mcp/tokens.js';
+import { createAgentToken, decide, deleteAgentToken, listAgentTokens, reviveLegacy, setRevoked } from '../mcp/tokens.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
 import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
@@ -154,6 +154,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/api/mcp/connect', (c) => c.json(connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, ensureMcpToken(store))));
   app.post('/api/mcp/token/rotate', (c) => {
+    reviveLegacy(db);
     store.setSettings(YOU, { mcp_token: newToken() });
     return c.json(connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, ensureMcpToken(store)));
   });

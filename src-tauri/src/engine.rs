@@ -113,8 +113,15 @@ pub fn conflict_message(other: &RuntimeInfo, launchd: bool) -> String {
     m
 }
 
-pub fn port_error(stderr_tail: &str, port: u16) -> Option<String> {
+pub fn refused_port(stderr_tail: &str) -> Option<u16> {
+    let rest = stderr_tail.split("cannot listen on 127.0.0.1:").nth(1)?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+pub fn port_error(stderr_tail: &str, fallback: u16) -> Option<String> {
     stderr_tail.contains("the port is already in use").then(|| {
+        let port = refused_port(stderr_tail).unwrap_or(fallback);
         let mut m = format!("Gameplan can't start: port {port} is in use by another app. Quit the app using it, then open Gameplan again.");
         if port != 4747 {
             m.push_str(
@@ -584,6 +591,15 @@ mod tests {
         assert!(m.contains("Fatal process out of memory"));
         assert!(!m.contains("node::Foo"));
         assert!(m.contains("engine.log"));
+    }
+    #[test]
+    fn the_dialog_names_the_port_the_engine_tried_not_the_default() {
+        let tail = "gameplan cannot listen on 127.0.0.1:5123: the port is already in use. Pick another";
+        assert_eq!(refused_port(tail), Some(5123));
+        let m = port_error(tail, 4747).unwrap();
+        assert!(m.contains("port 5123 is in use"), "{m}");
+        assert!(m.contains("GAMEPLAN_PORT=4747"), "{m}");
+        assert_eq!(refused_port("the port is already in use"), None);
     }
     #[test]
     fn other_errors_are_not_port_errors() {

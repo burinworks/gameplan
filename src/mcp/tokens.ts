@@ -38,6 +38,20 @@ export interface AgentToken {
 
 const LEGACY_ID = 'legacy';
 const LEGACY_LABEL = 'Shared token (legacy)';
+const RETIRED_KEY = 'mcp_token_retired';
+
+export type LegacyState = 'absent' | 'unused' | 'active' | 'revoked' | 'retired';
+
+export function legacyState(db: DatabaseSync): LegacyState {
+  if (db.prepare('SELECT 1 FROM settings WHERE key = ?').get(RETIRED_KEY)) return 'retired';
+  if (!getSettings(db).mcp_token) return 'absent';
+  const row = db.prepare('SELECT revoked_at FROM agent_tokens WHERE id = ?').get(LEGACY_ID) as { revoked_at: string | null } | undefined;
+  return !row ? 'unused' : row.revoked_at === null ? 'active' : 'revoked';
+}
+
+export function reviveLegacy(db: DatabaseSync): void {
+  db.prepare('DELETE FROM settings WHERE key = ?').run(RETIRED_KEY);
+}
 
 export function normalizeName(s: string): string {
   return s
@@ -122,7 +136,10 @@ export function deleteAgentToken(db: DatabaseSync, id: string): void {
   try {
     db.prepare('DELETE FROM agent_token_names WHERE token_id = ?').run(id);
     db.prepare('DELETE FROM agent_tokens WHERE id = ?').run(id);
-    if (id === LEGACY_ID) db.prepare("DELETE FROM settings WHERE key = 'mcp_token'").run();
+    if (id === LEGACY_ID) {
+      db.prepare("DELETE FROM settings WHERE key = 'mcp_token'").run();
+      db.prepare("INSERT INTO settings (key, value_json) VALUES (?, 'true') ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").run(RETIRED_KEY);
+    }
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
