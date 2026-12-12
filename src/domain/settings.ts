@@ -18,7 +18,37 @@ export const DEFAULTS = {
   agents_can_archive: false,
   agents_can_create_projects: true,
   port: 4747,
+  mcp_enabled: true,
   mcp_token: null as string | null,
+  start_hidden: true,
+  open_to: 'home',
+  dock_badge: 'inbox',
+  reduce_motion: 'system',
+  window_opacity: 60,
+  bar_labels: 'inside',
+  grid_lines: 'weeks',
+  timeline_zoom: 'week',
+  app_icon: 'default',
+  notify_reminders: true,
+  notify_reminders_time: '09:00',
+  notify_due: 'day',
+  notify_reminders_excluded: [] as string[],
+  notify_summary: false,
+  notify_summary_time: '08:30',
+  notify_summary_excluded: [] as string[],
+  notify_overdue: true,
+  notify_review: true,
+  notify_follow_focus: true,
+  hotkey_capture: 'Alt+Shift+Space' as string | null,
+  working_days: [1, 2, 3, 4, 5] as number[],
+  default_task_days: 1,
+  inbox_clear_days: 0,
+  agent_blocklist: [] as string[],
+  backup_every: 'daily',
+  backup_keep: 30,
+  backup_dir: null as string | null,
+  archive_purge_days: 0,
+  activity_keep_days: 0,
 };
 
 export type Settings = typeof DEFAULTS;
@@ -30,6 +60,48 @@ const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
   date_format: ['system', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY', 'DD.MM.YYYY'],
   time_format: ['system', '24h', '12h'],
   appearance: ['system', 'light', 'dark'],
+  open_to: ['home', 'last', 'inbox'],
+  dock_badge: ['none', 'inbox', 'overdue', 'review'],
+  reduce_motion: ['system', 'on', 'off'],
+  bar_labels: ['inside', 'beside', 'hidden'],
+  grid_lines: ['weeks', 'days'],
+  timeline_zoom: ['day', 'week', 'month'],
+  app_icon: ['default', 'dark', 'accent', 'glass', 'paper', 'sunset', 'aurora', 'neon', 'pixel', 'clay', 'blueprint', 'playbook', 'spectrum'],
+  notify_due: ['day', 'day_before'],
+  backup_every: ['hourly', 'daily', 'weekly', 'off'],
+};
+
+const ACCELERATOR = /^(?:(?:Cmd|Ctrl|Alt|Shift)\+)+(?:[A-Z0-9]|F[1-9]|F1[0-2]|Space|Enter|Tab|Up|Down|Left|Right)$/;
+const isInt = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const oneOf = (...ns: number[]) => (v: unknown) => (ns.includes(v as number) ? null : `must be one of ${ns.join(', ')}`);
+const time = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : 'must be a HH:MM time');
+const hotkey = (v: unknown) =>
+  v === null || (typeof v === 'string' && ACCELERATOR.test(v) && /(^|\+)(Cmd|Ctrl|Alt)\+/.test(v))
+    ? null
+    : 'must be null or a shortcut like Alt+Shift+Space with Cmd, Ctrl or Alt';
+
+const projectIds = (v: unknown) =>
+  Array.isArray(v) && v.length <= 1000 && v.every((n) => typeof n === 'string' && n !== '') ? null : 'must be a list of project ids';
+
+const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>> = {
+  window_opacity: (v) => (isInt(v, 30, 80) ? null : 'must be an integer 30..80'),
+  notify_reminders_time: time,
+  notify_summary_time: time,
+  notify_reminders_excluded: projectIds,
+  notify_summary_excluded: projectIds,
+  hotkey_capture: hotkey,
+  working_days: (v) =>
+    Array.isArray(v) && v.length > 0 && v.every((d) => isInt(d, 0, 6)) && new Set(v).size === v.length
+      ? null
+      : 'must be a non-empty list of unique days 0..6',
+  default_task_days: (v) => (isInt(v, 1, 365) ? null : 'must be an integer 1..365'),
+  inbox_clear_days: oneOf(0, 7, 30),
+  agent_blocklist: (v) =>
+    Array.isArray(v) && v.length <= 200 && v.every((n) => typeof n === 'string' && n.trim() !== '') ? null : 'must be a list of app names',
+  backup_keep: oneOf(10, 30, 100),
+  backup_dir: (v) => (v === null || (typeof v === 'string' && v.startsWith('/') && !v.includes('\0')) ? null : 'must be null or an absolute path'),
+  archive_purge_days: oneOf(0, 90, 365),
+  activity_keep_days: oneOf(0, 90, 30),
 };
 
 export function getSettings(db: DatabaseSync): Settings {
@@ -37,7 +109,9 @@ export function getSettings(db: DatabaseSync): Settings {
   for (const r of db.prepare('SELECT key, value_json FROM settings').all() as { key: string; value_json: string }[]) {
     if (!(r.key in DEFAULTS)) continue;
     try {
-      out[r.key] = JSON.parse(r.value_json);
+      const v: unknown = JSON.parse(r.value_json);
+      if (r.key !== 'mcp_token') validateSettingsPatch({ [r.key]: v });
+      out[r.key] = v;
     } catch {
     }
   }
@@ -51,6 +125,12 @@ export function validateSettingsPatch(patch: Record<string, unknown>): SettingsP
     if (key === 'mcp_token') {
       if (value !== null && (typeof value !== 'string' || !/^\S{16,200}$/.test(value)))
         throw new GameplanError('invalid', 'setting "mcp_token" must be null or 16–200 characters without spaces');
+      continue;
+    }
+    const check = VALIDATORS[key as keyof Settings];
+    if (check) {
+      const err = check(value);
+      if (err) throw new GameplanError('invalid', `setting "${key}" ${err}`);
       continue;
     }
     const def = DEFAULTS[key as keyof Settings];

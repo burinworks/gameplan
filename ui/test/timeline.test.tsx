@@ -500,3 +500,33 @@ describe('Timeline groups (QA round 1)', () => {
     expect(stroke('a>b')).toBe('var(--gp-arrow)');
   });
 });
+
+describe('timeline display settings', () => {
+  it('the today line always shows', () => {
+    setup(rowOf(bar()));
+    expect(document.querySelector('.tl-today-line')).not.toBeNull();
+  });
+
+  it('barLabels=hidden renders no bar text; beside puts it after the bar', () => {
+    const { unmount } = setup(rowOf(bar({ end: '2026-12-20' })), { barLabels: 'hidden' });
+    expect(document.querySelector('[data-label]')).toBeNull();
+    expect(document.querySelector('[data-label-outside]')).toBeNull();
+    unmount();
+    setup(rowOf(bar({ end: '2026-12-20' })), { barLabels: 'beside' });
+    expect(document.querySelector('[data-label]')).toBeNull();
+    expect(document.querySelector('[data-label-outside]')).toHaveTextContent('Draft the spec');
+  });
+
+  it('bars always use their project colour', () => {
+    setup(rowOf(bar({ status: 'done', fill: '#123456' })));
+    expect(el('b1').style.getPropertyValue('--bar-fill')).toBe('#123456');
+  });
+
+  it('gridLines=days draws a line per day at week zoom; weeks draws none', () => {
+    const { unmount } = setup(rowOf(bar()), { gridLines: 'days' });
+    expect(document.querySelectorAll('.tl-dayline').length).toBeGreaterThan(20);
+    unmount();
+    setup(rowOf(bar()), { gridLines: 'weeks' });
+    expect(document.querySelectorAll('.tl-dayline')).toHaveLength(0);
+  });
+});

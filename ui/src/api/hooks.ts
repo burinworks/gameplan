@@ -164,6 +164,16 @@ export const useSearchResults = (s: SearchUrlState) => {
 
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api<PublicSettings>('GET', '/api/settings') });
 
+export type BadgeCounts = { inbox: number; overdue: number; review: number };
+export const useBadge = (enabled = true) => useQuery({ queryKey: ['badge'], queryFn: () => api<BadgeCounts>('GET', '/api/badge'), enabled });
+
+export type BackupItem = { file: string; at: string; bytes: number };
+export const useBackups = () => useQuery({ queryKey: ['backups'], queryFn: () => api<{ dir: string | null; items: BackupItem[] }>('GET', '/api/backups') });
+
+export type VerifyResult = { ok: boolean; first?: string; at: string };
+export type StorageInfo = { dbPath: string; dbBytes: number; backupBytes: number; lastVerify: VerifyResult | null };
+export const useStorage = () => useQuery({ queryKey: ['storage'], queryFn: () => api<StorageInfo>('GET', '/api/storage') });
+
 export const useInfo = () =>
   useQuery({ queryKey: ['info'], queryFn: () => api<{ dbPath: string | null; version: string | null; port: number; configuredPort: number }>('GET', '/api/info') });
 
@@ -186,6 +196,12 @@ export interface AgentClient {
   lastSeen: string;
   calls: number;
 }
+export type TokenName = { name: string; norm: string; status: 'pending' | 'allowed' | 'denied'; firstSeen: string };
+export type AgentToken = { id: string; label: string; legacy: boolean; createdAt: string; revokedAt: string | null; lastUsedAt: string | null; calls: number; names: TokenName[] };
+export const useAgentTokens = () => useQuery({ queryKey: ['agentTokens'], queryFn: () => api<AgentToken[]>('GET', '/api/agents/tokens'), refetchInterval: 3000 });
+export const useCreateAgentToken = () =>
+  useMutation({ mutationFn: (label: string) => api<McpConnect & { id: string; label: string }>('POST', '/api/agents/tokens', { label }), ...mut });
+
 export const useAgents = () => useQuery({ queryKey: ['agents'], queryFn: () => api<AgentClient[]>('GET', '/api/agents') });
 
 export interface DayPlanRow {

@@ -38,3 +38,22 @@ export function exportMarkdown(db: DatabaseSync, slug?: string): string {
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
+
+const CSV_HEADER = ['project', 'milestone', 'title', 'area', 'start', 'end', 'status', 'priority', 'executor'];
+
+function csvCell(v: unknown): string {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function exportCsv(db: DatabaseSync): string {
+  const rows = db
+    .prepare(
+      `SELECT p.name AS project, m.name AS milestone, t.title, a.name AS area, t.start, t."end" AS "end", t.status, t.priority, t.executor
+       FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id LEFT JOIN areas a ON a.id = t.area_id
+       WHERE t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL
+       ORDER BY p.ord, p.rowid, m.ord, m.rowid, t.ord, t.rowid`,
+    )
+    .all() as Record<string, unknown>[];
+  return [CSV_HEADER.join(','), ...rows.map((r) => CSV_HEADER.map((h) => csvCell(r[h])).join(','))].join('\r\n') + '\r\n';
+}

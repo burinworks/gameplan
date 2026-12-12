@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/app.js';
-import { setup } from './helpers.js';
+import { setup, YOU } from './helpers.js';
 
 function api() {
   const s = setup();
@@ -25,6 +25,18 @@ async function seeded() {
 }
 
 describe('http api', () => {
+  it('GET /api/badge counts inbox, overdue and review', async () => {
+    const { call, msId, taskId } = await seeded();
+    expect((await call('GET', '/api/badge')).body).toEqual({ inbox: 0, overdue: 0, review: 0 });
+    await call('POST', '/api/inbox', { text: 'one' });
+    await call('POST', '/api/inbox', { text: 'two' });
+    await call('POST', `/api/milestones/${msId}/tasks`, { title: 'Late', start: '2026-11-18', end: '2026-11-20' });
+    const done = await call('POST', `/api/milestones/${msId}/tasks`, { title: 'Late but done', start: '2026-11-18', end: '2026-11-20' });
+    await call('PATCH', `/api/tasks/${done.body.id}`, { status: 'done' });
+    await call('PATCH', `/api/tasks/${taskId}`, { status: 'review' });
+    expect((await call('GET', '/api/badge')).body).toEqual({ inbox: 2, overdue: 1, review: 1 });
+  });
+
   it('GET /api/info returns the database path and is host-guarded', async () => {
     const s = setup();
     const app = createApp({ store: s.store, db: s.db, clock: s.clock, dbPath: '/data/gp/gameplan.db', version: '9.9.9' });
@@ -135,6 +147,83 @@ describe('http api', () => {
     }
     expect(buf).toContain('event: change');
     expect(buf).toContain('Learn Studio 2');
+    ctrl.abort();
+    await reader.cancel().catch(() => {});
+  });
+});
+
+describe('erase', () => {
+  it('POST /api/erase needs confirm "erase" and backs up first', async () => {
+    const s = setup();
+    s.store.createProject(YOU, { name: 'Gone soon' });
+    s.store.setSettings(YOU, { week_start: 'sun' });
+    let snaps = 0;
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, backups: { last: () => null, now: () => ((snaps += 1), null), list: () => ({ dir: '/b', items: [] }) } });
+    const post = (body: unknown) => app.request('/api/erase', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await post({})).status).toBe(400);
+    expect((await post({ confirm: 'ERASE ' })).status).toBe(400);
+    expect(snaps).toBe(0);
+    expect((await post({ confirm: 'erase' })).status).toBe(200);
+    expect(snaps).toBe(1);
+    expect((s.db.prepare('SELECT COUNT(*) AS n FROM projects').get() as { n: number }).n).toBe(0);
+    expect((s.db.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number }).n).toBe(0);
+    expect(s.db.prepare("SELECT value_json FROM settings WHERE key = 'week_start'").get()).toEqual({ value_json: '"sun"' });
+  });
+});
+
+describe('resync after bulk writes', () => {
+  it('erase, restore and import send event: resync to every open stream', async () => {
+    const s = setup();
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, backups: { last: () => null, now: () => null, list: () => ({ dir: '/b', items: [] }) } });
+    const ctrl = new AbortController();
+    const res = await app.request('/events', { signal: ctrl.signal });
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!buf.includes('event: ready')) buf += dec.decode((await reader.read()).value);
+    expect((await app.request('/api/erase', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: 'erase' }) })).status).toBe(200);
+    const deadline = Date.now() + 2000;
+    while (!buf.includes('event: resync') && Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+    }
+    expect(buf).toContain('event: resync');
+    ctrl.abort();
+    await reader.cancel().catch(() => {});
+  });
+});
+
+describe('notice events', () => {
+  it('streams notices only to clients that ask for them (the popover)', async () => {
+    const s = setup();
+    const subs = new Set<(n: unknown) => void>();
+    const notices = { on: (fn: (n: unknown) => void) => (subs.add(fn), () => void subs.delete(fn)) };
+    const app = createApp({ store: s.store, db: s.db, clock: s.clock, notices: notices as never });
+    const ctrl = new AbortController();
+    const plain = new AbortController();
+    const other = await app.request('/events', { signal: plain.signal });
+    const r0 = other.body!.getReader();
+    let b0 = '';
+    while (!b0.includes('event: ready')) b0 += new TextDecoder().decode((await r0.read()).value);
+    expect(subs.size).toBe(0);
+    plain.abort();
+    await r0.cancel().catch(() => {});
+    const res = await app.request('/events?notices=1', { signal: ctrl.signal });
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!buf.includes('event: ready')) buf += dec.decode((await reader.read()).value);
+    expect(subs.size).toBe(1);
+    subs.forEach((f) => f({ key: 'digest:2026-11-26', title: 'Today', body: '1 due · 0 slipped', path: '/' }));
+    const deadline = Date.now() + 2000;
+    while (!buf.includes('event: notice') && Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+    }
+    expect(buf).toContain('event: notice');
+    expect(buf).toContain('1 due · 0 slipped');
     ctrl.abort();
     await reader.cancel().catch(() => {});
   });

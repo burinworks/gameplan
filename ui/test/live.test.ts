@@ -106,6 +106,15 @@ describe('live sync', () => {
     expect(undoStack.size()).toBe(2);
   });
 
+  it('resync refetches everything at once and empties the undo stack', () => {
+    FakeES.last.emit('change', ev({ kind: 'updated' }));
+    expect(undoStack.size()).toBe(1);
+    spy.mockClear();
+    FakeES.last.emit('resync', '');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(undoStack.size()).toBe(0);
+  });
+
   it('undoLast pops and reverts the event', async () => {
     vi.useRealTimers();
     const fn = mockFetch({ 'POST /api/events/zz/revert': { ok: true } });

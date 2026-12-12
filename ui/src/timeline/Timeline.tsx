@@ -1,3 +1,4 @@
+import { reducedMotion } from '../theme';
 import { type WeekStart } from '../../../src/clock';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -29,7 +30,7 @@ import {
   riskPath,
   ticksFor,
   todayX,
-  weekendCols,
+  offDayCols,
   type TimelineVariant,
   type Zoom,
 } from '../lib/timeline';
@@ -52,7 +53,12 @@ export interface TLBar {
   draggable: boolean;
   pastMark?: string;
   badges?: { priority?: string; executor?: 'manual' | 'ai' | 'together'; important?: boolean };
+  status?: string;
 }
+
+export type BarLabels = 'inside' | 'beside' | 'hidden';
+export type GridLines = 'weeks' | 'days';
+
 
 function badgeChars(b: TLBar['badges']): number {
   if (!b) return 0;
@@ -147,6 +153,9 @@ export interface TimelineProps {
   selectedId?: string;
   empty?: ReactNode;
   initialScrollToToday?: boolean;
+  barLabels?: BarLabels;
+  gridLines?: GridLines;
+  workingDays?: number[];
 }
 
 export interface TimelineHandle {
@@ -157,6 +166,7 @@ export interface TimelineHandle {
 export const groupAnchor = (groupId: string): string => `group:${groupId}`;
 
 const LINK_GAP = LABEL_GAP;
+const DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5];
 const LABEL_W: Record<TimelineVariant, number> = { home: 170, project: 236 };
 const MARK_R = 8;
 
@@ -192,7 +202,9 @@ function BarView({
   onKeyDown,
   onClick,
   onHandleDown,
+  labels = 'inside',
 }: {
+  labels?: BarLabels;
   bar: TLBar;
   x: number;
   w: number;
@@ -212,7 +224,9 @@ function BarView({
 }) {
   const changed = useHighlight(bar.id);
   const pct = pctOf(bar);
-  const fits = labelFits(bar.label, w, pctChars(pct) + badgeChars(bar.badges));
+  const fits = labels === 'inside' && labelFits(bar.label, w, pctChars(pct) + badgeChars(bar.badges));
+  const outside = labels !== 'hidden' && !fits;
+  const tint = { fill: bar.fill, strip: bar.strip };
   const badges = hasBadges(bar.badges) ? <Badges id={bar.id} b={bar.badges} /> : null;
   const showPct = pct !== undefined && pctFits(pct, w);
   const diamond = bar.diamond ?? bar.kind === 'milestone';
@@ -232,7 +246,7 @@ function BarView({
   ]
     .filter(Boolean)
     .join(' ');
-  const style = { left: `${x}px`, width: `${w}px`, '--lane': lane, '--bar-fill': bar.fill, '--bar-strip': bar.strip } as CSSProperties;
+  const style = { left: `${x}px`, width: `${w}px`, '--lane': lane, '--bar-fill': tint.fill, '--bar-strip': tint.strip } as CSSProperties;
   const outsideMax = trackW - (x + w + LINK_GAP) - 4;
   const laneVar = { '--lane': lane } as CSSProperties;
   const title = pct === undefined ? bar.label : `${bar.label} · ${pctText(pct)}`;
@@ -261,6 +275,7 @@ function BarView({
           </span>
         )}
         {fits && badges}
+        {labels === 'hidden' && badges}
         {showPct && (
           <span className="tl-pct num" data-pct>
             {pctText(pct)}
@@ -268,7 +283,7 @@ function BarView({
         )}
         {diamond && <span className="tl-diamond" aria-hidden="true" />}
       </div>
-      {!fits && outsideMax > 24 && (
+      {outside && outsideMax > 24 && (
         <span
           className="tl-label-out"
           data-label-outside
@@ -325,6 +340,9 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
     selectedId,
     empty,
     initialScrollToToday = false,
+    barLabels = 'inside',
+    gridLines = 'weeks',
+    workingDays = DEFAULT_WORKING_DAYS,
   },
   ref,
 ) {
@@ -500,12 +518,21 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
   }, [items, pos, barH]);
 
   const ticks = useMemo(() => ticksFor(zoom, from, to, dayW, weekStart, today), [zoom, from, to, dayW, weekStart, today]);
-  const minors = useMemo(() => (zoom === 'month' ? minorLines(from, to, dayW, weekStart) : []), [zoom, from, to, dayW, weekStart]);
+  const minors = useMemo(() => (zoom === 'month' ? minorLines(from, to, dayW, weekStart) : []), [zoom, from, to, dayW, weekStart, gridLines]);
+  const dayLines = useMemo(() => {
+    if (gridLines !== 'days' || zoom !== 'week') return [];
+    const n = dayIndex(from, to);
+    return Array.from({ length: n + 1 }, (_, i) => i * dayW);
+  }, [gridLines, zoom, from, to, dayW]);
   const selectedRow = useMemo(() => {
     if (!selectedId) return undefined;
     return rows.find((r) => r.bars.some((b) => b.id === selectedId))?.id;
   }, [rows, selectedId]);
-  const weekends = useMemo(() => (showWeekends && zoom !== 'month' ? weekendCols(from, to, dayW) : []), [showWeekends, zoom, from, to, dayW]);
+  const workKey = workingDays.join(',');
+  const weekends = useMemo(
+    () => (showWeekends && zoom !== 'month' ? offDayCols(from, to, dayW, workKey.split(',').map(Number)) : []),
+    [showWeekends, zoom, from, to, dayW, workKey],
+  );
   const tIdx = dayIndex(from, today);
   const showToday = tIdx >= 0 && tIdx <= last;
   const tx = todayX(from, today, dayW);
@@ -522,7 +549,9 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
       const p = pos.get(barId);
       if (!el || !p) return;
       const left = Math.max(0, p.x + p.w / 2 - el.clientWidth / 2);
-      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduce = document.documentElement.dataset.motion
+        ? reducedMotion()
+        : typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
       else el.scrollLeft = left;
       const main = mainRef.current;
@@ -677,10 +706,13 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
               style={{ width: totalW, minHeight: HEADER_H + bodyH }}
             >
               {weekends.map((c) => (
-                <span key={c.x} className="tl-weekend" style={{ left: c.x, width: c.w }} />
+                <span key={c.left} className="tl-weekend" style={{ left: c.left, width: c.width }} />
               ))}
               {minors.map((x) => (
                 <span key={`m${x}`} className="tl-minor" style={{ left: x }} />
+              ))}
+              {dayLines.map((x) => (
+                <span key={`d${x}`} className="tl-dayline" style={{ left: x }} aria-hidden="true" />
               ))}
               <span className="tl-strip" aria-hidden="true" />
               {riskLines.length > 0 && (
@@ -766,6 +798,7 @@ export const Timeline = forwardRef<TimelineHandle, TimelineProps>(function Timel
                           onKeyDown={(ev) => drag.barKeyDown(ev, b.id)}
                           onClick={() => drag.barClick(b.id)}
                           onHandleDown={(ev) => drag.handlePointerDown(ev, b.id)}
+                          labels={barLabels}
                         />
                       );
                     })}

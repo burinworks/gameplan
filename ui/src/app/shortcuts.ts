@@ -40,3 +40,33 @@ export function useShortcut(combo: string, handler: (e: KeyboardEvent) => void, 
     return () => window.removeEventListener('keydown', onKey);
   }, [combo]);
 }
+
+export const KEYS = {
+  search: 'mod+k',
+  newTask: 'mod+n',
+  newProject: 'mod+shift+n',
+  timeline: 'mod+1',
+  list: 'mod+2',
+  updates: 'mod+3',
+  undo: 'mod+z',
+  today: 't',
+  settings: 'mod+,',
+} as const;
+
+export function displayCombo(combo: string): string {
+  const parts = combo.split('+');
+  const key = parts.pop()!;
+  const sym = (m: string) => (m === 'mod' ? '⌘' : m === 'shift' ? '⇧' : m === 'alt' ? '⌥' : m === 'ctrl' ? '⌃' : '');
+  const order = ['ctrl', 'alt', 'shift', 'mod'];
+  return order.filter((m) => parts.includes(m)).map(sym).join('') + key.toUpperCase();
+}
+
+export const APP_SHORTCUTS: { combo: string; label: string; display: string }[] = [
+  { combo: KEYS.search, label: 'Search', display: displayCombo(KEYS.search) },
+  { combo: KEYS.newTask, label: 'New task', display: displayCombo(KEYS.newTask) },
+  { combo: KEYS.newProject, label: 'New project', display: displayCombo(KEYS.newProject) },
+  { combo: KEYS.timeline, label: 'Timeline · List · Updates', display: '⌘1–3' },
+  { combo: KEYS.undo, label: 'Undo', display: displayCombo(KEYS.undo) },
+  { combo: KEYS.today, label: 'Jump to today', display: displayCombo(KEYS.today) },
+  { combo: KEYS.settings, label: 'Settings', display: displayCombo(KEYS.settings) },
+];

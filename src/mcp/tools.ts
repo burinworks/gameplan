@@ -10,6 +10,7 @@ import { search } from '../domain/search.js';
 import { searchAll } from '../domain/search-all.js';
 import { parseWhen } from '../domain/search-params.js';
 import { getSettings } from '../domain/settings.js';
+import { normalizeName } from './tokens.js';
 import { INBOX_MAX } from '../domain/inbox-text.js';
 import type { Store } from '../domain/store.js';
 import { listTemplates } from '../domain/templates.js';
@@ -107,6 +108,8 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   const tool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, fn: (args: z.infer<z.ZodObject<S>>) => unknown) => {
     server.registerTool(name, { description, inputSchema: shape }, (async (args: z.infer<z.ZodObject<S>>) => {
       try {
+        const client = deps.actor().replace(/^ai:/, '');
+        if (getSettings(db).agent_blocklist.some((n) => normalizeName(n) === normalizeName(client))) throw new GameplanError('forbidden', 'This app is blocked in Gameplan settings');
         touch();
         const out = fn(args);
         return { content: [{ type: 'text' as const, text: JSON.stringify(out ?? { ok: true }) }] };
