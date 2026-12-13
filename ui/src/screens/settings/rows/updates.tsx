@@ -12,10 +12,10 @@ function UpdateLine() {
 function UpdateButton() {
   const b = useBuildInfo();
   const u = useUpdateState();
-  if (u.state === 'ready') return <Button variant="primary" label={`Restart ${b.name}`} onClick={() => void native.restartToUpdate()} />;
+  if (u.state === 'ready') return <Button variant="primary" label="Restart" onClick={() => void native.restartToUpdate()} />;
   if (u.state === 'available') return <Button variant="primary" label={`Install ${u.version}`} onClick={() => void native.checkForUpdates(true)} />;
   const busy = u.state === 'checking' || u.state === 'installing';
-  return <Button variant="secondary" label="Check for Updates…" disabled={busy || !b.updates} onClick={() => void native.checkForUpdates(false)} />;
+  return <Button variant="secondary" label="Check Now" disabled={busy || !b.updates} onClick={() => void native.checkForUpdates(false)} />;
 }
 
 export const updatesRows: RowDef[] = [
@@ -38,7 +38,8 @@ export const updatesRows: RowDef[] = [
     keywords: ['beta', 'early', 'preview', 'update'],
     icon: 'sparkle',
     tile: '#B66AD0',
-    sub: () => 'Get new features early. Leaving keeps you on the beta until a newer stable version ships.',
+    sub: () => 'Get new features early',
+    tooltip: 'Leaving keeps you on the beta until a newer stable version ships.',
     useDisabled: useNoUpdates,
     render: ({ s, save }) => (
       <Toggle label="Join the beta program" checked={s.beta_updates} onChange={(v) => void save({ beta_updates: v }, () => void native.checkForUpdates(false))} />

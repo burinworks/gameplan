@@ -135,7 +135,7 @@ describe('Updates', () => {
     openSheet('general');
     expect(await screen.findByRole('region', { name: 'Updates' })).toBeInTheDocument();
     await waitFor(async () => expect(await findRow('Automatically install updates')).not.toHaveAttribute('aria-disabled'));
-    expect(await findRow('Join the beta program')).toHaveTextContent('Leaving keeps you on the beta until a newer stable version ships.');
+    expect(await findRow('Join the beta program')).toHaveTextContent('Get new features early');
   });
 
   it('Join the beta program saves and checks again at once', async () => {
@@ -153,7 +153,7 @@ describe('Updates', () => {
 
   it('Check for Updates checks without installing', async () => {
     openSheet('general');
-    await userEvent.click(within(await findRow('Software update')).getByRole('button', { name: 'Check for Updates…' }));
+    await userEvent.click(within(await findRow('Software update')).getByRole('button', { name: 'Check Now' }));
     expect(bridge.checkForUpdates).toHaveBeenCalledWith(false);
   });
 
@@ -161,7 +161,7 @@ describe('Updates', () => {
     setShell({}, { state: 'available', version: '0.5.1' });
     openSheet('general');
     const row = await findRow('Software update');
-    expect(await within(row).findByText('Version 0.5.0 (build 214) · 0.5.1 is available')).toBeInTheDocument();
+    expect(await within(row).findByText('0.5.1 is available')).toBeInTheDocument();
     await userEvent.click(within(row).getByRole('button', { name: 'Install 0.5.1' }));
     expect(bridge.checkForUpdates).toHaveBeenCalledWith(true);
   });
@@ -170,7 +170,7 @@ describe('Updates', () => {
     setShell({}, { state: 'ready', version: '0.5.1' });
     openSheet('general');
     const row = await findRow('Software update');
-    await userEvent.click(await within(row).findByRole('button', { name: 'Restart Gameplan' }));
+    await userEvent.click(await within(row).findByRole('button', { name: 'Restart' }));
     expect(bridge.restartToUpdate).toHaveBeenCalled();
   });
 
@@ -179,6 +179,6 @@ describe('Updates', () => {
     openSheet('general');
     await waitFor(async () => expect(await findRow('Join the beta program')).toHaveAttribute('aria-disabled', 'true'));
     expect(await findRow('Automatically install updates')).toHaveAttribute('aria-disabled', 'true');
-    expect(await findRow('Software update')).toHaveTextContent("This build doesn't update itself. Install a newer build to update it.");
+    expect(await findRow('Software update')).toHaveTextContent('Only release builds update themselves');
   });
 });

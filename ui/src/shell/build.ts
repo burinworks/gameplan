@@ -31,23 +31,22 @@ export function useUpdateState(): UpdateState {
 }
 
 export function updateLine(b: BuildInfo, u: UpdateState): string {
-  const version = `Version ${b.fullVersion}`;
   switch (u.state) {
     case 'off':
-      return "This build doesn't update itself. Install a newer build to update it.";
+      return 'Only release builds update themselves';
     case 'checking':
-      return `${version} · Checking…`;
+      return 'Checking…';
     case 'upToDate':
-      return `${version} · Up to date`;
+      return `Version ${b.version} · Up to date`;
     case 'available':
-      return `${version} · ${u.version} is available`;
+      return `${u.version} is available`;
     case 'installing':
-      return `${version} · Installing ${u.version}…`;
+      return `Installing ${u.version}…`;
     case 'ready':
-      return `${u.version} is installed. Restart ${b.name} to use it.`;
+      return `${u.version} is ready. Restart to use it`;
     case 'failed':
-      return `${version} · Couldn't check: ${u.message}`;
+      return "Couldn't check for updates";
     default:
-      return version;
+      return `Version ${b.version}`;
   }
 }
