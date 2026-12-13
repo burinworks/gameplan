@@ -76,7 +76,7 @@ function Tools({ name }: { name: string }) {
   const [asking, setAsking] = useState(false);
   return (
     <section className="gp-about__tools" aria-label="Tools">
-      <Button variant="secondary" className="gp-btn--danger" label={`Uninstall ${name}…`} onClick={() => setAsking(true)} />
+      <Button variant="primary" className="gp-btn--danger" label={`Uninstall ${name}…`} onClick={() => setAsking(true)} />
       {asking && <UninstallSheet name={name} onClose={() => setAsking(false)} />}
     </section>
   );
