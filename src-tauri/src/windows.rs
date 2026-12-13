@@ -17,6 +17,14 @@ pub fn opens_outside(url: &str) -> bool {
     ["http://", "https://", "mailto:"].iter().any(|p| url.starts_with(p))
 }
 
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    if !opens_outside(&url) {
+        return Err("only http, https and mailto links open outside".into());
+    }
+    std::process::Command::new("open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn open_outside(url: &tauri::Url) {
     if opens_outside(url.as_str()) {
         let _ = std::process::Command::new("open").arg(url.as_str()).status();

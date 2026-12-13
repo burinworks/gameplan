@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useSettings } from '../../../api/hooks';
 import { REPO_URL, useBuildInfo } from '../../../shell/build';
-import { native } from '../../../shell/native';
+import { isTauri, native } from '../../../shell/native';
 import type { AppIconKind } from '../../../shell/appIcon';
 import { Button, Checkbox, Sheet } from '../../../ui';
 import { IconTile } from '../rows/appearance';
@@ -21,6 +21,24 @@ const SUPPORT: Item[] = [
 
 const LEGAL: Item[] = [{ label: 'Privacy' }, { label: 'License', href: `${REPO_URL}/blob/main/LICENSE` }, { label: 'Acknowledgements' }];
 
+function Out({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  return (
+    <a
+      className={className}
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => {
+        if (!isTauri()) return;
+        e.preventDefault();
+        void native.openUrl(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 const revealAfter = () => 5 + Math.floor(Math.random() * 5);
 
 function Links({ label, items }: { label: string; items: Item[] }) {
@@ -29,9 +47,9 @@ function Links({ label, items }: { label: string; items: Item[] }) {
       {items.map((it) =>
         it.href ? (
           <li key={it.label}>
-            <a className="gp-about__link" href={it.href} target="_blank" rel="noreferrer">
+            <Out className="gp-about__link" href={it.href}>
               {it.label}
-            </a>
+            </Out>
           </li>
         ) : (
           <li key={it.label} className="gp-about__missing" data-missing="" title="Not set up yet">
@@ -109,9 +127,7 @@ export function AboutPage() {
       </p>
       <p className="gp-about__line">
         Local-first game plan for projects, milestones, tasks and to-dos, with an MCP server for AI agents. Made by{' '}
-        <a href={AUTHOR.url} target="_blank" rel="noreferrer">
-          {AUTHOR.name}
-        </a>
+        <Out href={AUTHOR.url}>{AUTHOR.name}</Out>
       </p>
       <Links label="Support" items={SUPPORT} />
       <Links label="Legal" items={LEGAL} />

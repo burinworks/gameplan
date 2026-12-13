@@ -182,3 +182,21 @@ describe('Updates', () => {
     expect(await findRow('Software update')).toHaveTextContent('Only release builds update themselves');
   });
 });
+
+describe('About links in the app', () => {
+  it('open in the browser through the shell', async () => {
+    document.documentElement.dataset.shell = 'tauri';
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    const openUrl = vi.fn(async (_u: string) => undefined);
+    const { native } = await import('../src/shell/native');
+    native.openUrl = openUrl;
+    try {
+      openSheet('about');
+      await userEvent.click(await screen.findByRole('link', { name: 'GitHub' }));
+      expect(openUrl).toHaveBeenCalledWith('https://github.com/burinworks/gameplan');
+    } finally {
+      delete document.documentElement.dataset.shell;
+      delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+    }
+  });
+});

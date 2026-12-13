@@ -73,6 +73,7 @@ export const native = {
   updateState: async (): Promise<UpdateState> => (await invokeValue<UpdateState>('update_state')) ?? { state: 'off' },
   checkForUpdates: (install: boolean): Promise<void> => call('check_for_updates', { install }),
   restartToUpdate: (): Promise<void> => call('restart_to_update'),
+  openUrl: (url: string): Promise<void> => call('open_url', { url }),
   uninstall: (deleteData: boolean): Promise<void> => call('uninstall', { deleteData }),
 };
 
