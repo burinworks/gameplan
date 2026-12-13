@@ -4,7 +4,7 @@ import { setErrorLine } from '../src/api/hooks';
 import { Toaster } from '../src/ui/Toaster';
 import { Undo } from '../src/ui/Undo';
 import { MOTION } from '../src/ui/motion';
-import { TOAST_MS, dismissToast, toast, useToasts } from '../src/ui/toast';
+import { TOAST_MS, dismissToast, pauseToasts, resetToasts, resumeToasts, toast, useToasts } from '../src/ui/toast';
 
 describe('toasts', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -118,5 +118,24 @@ describe('toasts', () => {
     expect(list[0]!.leaving).toBe(false);
     act(() => vi.advanceTimersByTime(MOTION.d2 * 2));
     expect(screen.getByText('Saved').closest('.gp-toast')).toHaveAttribute('data-state', 'open');
+  });
+});
+
+describe('toast life', () => {
+  it('a toast shown while the stack is held starts its clock on release', () => {
+    vi.useFakeTimers();
+    resetToasts();
+    pauseToasts();
+    const expired = vi.fn();
+    toast({ message: 'Saved', onExpire: expired });
+    vi.advanceTimersByTime(TOAST_MS * 2);
+    expect(expired).not.toHaveBeenCalled();
+    resumeToasts();
+    vi.advanceTimersByTime(TOAST_MS - 1);
+    expect(expired).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(expired).toHaveBeenCalledTimes(1);
+    resetToasts();
+    vi.useRealTimers();
   });
 });

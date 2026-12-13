@@ -46,7 +46,11 @@ fn main() {
                     if let Err(err) = windows::create_popover(&handle, e.port) {
                         eprintln!("gameplan: menu bar popover: {err}");
                     }
-                    let start_hidden = commands::reconcile(&handle, e.port).map_or(true, |s| s.start_hidden);
+                    let mirrored = commands::reconcile(&handle, e.port);
+                    if mirrored.is_none() {
+                        commands::resync(&handle, e.port);
+                    }
+                    let start_hidden = mirrored.map_or(true, |s| s.start_hidden);
                     let has_tray = handle.tray_by_id(gameplan_lib::tray::TRAY).is_some();
                     if commands::show_main_at_start(at_login, start_hidden, has_tray) {
                         windows::show_main(&handle, e.port, None);

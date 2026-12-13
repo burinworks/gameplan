@@ -94,7 +94,10 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let (win, fresh) = match app.get_webview_window(MAIN) {
         Some(w) => (w, false),
         None => match create_main(app, port, path) {
-            Ok(w) => (w, true),
+            Ok(w) => {
+                app.state::<crate::engine::Engine>().window_opened();
+                (w, true)
+            }
             Err(e) => {
                 eprintln!("gameplan: could not open the main window: {e}");
                 sync_presence(app);
@@ -105,6 +108,7 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let _ = win.unminimize();
     let _ = win.show();
     let _ = win.set_focus();
+    crate::hotkeys::retry_taken(app);
     if let (Some(p), false) = (path, fresh) {
         let _ = win.emit_to(MAIN, "gp://navigate", p.to_string());
     }

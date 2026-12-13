@@ -82,6 +82,10 @@ pub fn after_exit(supervised: bool, failures: u32) -> AfterExit {
     }
 }
 
+pub fn reload_after_ready(supervised: bool, moved: bool, stale: bool) -> bool {
+    !supervised && (moved || stale)
+}
+
 pub fn keeps_stopping(stderr_tail: &str) -> String {
     let reason: Vec<&str> = stderr_tail
         .lines()
@@ -163,6 +167,7 @@ struct State {
     port: u16,
     attempts: u64,
     failures: VecDeque<Instant>,
+    stale: bool,
 }
 
 impl State {
@@ -186,6 +191,13 @@ impl Engine {
 
     pub fn phase(&self) -> Phase {
         self.inner.lock().unwrap().phase
+    }
+
+    pub fn window_opened(&self) {
+        let mut st = self.inner.lock().unwrap();
+        if !matches!(st.phase, Phase::Running { .. }) {
+            st.stale = true;
+        }
     }
 }
 
@@ -332,6 +344,7 @@ fn spawn(app: &AppHandle, from: Phase, ready: Option<mpsc::Sender<Ready>>) -> Re
         let mut tail: VecDeque<String> = VecDeque::new();
         let mut ready = ready;
         let mut up = false;
+        let supervised = ready.is_some();
         while let Some(ev) = rx.recv().await {
             match ev {
                 CommandEvent::Stdout(b) => {
@@ -340,7 +353,7 @@ fn spawn(app: &AppHandle, from: Phase, ready: Option<mpsc::Sender<Ready>>) -> Re
                     if !up {
                         if let Some(info) = parse_ready(&line) {
                             up = true;
-                            on_ready(&app, pid, &info);
+                            on_ready(&app, pid, &info, supervised);
                             if let Some(tx) = ready.take() {
                                 let _ = tx.send(Ready::Up(info));
                             }
@@ -367,17 +380,22 @@ fn spawn(app: &AppHandle, from: Phase, ready: Option<mpsc::Sender<Ready>>) -> Re
     Ok(())
 }
 
-fn on_ready(app: &AppHandle, pid: u32, info: &RuntimeInfo) {
+fn on_ready(app: &AppHandle, pid: u32, info: &RuntimeInfo, supervised: bool) {
     let engine = app.state::<Engine>();
     let mut st = engine.inner.lock().unwrap();
     if st.phase == (Phase::Starting { pid }) {
         st.go(Phase::Running { pid });
     }
     let moved = st.port != 0 && st.port != info.port;
+    let reload = reload_after_ready(supervised, moved, st.stale);
     st.port = info.port;
+    st.stale = false;
     drop(st);
-    if moved {
+    if reload {
         windows::retarget(app, info.port);
+    }
+    if !supervised {
+        crate::commands::resync(app, info.port);
     }
 }
 
@@ -498,6 +516,14 @@ pub fn restart(app: &AppHandle) -> Result<u16, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_opened_while_the_engine_was_down_is_reloaded_when_it_is_back() {
+        assert!(reload_after_ready(false, false, true));
+        assert!(reload_after_ready(false, true, false));
+        assert!(!reload_after_ready(false, false, false));
+        assert!(!reload_after_ready(true, true, true));
+    }
 
     #[test]
     fn only_the_current_child_exit_counts() {

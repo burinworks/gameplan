@@ -105,11 +105,17 @@ pub fn set_dock_badge(app: AppHandle, count: Option<i64>) {
     }
 }
 
-pub fn reconcile(app: &AppHandle, port: u16) -> Option<ShellSettings> {
-    let Some(s) = reconcile_plan(engine::get_json(port, "/api/settings").as_deref()) else {
-        let _ = tray::set_visible(app, true);
-        return None;
-    };
+pub const MIRROR_TRIES: u32 = 5;
+
+pub fn mirror_retry(tries: u32) -> Option<std::time::Duration> {
+    (tries < MIRROR_TRIES).then(|| std::time::Duration::from_secs(u64::from(tries.max(1))))
+}
+
+fn read_settings(port: u16) -> Option<ShellSettings> {
+    reconcile_plan(engine::get_json(port, "/api/settings").as_deref())
+}
+
+fn apply_settings(app: &AppHandle, s: &ShellSettings) {
     if let Err(e) = apply_login_item(app, s.open_at_login) {
         eprintln!("gameplan: login item: {e}");
     }
@@ -119,7 +125,41 @@ pub fn reconcile(app: &AppHandle, port: u16) -> Option<ShellSettings> {
     for (slot, err) in crate::hotkeys::apply(app, s.hotkey_capture.as_deref()) {
         eprintln!("gameplan: global shortcut {slot}: {err}");
     }
+}
+
+pub fn reconcile(app: &AppHandle, port: u16) -> Option<ShellSettings> {
+    let Some(s) = read_settings(port) else {
+        let _ = tray::set_visible(app, true);
+        return None;
+    };
+    apply_settings(app, &s);
     Some(s)
+}
+
+pub fn resync(app: &AppHandle, port: u16) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut tries = 0;
+        let settings = loop {
+            tries += 1;
+            if let Some(s) = read_settings(port) {
+                break Some(s);
+            }
+            match mirror_retry(tries) {
+                Some(wait) => std::thread::sleep(wait),
+                None => break None,
+            }
+        };
+        let Some(s) = settings else {
+            eprintln!("gameplan: settings not read after {tries} tries");
+            return;
+        };
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            apply_settings(&handle, &s);
+            windows::sync_presence(&handle);
+        });
+    });
 }
 
 #[cfg(test)]
@@ -135,6 +175,12 @@ mod tests {
     fn no_answer_from_the_engine_changes_nothing() {
         assert_eq!(reconcile_plan(None), None);
         assert_eq!(reconcile_plan(Some(r#"{"open_at_login":false}"#)), Some(ShellSettings { open_at_login: false, menu_bar_icon: true, start_hidden: true, hotkey_capture: None }));
+    }
+    #[test]
+    fn settings_the_engine_did_not_answer_are_read_again_five_times() {
+        assert_eq!(mirror_retry(1), Some(std::time::Duration::from_secs(1)));
+        assert_eq!(mirror_retry(4), Some(std::time::Duration::from_secs(4)));
+        assert_eq!(mirror_retry(MIRROR_TRIES), None);
     }
     #[test]
     fn hidden_only_for_login_launch_with_tray_and_setting_on() {
