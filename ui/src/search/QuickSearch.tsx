@@ -50,6 +50,10 @@ export function openSearchHit(hit: SearchHit, navigate: (to: string) => void): v
 
 type Option = { kind: 'hit'; hit: SearchHit } | { kind: 'all' } | { kind: 'recent'; q: string };
 
+export type SearchMode = 'button' | 'dropdown' | 'page';
+
+export const searchMode = (open: boolean, onPage: boolean): SearchMode => (onPage ? 'page' : open ? 'dropdown' : 'button');
+
 export function SearchControl() {
   const [loc, navigate] = useLocation();
   const urlSearch = useUrlSearch();
@@ -70,8 +74,19 @@ export function SearchControl() {
   const pushed = useRef<string | null>(null);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const listId = useId();
-  const shown = open || onPage;
-  const dropdown = open && !onPage;
+  const mode = searchMode(open, onPage);
+  const shown = mode !== 'button';
+  const dropdown = mode === 'dropdown';
+
+  useEffect(() => {
+    if (mode === 'page') setOpen(false);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!shown) return;
+    clearTimeout(tipTimer.current);
+    setTip(false);
+  }, [shown]);
 
   useEffect(() => {
     if (onPage && pageQ !== pushed.current) setText(pageQ);
@@ -79,14 +94,14 @@ export function SearchControl() {
 
   useEffect(() => {
     const f = () => {
-      if (!open) returnTo.current = document.activeElement as HTMLElement | null;
-      setOpen(true);
+      if (mode === 'button') returnTo.current = document.activeElement as HTMLElement | null;
+      if (mode !== 'page') setOpen(true);
       requestAnimationFrame(() => input.current?.focus());
       input.current?.focus();
     };
     openers.add(f);
     return () => void openers.delete(f);
-  }, [open]);
+  }, [mode]);
 
   useEffect(() => {
     const t = setTimeout(() => setDq(text.trim()), QUICK_DEBOUNCE_MS);
@@ -175,7 +190,7 @@ export function SearchControl() {
       if (options.length) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (e.metaKey || e.ctrlKey) goResults();
+      if (e.metaKey || e.ctrlKey || (typed && dq !== text.trim())) goResults();
       else choose(options[active]);
     }
   };

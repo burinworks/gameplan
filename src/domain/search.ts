@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { inboxTitle } from './inbox-text.js';
-import type { SearchType } from './types.js';
+import { taskPhase, type TaskPhase } from './lifecycle.js';
+import type { SearchType, TaskStatus } from './types.js';
+
+const TASK_BUCKET: Record<TaskPhase, 'open' | 'review' | 'done'> = { open: 'open', review: 'review', closed: 'done' };
 
 export interface SearchHit {
   type: SearchType;
@@ -123,7 +126,7 @@ export function bucket(r: SearchRow): 'open' | 'review' | 'done' {
   switch (r.type) {
     case 'task':
     case 'attachment':
-      return r.task_status === 'review' ? 'review' : r.task_status === 'done' || r.task_status === 'cancelled' ? 'done' : 'open';
+      return TASK_BUCKET[taskPhase(r.task_status as TaskStatus)];
     case 'todo':
       return r.done ? 'done' : 'open';
     case 'milestone':

@@ -20,6 +20,7 @@ Gameplan holds the user's plan of record: **Projects › Milestones › Tasks �
 - Dates are `YYYY-MM-DD`, calendar days, `end` inclusive. Give `start` and `end` together or not at all (undated tasks are fine while planning).
 - Dependencies are finish-to-start: "A depends on B" means B must end before A starts. A task can also wait for a whole milestone.
 - Task `status` is `todo`, `doing`, `review` (waiting for the user), `done` or `cancelled`. `executor` is `manual`, `ai` or `together`.
+- Task status also moves on its own: ticking a to-do starts a `todo` task, ticking the last one finishes it (to `review` for you), and unticking or adding a to-do on a `done` or `review` task reopens it to `doing`. A `cancelled` task never moves by itself. The full table is in [state-machines.md](state-machines.md).
 - `health` is `on_track`, `late` (with days), `conflict` (starts before a dependency ends, or ends after its milestone's due), `unscheduled`, `review` or `done`.
 - New projects can start from a template (`list_templates`, then `create_project` with `template` and `start_date`).
 - To-dos are free-order: they can be done in any order, and a to-do added without `after` waits for nothing. To-do `state` is `open` (can be done), `locked` (waits for a to-do in its `after` that is still open), `next` (it had to wait and every to-do in its `after` is now done) or `done`.

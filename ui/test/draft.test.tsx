@@ -84,4 +84,21 @@ describe('useDraft', () => {
     fireEvent.blur(input);
     await waitFor(() => expect(input.value).toBe('one'));
   });
+
+  it('keeps what was typed after Enter when that save is refused', async () => {
+    let refuse: (e: Error) => void = () => {};
+    const save = vi.fn(() => new Promise<void>((_, reject) => (refuse = reject)));
+    render(<Field server="one" save={save} />);
+    const input = screen.getByLabelText('f') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'abc' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.change(input, { target: { value: 'abcd' } });
+    refuse(new Error('refused'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(input.value).toBe('abcd');
+    fireEvent.blur(input);
+    expect(save).toHaveBeenLastCalledWith('abcd');
+  });
 });

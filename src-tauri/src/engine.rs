@@ -28,6 +28,64 @@ pub fn next_backoff(failures: u32) -> Option<Duration> {
     Some(Duration::from_secs(secs.min(30)))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Phase {
+    #[default]
+    Idle,
+    Starting {
+        pid: u32,
+    },
+    Running {
+        pid: u32,
+    },
+    Backoff {
+        attempt: u64,
+    },
+    Stopping,
+    Dead,
+}
+
+impl Phase {
+    pub fn name(self) -> &'static str {
+        match self {
+            Phase::Idle => "idle",
+            Phase::Starting { .. } => "starting",
+            Phase::Running { .. } => "running",
+            Phase::Backoff { .. } => "backoff",
+            Phase::Stopping => "stopping",
+            Phase::Dead => "dead",
+        }
+    }
+
+    pub fn may_become(self, next: Phase) -> bool {
+        match (self, next) {
+            (Phase::Idle | Phase::Backoff { .. }, Phase::Starting { .. }) => true,
+            (Phase::Starting { pid }, Phase::Running { pid: up }) => pid == up,
+            (Phase::Starting { .. } | Phase::Running { .. }, Phase::Backoff { .. } | Phase::Dead) => true,
+            (Phase::Stopping, Phase::Idle) => true,
+            (_, Phase::Stopping) => true,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum AfterExit {
+    Retry(Duration),
+    GiveUp,
+}
+
+pub fn after_exit(supervised: bool, failures: u32) -> AfterExit {
+    match next_backoff(failures) {
+        Some(wait) if !supervised => AfterExit::Retry(wait),
+        _ => AfterExit::GiveUp,
+    }
+}
+
+pub fn reload_after_ready(supervised: bool, moved: bool, stale: bool) -> bool {
+    !supervised && (moved || stale)
+}
+
 pub fn keeps_stopping(stderr_tail: &str) -> String {
     let reason: Vec<&str> = stderr_tail
         .lines()
@@ -59,8 +117,15 @@ pub fn conflict_message(other: &RuntimeInfo, launchd: bool) -> String {
     m
 }
 
-pub fn port_error(stderr_tail: &str, port: u16) -> Option<String> {
+pub fn refused_port(stderr_tail: &str) -> Option<u16> {
+    let rest = stderr_tail.split("cannot listen on 127.0.0.1:").nth(1)?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+pub fn port_error(stderr_tail: &str, fallback: u16) -> Option<String> {
     stderr_tail.contains("the port is already in use").then(|| {
+        let port = refused_port(stderr_tail).unwrap_or(fallback);
         let mut m = format!("Gameplan can't start: port {port} is in use by another app. Quit the app using it, then open Gameplan again.");
         if port != 4747 {
             m.push_str(
@@ -97,15 +162,42 @@ pub struct Engine {
 
 #[derive(Default)]
 struct State {
+    phase: Phase,
     child: Option<CommandChild>,
     port: u16,
-    quitting: bool,
+    attempts: u64,
     failures: VecDeque<Instant>,
+    stale: bool,
+}
+
+impl State {
+    fn go(&mut self, next: Phase) -> bool {
+        if !self.phase.may_become(next) {
+            append_log(&format!("[shell] engine: refused {} → {}", self.phase.name(), next.name()));
+            return false;
+        }
+        if self.phase.name() != next.name() {
+            append_log(&format!("[shell] engine: {} → {}", self.phase.name(), next.name()));
+        }
+        self.phase = next;
+        true
+    }
 }
 
 impl Engine {
     pub fn port(&self) -> u16 {
         self.inner.lock().unwrap().port
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.inner.lock().unwrap().phase
+    }
+
+    pub fn window_opened(&self) {
+        let mut st = self.inner.lock().unwrap();
+        if !matches!(st.phase, Phase::Running { .. }) {
+            st.stale = true;
+        }
     }
 }
 
@@ -226,7 +318,7 @@ enum Ready {
     Failed(String),
 }
 
-fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), String> {
+fn spawn(app: &AppHandle, from: Phase, ready: Option<mpsc::Sender<Ready>>) -> Result<(), String> {
     let ui = app.path().resource_dir().map_err(|e| e.to_string())?.join("ui");
     let mut cmd = app.shell().sidecar("gameplan-engine").map_err(|e| e.to_string())?.env("GAMEPLAN_UI", ui).env("GAMEPLAN_STDIN_LIFELINE", "1");
     for key in ["GAMEPLAN_DB", "GAMEPLAN_PORT"] {
@@ -240,7 +332,7 @@ fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), Stri
     {
         let engine = app.state::<Engine>();
         let mut st = engine.inner.lock().unwrap();
-        if st.quitting {
+        if st.phase != from || !st.go(Phase::Starting { pid }) {
             drop(st);
             let _ = child.kill();
             return Ok(());
@@ -252,6 +344,7 @@ fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), Stri
         let mut tail: VecDeque<String> = VecDeque::new();
         let mut ready = ready;
         let mut up = false;
+        let supervised = ready.is_some();
         while let Some(ev) = rx.recv().await {
             match ev {
                 CommandEvent::Stdout(b) => {
@@ -260,7 +353,7 @@ fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), Stri
                     if !up {
                         if let Some(info) = parse_ready(&line) {
                             up = true;
-                            on_ready(&app, &info);
+                            on_ready(&app, pid, &info, supervised);
                             if let Some(tx) = ready.take() {
                                 let _ = tx.send(Ready::Up(info));
                             }
@@ -287,14 +380,22 @@ fn spawn(app: &AppHandle, ready: Option<mpsc::Sender<Ready>>) -> Result<(), Stri
     Ok(())
 }
 
-fn on_ready(app: &AppHandle, info: &RuntimeInfo) {
+fn on_ready(app: &AppHandle, pid: u32, info: &RuntimeInfo, supervised: bool) {
     let engine = app.state::<Engine>();
     let mut st = engine.inner.lock().unwrap();
+    if st.phase == (Phase::Starting { pid }) {
+        st.go(Phase::Running { pid });
+    }
     let moved = st.port != 0 && st.port != info.port;
+    let reload = reload_after_ready(supervised, moved, st.stale);
     st.port = info.port;
+    st.stale = false;
     drop(st);
-    if moved {
+    if reload {
         windows::retarget(app, info.port);
+    }
+    if !supervised {
+        crate::commands::resync(app, info.port);
     }
 }
 
@@ -309,17 +410,20 @@ fn on_exit(app: &AppHandle, pid: u32, tail: String, ready: Option<mpsc::Sender<R
         return;
     }
     st.child = None;
-    if st.quitting {
+    if st.phase == Phase::Stopping {
         return;
     }
     let port = if st.port != 0 { st.port } else { requested_port() };
     let fail = |msg: String| match &ready {
         Some(tx) => {
-            let _ = tx.send(Ready::Failed(msg));
+            if let Err(mpsc::SendError(Ready::Failed(msg))) = tx.send(Ready::Failed(msg)) {
+                fatal(app, &msg);
+            }
         }
         None => fatal(app, &msg),
     };
     if let Some(msg) = port_error(&tail, port) {
+        st.go(Phase::Dead);
         drop(st);
         return fail(msg);
     }
@@ -329,21 +433,28 @@ fn on_exit(app: &AppHandle, pid: u32, tail: String, ready: Option<mpsc::Sender<R
         st.failures.pop_front();
     }
     let count = st.failures.len() as u32;
-    drop(st);
-    match next_backoff(count) {
-        Some(wait) if ready.is_none() => {
+    match after_exit(ready.is_some(), count) {
+        AfterExit::Retry(wait) => {
+            st.attempts += 1;
+            let waiting = Phase::Backoff { attempt: st.attempts };
+            st.go(waiting);
+            drop(st);
             let app = app.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(wait);
-                if app.state::<Engine>().inner.lock().unwrap().quitting {
+                if app.state::<Engine>().phase() != waiting {
                     return;
                 }
-                if let Err(e) = spawn(&app, None) {
+                if let Err(e) = spawn(&app, waiting, None) {
                     fatal(&app, &e);
                 }
             });
         }
-        _ => fail(keeps_stopping(&tail)),
+        AfterExit::GiveUp => {
+            st.go(Phase::Dead);
+            drop(st);
+            fail(keeps_stopping(&tail));
+        }
     }
 }
 
@@ -356,7 +467,7 @@ pub fn start(app: &AppHandle) -> Result<EngineHandle, String> {
         return Err(msg);
     }
     let (tx, rx) = mpsc::channel();
-    spawn(app, Some(tx))?;
+    spawn(app, Phase::Idle, Some(tx))?;
     match rx.recv_timeout(READY_TIMEOUT) {
         Ok(Ready::Up(info)) => Ok(EngineHandle { port: info.port, pid: info.pid }),
         Ok(Ready::Failed(msg)) => Err(msg),
@@ -371,7 +482,7 @@ pub fn stop(app: &AppHandle) {
     let engine = app.state::<Engine>();
     let child = {
         let mut st = engine.inner.lock().unwrap();
-        st.quitting = true;
+        st.go(Phase::Stopping);
         st.child.take()
     };
     let Some(child) = child else { return };
@@ -389,9 +500,9 @@ pub fn stop(app: &AppHandle) {
 
 pub fn restart(app: &AppHandle) -> Result<u16, String> {
     stop(app);
-    app.state::<Engine>().inner.lock().unwrap().quitting = false;
+    app.state::<Engine>().inner.lock().unwrap().go(Phase::Idle);
     let (tx, rx) = mpsc::channel();
-    spawn(app, Some(tx))?;
+    spawn(app, Phase::Idle, Some(tx))?;
     match rx.recv_timeout(READY_TIMEOUT) {
         Ok(Ready::Up(info)) => {
             windows::retarget(app, info.port);
@@ -407,10 +518,52 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_window_opened_while_the_engine_was_down_is_reloaded_when_it_is_back() {
+        assert!(reload_after_ready(false, false, true));
+        assert!(reload_after_ready(false, true, false));
+        assert!(!reload_after_ready(false, false, false));
+        assert!(!reload_after_ready(true, true, true));
+    }
+
+    #[test]
     fn only_the_current_child_exit_counts() {
         assert!(exit_is_current(Some(7), 7));
         assert!(!exit_is_current(None, 7));
         assert!(!exit_is_current(Some(8), 7));
+    }
+
+    #[test]
+    fn phases_only_move_along_the_lifecycle() {
+        let starting = Phase::Starting { pid: 7 };
+        let running = Phase::Running { pid: 7 };
+        let waiting = Phase::Backoff { attempt: 1 };
+        assert!(Phase::Idle.may_become(starting));
+        assert!(starting.may_become(running));
+        assert!(!starting.may_become(Phase::Running { pid: 8 }));
+        assert!(running.may_become(waiting));
+        assert!(waiting.may_become(starting));
+        assert!(running.may_become(Phase::Dead));
+        assert!(!Phase::Dead.may_become(starting));
+        assert!(!Phase::Stopping.may_become(starting));
+        assert!(Phase::Stopping.may_become(Phase::Idle));
+        assert!(!running.may_become(Phase::Idle));
+        for p in [Phase::Idle, starting, running, waiting, Phase::Dead, Phase::Stopping] {
+            assert!(p.may_become(Phase::Stopping));
+        }
+    }
+
+    #[test]
+    fn a_newer_backoff_or_a_restart_stands_an_old_wait_down() {
+        assert_ne!(Phase::Backoff { attempt: 1 }, Phase::Backoff { attempt: 2 });
+        assert_ne!(Phase::Backoff { attempt: 1 }, Phase::Idle);
+    }
+
+    #[test]
+    fn an_exit_is_retried_only_when_nobody_waits_for_it() {
+        assert_eq!(after_exit(false, 1), AfterExit::Retry(Duration::from_secs(1)));
+        assert_eq!(after_exit(false, 4), AfterExit::Retry(Duration::from_secs(8)));
+        assert_eq!(after_exit(false, 5), AfterExit::GiveUp);
+        assert_eq!(after_exit(true, 1), AfterExit::GiveUp);
     }
 
     fn info(version: &str, port: u16, pid: u32) -> RuntimeInfo {
@@ -464,6 +617,15 @@ mod tests {
         assert!(m.contains("Fatal process out of memory"));
         assert!(!m.contains("node::Foo"));
         assert!(m.contains("engine.log"));
+    }
+    #[test]
+    fn the_dialog_names_the_port_the_engine_tried_not_the_default() {
+        let tail = "gameplan cannot listen on 127.0.0.1:5123: the port is already in use. Pick another";
+        assert_eq!(refused_port(tail), Some(5123));
+        let m = port_error(tail, 4747).unwrap();
+        assert!(m.contains("port 5123 is in use"), "{m}");
+        assert!(m.contains("GAMEPLAN_PORT=4747"), "{m}");
+        assert_eq!(refused_port("the port is already in use"), None);
     }
     #[test]
     fn other_errors_are_not_port_errors() {

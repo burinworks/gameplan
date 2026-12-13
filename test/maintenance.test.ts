@@ -108,3 +108,35 @@ describe('purges', () => {
     expect(purgeAgentActivity(db, TODAY, 90)).toBe(0);
   });
 });
+
+describe('maintenance job runs', () => {
+  it('a job that failed is tried again the next hour, three times a day at most', async () => {
+    const { jobAfter, jobDue, JOB_TRIES } = await import('../src/maintenance.js');
+    let run = jobAfter({ kind: 'never' }, TODAY, false);
+    expect(run).toEqual({ kind: 'failed', day: TODAY, tries: 1 });
+    expect(jobDue(run, TODAY)).toBe(true);
+    for (let i = 1; i < JOB_TRIES; i++) run = jobAfter(run, TODAY, false);
+    expect(jobDue(run, TODAY)).toBe(false);
+    expect(jobDue(run, '2026-11-27')).toBe(true);
+    expect(jobDue(jobAfter(run, TODAY, true), TODAY)).toBe(false);
+  });
+
+  it('startMaintenance retries a failed job on the next tick and stops once it passes', () => {
+    vi.useFakeTimers();
+    const { db } = setup();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let fail = true;
+    const job = vi.fn(() => {
+      if (fail) throw new Error('locked');
+    });
+    const stop = startMaintenance(db, { now: () => '', today: () => TODAY }, [job]);
+    expect(job).toHaveBeenCalledTimes(1);
+    fail = false;
+    vi.advanceTimersByTime(3_600_000);
+    expect(job).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(3_600_000);
+    expect(job).toHaveBeenCalledTimes(2);
+    stop();
+    err.mockRestore();
+  });
+});

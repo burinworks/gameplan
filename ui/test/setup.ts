@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+import { resetPendingRemovals } from '../src/ui/pendingRemoval';
 import { resetToasts } from '../src/ui/toast';
 
 afterEach(() => {
   cleanup();
   resetToasts();
+  resetPendingRemovals();
   vi.unstubAllGlobals();
 });
 

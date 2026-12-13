@@ -7,11 +7,11 @@ import { streamSSE } from 'hono/streaming';
 import type { Notice } from '../notify.js';
 import { FILE_RE } from '../backup.js';
 import { importJson, summarize } from '../import.js';
-import { moveDb, optimize, storageInfo, verify } from '../storage.js';
+import { moveDb, optimize, PINNED_MESSAGE, storageInfo, verify } from '../storage.js';
 import { eraseAll } from '../maintenance.js';
 import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
-import { createAgentToken, decide, deleteAgentToken, listAgentTokens, setRevoked } from '../mcp/tokens.js';
+import { createAgentToken, decide, deleteAgentToken, listAgentTokens, reviveLegacy, setRevoked } from '../mcp/tokens.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
 import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
@@ -41,7 +41,7 @@ export interface AppDeps {
   version?: string;
   port?: number;
   notices?: { on(fn: (n: Notice) => void): () => void };
-  storage?: { dbPath: string; pointerFile: string; backupDir: () => string };
+  storage?: { dbPath: string; pointerFile: string; backupDir: () => string; pinned?: boolean };
 }
 
 const YOU: Ctx = { actor: 'you' };
@@ -154,6 +154,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/api/mcp/connect', (c) => c.json(connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, ensureMcpToken(store))));
   app.post('/api/mcp/token/rotate', (c) => {
+    reviveLegacy(db);
     store.setSettings(YOU, { mcp_token: newToken() });
     return c.json(connectInfo(`http://127.0.0.1:${deps.port ?? getSettings(db).port}/mcp`, ensureMcpToken(store)));
   });
@@ -259,6 +260,7 @@ export function createApp(deps: AppDeps): Hono {
     const { dir } = await body<{ dir?: unknown }>(c);
     if (typeof dir !== 'string' || !dir.startsWith('/') || dir.includes('\0')) throw new GameplanError('invalid', 'dir must be an absolute folder path');
     const st = storage();
+    if (st.pinned) throw new GameplanError('conflict', PINNED_MESSAGE);
     moving = true;
     try {
       const r = moveDb(db, st.dbPath, dir, st.pointerFile);
@@ -326,11 +328,11 @@ export function createApp(deps: AppDeps): Hono {
   app.patch('/api/todos/:id', async (c) => {
     const id = c.req.param('id');
     const b = await body<{ done?: boolean; title?: string; after?: string[] }>(c);
-    if (b.done !== undefined) {
-      if (typeof b.done !== 'boolean') throw new GameplanError('invalid', 'done must be a boolean');
-      store.setTodoDone(YOU, id, b.done);
-    }
-    if (b.title !== undefined || b.after !== undefined) store.updateTodo(YOU, id, { title: b.title, after: b.after });
+    if (b.done !== undefined && typeof b.done !== 'boolean') throw new GameplanError('invalid', 'done must be a boolean');
+    store.tx(() => {
+      if (b.done !== undefined) store.setTodoDone(YOU, id, b.done);
+      if (b.title !== undefined || b.after !== undefined) store.updateTodo(YOU, id, { title: b.title, after: b.after });
+    });
     return c.json(store.todo(id));
   });
   app.delete('/api/todos/:id', (c) => {

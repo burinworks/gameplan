@@ -8,6 +8,8 @@ const EDGE = 8;
 let openCount = 0;
 let lastHiddenAt = Number.NEGATIVE_INFINITY;
 
+export type TipPhase = 'idle' | 'waiting' | 'open';
+
 type ChildProps = {
   onPointerEnter?: (e: ReactPointerEvent<HTMLElement>) => void;
   onPointerLeave?: (e: ReactPointerEvent<HTMLElement>) => void;
@@ -21,7 +23,7 @@ export function Tooltip({ label, children }: { label: string; children: ReactEle
   const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const shown = useRef(false);
+  const phase = useRef<TipPhase>('idle');
   const presence = usePresence(open, MOTION.d1);
   const id = useId();
 
@@ -37,17 +39,16 @@ export function Tooltip({ label, children }: { label: string; children: ReactEle
     place();
     setInstant(now);
     setOpen(true);
-    if (!shown.current) {
-      shown.current = true;
-      openCount += 1;
-    }
+    if (phase.current !== 'open') openCount += 1;
+    phase.current = 'open';
   };
 
   const hide = (skip = false) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (!shown.current) return;
-    shown.current = false;
+    const was = phase.current;
+    phase.current = 'idle';
+    if (was !== 'open') return;
     openCount -= 1;
     lastHiddenAt = Date.now();
     if (skip) skipNextExit();
@@ -57,7 +58,7 @@ export function Tooltip({ label, children }: { label: string; children: ReactEle
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
-      if (shown.current) {
+      if (phase.current === 'open') {
         openCount -= 1;
         lastHiddenAt = Date.now();
       }
@@ -71,10 +72,16 @@ export function Tooltip({ label, children }: { label: string; children: ReactEle
       if (e.key === 'Escape') hide(true);
     };
     const away = () => hide();
+    const strayed = (e: PointerEvent) => {
+      const el = anchor.current;
+      if (!el || !el.isConnected || !(e.target instanceof Node) || !el.contains(e.target)) hide();
+    };
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointermove', strayed, true);
     window.addEventListener('scroll', away, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointermove', strayed, true);
       window.removeEventListener('scroll', away, true);
     };
   }, [open]);
@@ -91,7 +98,10 @@ export function Tooltip({ label, children }: { label: string; children: ReactEle
       anchor.current = e.currentTarget;
       if (timer.current) clearTimeout(timer.current);
       if (openCount > 0 || Date.now() - lastHiddenAt < MOTION.tipGrace) show(true);
-      else timer.current = setTimeout(() => show(false), MOTION.tipDelay);
+      else {
+        phase.current = 'waiting';
+        timer.current = setTimeout(() => show(false), MOTION.tipDelay);
+      }
     },
     onPointerLeave: (e: ReactPointerEvent<HTMLElement>) => {
       children.props.onPointerLeave?.(e);

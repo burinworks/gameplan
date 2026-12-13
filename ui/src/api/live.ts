@@ -170,15 +170,23 @@ export const noticeHub = {
 
 const BACKOFF = [1000, 2000, 5000];
 
+export type LiveStatus = 'connecting' | 'open' | 'reconnecting' | 'waiting' | 'stopped';
+
+const liveStatus = store<LiveStatus>('stopped');
+export const getLiveStatus = (): LiveStatus => liveStatus.get();
+export const useLiveStatus = (): LiveStatus => useSyncExternalStore(liveStatus.subscribe, liveStatus.get);
+
 export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
   const { url = '/events', debounceMs = 150 } = opts;
   const ES = opts.EventSource ?? (globalThis.EventSource as unknown as ESCtor);
   let es: ESLike;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let hadError = false;
   let attempt = 0;
-  let stopped = false;
+  const go = (next: LiveStatus) => {
+    if (liveStatus.get() !== next) liveStatus.set(next);
+  };
+  liveStatus.set('connecting');
 
   function connect() {
     const cur = (es = new ES(url));
@@ -204,26 +212,28 @@ export function startLive(qc: QueryClient, opts: LiveOptions = {}): () => void {
       }
     });
     cur.addEventListener('ready', () => {
+      if (liveStatus.get() === 'stopped') return;
       attempt = 0;
-      if (hadError) {
-        hadError = false;
-        void qc.invalidateQueries();
-      }
+      if (liveStatus.get() !== 'connecting') void qc.invalidateQueries();
+      go('open');
     });
     cur.addEventListener('error', () => {
-      hadError = true;
+      if (liveStatus.get() === 'stopped') return;
       void qc.invalidateQueries({ queryKey: ['home'] });
-      if (cur.readyState === 2 && !stopped) {
-        cur.close();
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(connect, BACKOFF[Math.min(attempt++, BACKOFF.length - 1)]);
-      }
+      if (cur.readyState !== 2) return go('reconnecting');
+      cur.close();
+      clearTimeout(retryTimer);
+      go('waiting');
+      retryTimer = setTimeout(() => {
+        go('reconnecting');
+        connect();
+      }, BACKOFF[Math.min(attempt++, BACKOFF.length - 1)]);
     });
   }
   connect();
 
   return () => {
-    stopped = true;
+    go('stopped');
     clearTimeout(timer);
     clearTimeout(retryTimer);
     es.close();

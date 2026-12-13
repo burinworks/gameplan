@@ -54,6 +54,37 @@ fn create_main(app: &AppHandle, port: u16, path: Option<&str>) -> tauri::Result<
     Ok(win)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Presence {
+    Window,
+    MenuBar,
+    DockOnly,
+}
+
+pub fn presence(main_visible: bool, has_tray: bool) -> Presence {
+    match (main_visible, has_tray) {
+        (true, _) => Presence::Window,
+        (false, true) => Presence::MenuBar,
+        (false, false) => Presence::DockOnly,
+    }
+}
+
+pub fn sync_presence(app: &AppHandle) {
+    let visible = app.get_webview_window(MAIN).is_some_and(|w| w.is_visible().unwrap_or(false));
+    set_presence(app, visible);
+}
+
+fn set_presence(app: &AppHandle, main_visible: bool) {
+    let now = presence(main_visible, app.tray_by_id(crate::tray::TRAY).is_some());
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(match now {
+        Presence::MenuBar => tauri::ActivationPolicy::Accessory,
+        Presence::Window | Presence::DockOnly => tauri::ActivationPolicy::Regular,
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = now;
+}
+
 pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     if port == 0 {
         return;
@@ -63,9 +94,13 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let (win, fresh) = match app.get_webview_window(MAIN) {
         Some(w) => (w, false),
         None => match create_main(app, port, path) {
-            Ok(w) => (w, true),
+            Ok(w) => {
+                app.state::<crate::engine::Engine>().window_opened();
+                (w, true)
+            }
             Err(e) => {
                 eprintln!("gameplan: could not open the main window: {e}");
+                sync_presence(app);
                 return;
             }
         },
@@ -73,6 +108,7 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let _ = win.unminimize();
     let _ = win.show();
     let _ = win.set_focus();
+    crate::hotkeys::retry_taken(app);
     if let (Some(p), false) = (path, fresh) {
         let _ = win.emit_to(MAIN, "gp://navigate", p.to_string());
     }
@@ -82,8 +118,7 @@ pub fn hide_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MAIN) {
         let _ = w.hide();
     }
-    #[cfg(target_os = "macos")]
-    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    set_presence(app, false);
 }
 
 pub const POPOVER_W: f64 = 320.0;
@@ -169,6 +204,14 @@ pub fn retarget(app: &AppHandle, port: u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_app_keeps_its_dock_icon_whenever_the_menu_bar_icon_is_off() {
+        assert_eq!(presence(true, true), Presence::Window);
+        assert_eq!(presence(true, false), Presence::Window);
+        assert_eq!(presence(false, true), Presence::MenuBar);
+        assert_eq!(presence(false, false), Presence::DockOnly);
+    }
 
     #[test]
     fn a_new_main_window_opens_straight_at_the_path() {

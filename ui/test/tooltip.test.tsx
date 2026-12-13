@@ -36,6 +36,20 @@ describe('Tooltip', () => {
     expect(tip()).not.toHaveAttribute('data-instant');
   });
 
+  it('closes when the pointer is elsewhere without a leave (an anchor that became disabled), so later tooltips wait again', () => {
+    render(<Two />);
+    fireEvent.pointerEnter(screen.getByText('A'));
+    act(() => void vi.advanceTimersByTime(MOTION.tipDelay));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('First');
+    fireEvent.pointerMove(screen.getByText('A'));
+    expect(screen.getByRole('tooltip')).toHaveAttribute('data-state', 'open');
+    fireEvent.pointerMove(document.body);
+    act(() => void vi.advanceTimersByTime(MOTION.tipGrace + MOTION.d1 + 10));
+    expect(tip()).toBeNull();
+    fireEvent.pointerEnter(screen.getByText('B'));
+    expect(tip()).toBeNull();
+  });
+
   it('a neighbour shows instantly', () => {
     render(<Two />);
     fireEvent.pointerEnter(screen.getByText('A'));

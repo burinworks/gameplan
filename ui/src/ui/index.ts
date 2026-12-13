@@ -21,4 +21,5 @@ export { Toggle } from './Toggle';
 export { Tooltip } from './Tooltip';
 export { TokenField, type TokenFieldProps } from './TokenField';
 export { Undo } from './Undo';
+export { removeWithUndo, resetPendingRemovals, usePendingRemovals } from './pendingRemoval';
 export { MOTION, skipNextExit, useDeferredClose, useLeavingList, usePresence, type LeaveState, type PresenceState } from './motion';

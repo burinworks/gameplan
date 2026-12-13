@@ -22,13 +22,17 @@ export interface Toast {
   leaving: boolean;
 }
 
-interface Entry extends Toast {
-  duration: number;
+type Timer = ReturnType<typeof setTimeout>;
+
+export type ToastLife = { kind: 'running'; endsAt: number; timer: Timer } | { kind: 'held'; left: number } | { kind: 'leaving'; gone: Timer };
+
+interface Entry {
+  id: number;
+  kind: ToastKind;
+  message: string;
+  action?: { label: string; onClick: () => void };
   onExpire?: () => void;
-  timer?: ReturnType<typeof setTimeout>;
-  gone?: ReturnType<typeof setTimeout>;
-  endsAt: number;
-  left: number;
+  life: ToastLife;
 }
 
 let entries: Entry[] = [];
@@ -37,16 +41,21 @@ let nextId = 1;
 let paused = false;
 const subs = new Set<() => void>();
 
+const isLeaving = (e: Entry) => e.life.kind === 'leaving';
+
 function publish() {
-  snapshot = entries.map(({ id, kind, message, action, leaving }) => ({ id, kind, message, action, leaving }));
+  snapshot = entries.map((e) => ({ id: e.id, kind: e.kind, message: e.message, action: e.action, leaving: isLeaving(e) }));
   subs.forEach((f) => f());
 }
 
+function stopClock(e: Entry) {
+  if (e.life.kind === 'running') clearTimeout(e.life.timer);
+  if (e.life.kind === 'leaving') clearTimeout(e.life.gone);
+}
+
 function arm(e: Entry, ms: number) {
-  clearTimeout(e.timer);
-  e.left = ms;
-  e.endsAt = Date.now() + ms;
-  if (!paused) e.timer = setTimeout(() => dismissToast(e.id), ms);
+  stopClock(e);
+  e.life = paused ? { kind: 'held', left: ms } : { kind: 'running', endsAt: Date.now() + ms, timer: setTimeout(() => dismissToast(e.id), ms) };
 }
 
 export function toast(input: ToastInput): number {
@@ -55,23 +64,20 @@ export function toast(input: ToastInput): number {
   if (!input.action) {
     const same = entries.find((e) => !e.action && e.kind === kind && e.message === input.message);
     if (same) {
-      if (same.leaving) {
-        clearTimeout(same.gone);
-        same.leaving = false;
-        same.onExpire = input.onExpire;
-        publish();
-      }
+      const back = isLeaving(same);
+      if (back) same.onExpire = input.onExpire;
       arm(same, duration);
+      if (back) publish();
       return same.id;
     }
   }
-  const e: Entry = { id: nextId++, kind, message: input.message, action: input.action, leaving: false, duration, onExpire: input.onExpire, endsAt: 0, left: duration };
+  const e: Entry = { id: nextId++, kind, message: input.message, action: input.action, onExpire: input.onExpire, life: { kind: 'held', left: duration } };
   entries = [...entries, e];
   arm(e, duration);
-  let live = entries.filter((x) => !x.leaving);
+  let live = entries.filter((x) => !isLeaving(x));
   while (live.length > TOAST_MAX) {
     dismissToast(live[0]!.id);
-    live = entries.filter((x) => !x.leaving);
+    live = entries.filter((x) => !isLeaving(x));
   }
   publish();
   return e.id;
@@ -79,13 +85,15 @@ export function toast(input: ToastInput): number {
 
 function remove(id: number): Entry | undefined {
   const e = entries.find((x) => x.id === id);
-  if (!e || e.leaving) return undefined;
-  clearTimeout(e.timer);
-  e.leaving = true;
-  e.gone = setTimeout(() => {
-    entries = entries.filter((x) => x !== e);
-    publish();
-  }, MOTION.d2);
+  if (!e || isLeaving(e)) return undefined;
+  stopClock(e);
+  e.life = {
+    kind: 'leaving',
+    gone: setTimeout(() => {
+      entries = entries.filter((x) => x !== e);
+      publish();
+    }, MOTION.d2),
+  };
   publish();
   return e;
 }
@@ -99,29 +107,27 @@ export function actOnToast(id: number): void {
 }
 
 export function clearErrorToasts(): void {
-  for (const e of entries.filter((x) => x.kind === 'error' && !x.leaving)) dismissToast(e.id);
+  for (const e of entries.filter((x) => x.kind === 'error' && !isLeaving(x))) dismissToast(e.id);
 }
 
 export function pauseToasts(): void {
   if (paused) return;
   paused = true;
   const now = Date.now();
-  for (const e of entries) {
-    clearTimeout(e.timer);
-    e.left = Math.max(0, e.endsAt - now);
-  }
+  for (const e of entries)
+    if (e.life.kind === 'running') {
+      clearTimeout(e.life.timer);
+      e.life = { kind: 'held', left: Math.max(0, e.life.endsAt - now) };
+    }
 }
 export function resumeToasts(): void {
   if (!paused) return;
   paused = false;
-  for (const e of entries) if (!e.leaving) arm(e, e.left);
+  for (const e of entries) if (e.life.kind === 'held') arm(e, e.life.left);
 }
 
 export function resetToasts(): void {
-  for (const e of entries) {
-    clearTimeout(e.timer);
-    clearTimeout(e.gone);
-  }
+  for (const e of entries) stopClock(e);
   entries = [];
   paused = false;
   publish();

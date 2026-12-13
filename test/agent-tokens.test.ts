@@ -3,7 +3,8 @@ import { serve } from '@hono/node-server';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createAgentToken, decide, deleteAgentToken, listAgentTokens, normalizeName, setRevoked } from '../src/mcp/tokens.js';
+import { ensureMcpToken } from '../src/mcp/connect.js';
+import { createAgentToken, decide, deleteAgentToken, legacyState, listAgentTokens, normalizeName, setRevoked } from '../src/mcp/tokens.js';
 import { getSettings } from '../src/domain/settings.js';
 import { mountMcp } from '../src/mcp/http.js';
 import { createApp } from '../src/server/app.js';
@@ -127,6 +128,22 @@ describe('agent tokens', () => {
     expect(listAgentTokens(e.db)).toEqual([]);
     await expect(e.open('Claude Code', 'secret-token-1234567890')).rejects.toThrow();
     expect(listAgentTokens(e.db)).toEqual([]);
+  });
+
+  it('a deleted shared token is not minted again by a restart or by reading the connect info; rotating brings one back', async () => {
+    const e = await engine({ legacy: 'secret-token-1234567890' });
+    expect(legacyState(e.db)).toBe('unused');
+    await e.open('Claude Code', 'secret-token-1234567890').catch(() => {});
+    expect(legacyState(e.db)).toBe('active');
+    deleteAgentToken(e.db, 'legacy');
+    expect(legacyState(e.db)).toBe('retired');
+    expect(ensureMcpToken(e.store)).toBe('');
+    const app = createApp({ store: e.store, db: e.db, clock: e.clock });
+    expect(((await (await app.request('/api/mcp/connect')).json()) as { token: string }).token).toBe('');
+    expect(getSettings(e.db).mcp_token).toBeFalsy();
+    const rotated = (await (await app.request('/api/mcp/token/rotate', { method: 'POST' })).json()) as { token: string };
+    expect(rotated.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(legacyState(e.db)).toBe('unused');
   });
 
   it('no token at all is refused, even with no shared token set', async () => {

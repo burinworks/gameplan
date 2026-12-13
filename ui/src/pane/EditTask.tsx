@@ -5,7 +5,7 @@ import { api, ApiError } from '../api/client';
 import { setErrorLine, useProject, useSettings } from '../api/hooks';
 import type { TaskDetail, Todo } from '../api/types';
 import { errorLine } from '../lib/format';
-import { isDirty, planTaskSave, valuesOf, type SaveOp, type TaskFormValues } from '../lib/taskSave';
+import { adoptTodos, isDirty, planTaskSave, valuesOf, type FormTodo, type SaveOp, type SavePhase, type TaskFormValues } from '../lib/taskSave';
 import { Button } from '../ui';
 import { depTargets, useAddNew } from './Details';
 import { useCloseTask } from './Pane';
@@ -19,9 +19,15 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
   const addNew = useAddNew(slug, tree);
   const close = useCloseTask();
   const qc = useQueryClient();
-  const [init] = useState(() => valuesOf(task));
+  const [init, setInit] = useState(() => valuesOf(task));
   const [values, setValues] = useState<TaskFormValues>(init);
-  const busy = useRef(false);
+  const [phase, setPhaseState] = useState<SavePhase>('editing');
+  const phaseRef = useRef<SavePhase>('editing');
+  const setPhase = (p: SavePhase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  };
+  const landedTodos = useRef<FormTodo[]>([]);
   const landed = useRef(new Set<string>());
   const idOf = useRef(new Map<string, string>());
   const onDoneRef = useRef(onDone);
@@ -31,7 +37,7 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.stopPropagation();
-      onDoneRef.current();
+      if (phaseRef.current === 'editing') onDoneRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -73,6 +79,7 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
         });
         const made = await api<Todo[]>('POST', `/api/tasks/${id}/todos`, { todos: body });
         made.forEach((t, i) => idOf.current.set(keys[i]!, t.id));
+        landedTodos.current.push(...items.map((t) => ({ key: t.key, title: t.title, after: t.after })));
         return;
       }
       case 'after': {
@@ -83,8 +90,8 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
   };
 
   const save = async () => {
-    if (!dirty || !valid || busy.current) return;
-    busy.current = true;
+    if (!dirty || !valid || phaseRef.current !== 'editing') return;
+    setPhase('saving');
     try {
       for (const op of planTaskSave(init, values, valuesOf(task))) {
         const key = JSON.stringify(op);
@@ -95,8 +102,12 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
       onDone();
     } catch (e) {
       setErrorLine(errorLine(e instanceof ApiError ? e : { code: 'internal', message: e instanceof Error ? e.message : String(e) }));
+      if (landedTodos.current.length) {
+        setInit((v) => adoptTodos(v, idOf.current, landedTodos.current));
+        setValues((v) => adoptTodos(v, idOf.current));
+      }
+      setPhase('editing');
     } finally {
-      busy.current = false;
       if (landed.current.size) {
         void qc.invalidateQueries({ queryKey: ['task', task.id] });
         void qc.invalidateQueries({ queryKey: ['project', slug] });
@@ -126,9 +137,9 @@ export function EditTask({ task, slug, onDone }: { task: TaskDetail; slug: strin
       addArea={addNew.area}
       weekStart={asWeekStart(settings.data?.week_start)}
       submitLabel="Save task"
-      canSubmit={dirty && valid}
+      canSubmit={dirty && valid && phase === 'editing'}
       onSubmit={() => void save()}
-      onCancel={onDone}
+      onCancel={() => phase === 'editing' && onDone()}
       autoFocus
       datesRequired={!!(task.start && task.end)}
     />

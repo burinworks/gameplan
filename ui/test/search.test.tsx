@@ -208,6 +208,25 @@ describe('top bar search', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Search ⌘K');
   });
 
+  it('⌘K on the search page does not leave a dropdown open on the next screen', async () => {
+    const { loc } = setup('/search?q=npm');
+    fireEvent.keyDown(window, { key: '/' });
+    await waitFor(() => expect(field()).toHaveFocus());
+    act(() => loc.navigate('/'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument());
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('Enter before results for the typed text arrive opens the results page, not an older hit', async () => {
+    const { loc } = setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await userEvent.type(field(), 'npm');
+    await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(1));
+    fireEvent.change(field(), { target: { value: 'npm zz' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(loc.history?.at(-1)).toBe('/search?q=npm+zz');
+  });
+
   it('sidebar has no Search item', () => {
     mockFetch({ '/api/projects': [], '/api/inbox': { count: 0, items: [] }, '/api/overview': { archived: [], count: 0 } });
     const qc = new QueryClient();

@@ -1,12 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { getSettings } from '../domain/settings.js';
 import type { Store } from '../domain/store.js';
+import { legacyState } from './tokens.js';
 
 export const newToken = (): string => randomBytes(32).toString('base64url');
 
 export function ensureMcpToken(store: Store): string {
   const cur = getSettings(store.db).mcp_token;
   if (cur) return cur;
+  if (legacyState(store.db) === 'retired') return '';
   const token = newToken();
   store.setSettings({ actor: 'you' }, { mcp_token: token });
   return token;

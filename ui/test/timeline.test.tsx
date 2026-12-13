@@ -137,6 +137,23 @@ describe('Timeline', () => {
     expect(el('b1').style.left).toBe(before);
   });
 
+  it('Esc during a drag stays with the drag; a press that has not moved lets it through', () => {
+    setup(rowOf(bar()), { onReschedule: vi.fn() });
+    const heard = vi.fn();
+    document.addEventListener('keydown', heard);
+    try {
+      fireEvent.pointerDown(el('b1'), { clientX: 60 });
+      fireEvent.pointerMove(el('b1'), { clientX: 93 });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(heard).not.toHaveBeenCalled();
+      fireEvent.pointerDown(el('b1'), { clientX: 60 });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', heard);
+    }
+  });
+
   it('keyboard: arrows move a day, shift resizes the end, Enter opens', () => {
     const onReschedule = vi.fn().mockResolvedValue(undefined);
     const onOpen = vi.fn();

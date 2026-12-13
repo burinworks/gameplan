@@ -24,6 +24,10 @@ interface Lift {
   slots: Slot[];
 }
 
+export type DragPhase = 'idle' | 'pressed' | 'pointer' | 'keyboard';
+
+export const dragPhase = (pressed: boolean, lift: { mode: 'pointer' | 'keyboard' } | null): DragPhase => (lift ? lift.mode : pressed ? 'pressed' : 'idle');
+
 const same = (a: Slot, b: Slot) => a.block === b.block && a.index === b.index;
 
 export function useRowDrag(opts: {
@@ -51,6 +55,8 @@ export function useRowDrag(opts: {
   optsRef.current = opts;
   const press = useRef<{ id: string; pointerId: number; y0: number } | null>(null);
   const detach = useRef<(() => void) | null>(null);
+  const settleFrame = useRef(0);
+  const phase = (): DragPhase => dragPhase(press.current !== null, liftRef.current);
 
   const allowed = (l: Lift, to: Slot) => same(to, l.from) || (optsRef.current.canDrop?.(l.id, to) ?? true);
 
@@ -158,7 +164,8 @@ export function useRowDrag(opts: {
       return false;
     }
     setSettling(true);
-    requestAnimationFrame(() => setSettling(false));
+    cancelAnimationFrame(settleFrame.current);
+    settleFrame.current = requestAnimationFrame(() => setSettling(false));
     if (!same(l.to, l.from)) optsRef.current.onDrop({ id: l.id, to: l.to, blocks: l.blocks });
     setSaid(`Dropped ${optsRef.current.label(l.id)} at ${position(l, l.to)}.`);
     return true;
@@ -169,10 +176,16 @@ export function useRowDrag(opts: {
     setSaid(`Reorder cancelled. ${optsRef.current.label(l.id)} is back at ${position(l, l.from)}.`);
   };
 
-  useEffect(() => () => detach.current?.(), []);
+  useEffect(
+    () => () => {
+      detach.current?.();
+      cancelAnimationFrame(settleFrame.current);
+    },
+    [],
+  );
 
   const onPointerDown = (id: string) => (e: PointerEvent<HTMLElement>) => {
-    if (optsRef.current.disabled || e.button !== 0 || liftRef.current) return;
+    if (optsRef.current.disabled || e.button !== 0 || phase() !== 'idle') return;
     const t = e.target as HTMLElement;
     const onGrip = !!t.closest('[data-drag-handle]');
     if (!onGrip && t.closest('button, input, textarea, select, a, [role="checkbox"], [role="menu"], [contenteditable="true"]')) return;
@@ -183,6 +196,7 @@ export function useRowDrag(opts: {
       if (!p || ev.pointerId !== p.pointerId) return;
       const dy = ev.clientY - p.y0;
       const l = liftRef.current;
+      if (l?.mode === 'keyboard') return;
       if (!l) {
         if (Math.abs(dy) <= SLOP) return;
         const next = measure(p.id, 'pointer', dy);
@@ -236,6 +250,7 @@ export function useRowDrag(opts: {
     if (!l) {
       if (e.key !== ' ' && e.key !== 'Enter') return;
       e.preventDefault();
+      if (phase() !== 'idle') return;
       const next = measure(id, 'keyboard', 0);
       if (!next) return;
       liftRef.current = next;

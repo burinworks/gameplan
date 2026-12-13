@@ -27,7 +27,7 @@ export function SearchScreen() {
   const last = useRef<Pages | undefined>(undefined);
   if (q.data && !q.isPlaceholderData) last.current = q.data;
   const data: Pages | undefined = q.data ?? last.current;
-  const [active, setActive] = useState(-1);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -51,6 +51,8 @@ export function SearchScreen() {
 
   const rowKey = (h: SearchHit) => `${h.type}:${h.id}`;
   const keyed = hits.map(rowKey).join('|');
+  const active = activeKey === null ? -1 : hits.findIndex((h) => rowKey(h) === activeKey);
+  const setActive = (i: number) => setActiveKey(hits[i] ? rowKey(hits[i]!) : null);
   useEffect(() => {
     if (!s.task) return;
     const i = hits.findIndex((h) => (h.type === 'task' ? h.id : h.taskId) === s.task);

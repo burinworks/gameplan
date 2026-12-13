@@ -1,4 +1,5 @@
 import { diffDays } from '../clock.js';
+import { taskPhase } from './lifecycle.js';
 import type { TaskStatus } from './types.js';
 
 export type Health = 'done' | 'review' | 'unscheduled' | 'late' | 'conflict' | 'on_track';
@@ -25,8 +26,9 @@ export function taskHealth(
   milestone: { name: string; due: string | null } | null,
   today: string,
 ): { health: Health; reasons: string[]; daysLate?: number } {
-  if (task.status === 'done' || task.status === 'cancelled') return { health: 'done', reasons: [] };
-  if (task.status === 'review') return { health: 'review', reasons: [] };
+  const phase = taskPhase(task.status);
+  if (phase === 'closed') return { health: 'done', reasons: [] };
+  if (phase === 'review') return { health: 'review', reasons: [] };
   if (task.start === null || task.end === null) return { health: 'unscheduled', reasons: [] };
   if (task.end < today) {
     const n = diffDays(task.end, today);

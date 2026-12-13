@@ -34,14 +34,21 @@ export interface LinkDrag {
   y: number;
 }
 
-interface Active {
+interface BarGesture {
+  kind: 'armed' | 'dragging';
   id: string;
   mode: Mode;
   startX: number;
   orig: Dates;
-  moved: boolean;
   last: Dates | null;
+  stop: () => void;
 }
+
+export type Gesture = { kind: 'idle' } | BarGesture | { kind: 'linking'; fromId: string; stop: () => void };
+
+const IDLE: Gesture = { kind: 'idle' };
+
+export const swallowsEscape = (g: Gesture): boolean => g.kind === 'dragging' || g.kind === 'linking';
 
 const barIdAt = (t: EventTarget | null): string | null => {
   const node = t instanceof Element ? t.closest('[data-bar]') : null;
@@ -51,7 +58,7 @@ const barIdAt = (t: EventTarget | null): string | null => {
 export function useBarDrag(opts: UseBarDragOpts) {
   const o = useRef(opts);
   o.current = opts;
-  const active = useRef<Active | null>(null);
+  const gesture = useRef<Gesture>(IDLE);
   const suppressClick = useRef(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [settleId, setSettleId] = useState<string | null>(null);
@@ -71,9 +78,23 @@ export function useBarDrag(opts: UseBarDragOpts) {
     }, MOTION.d2);
   };
   const [link, setLink] = useState<LinkDrag | null>(null);
-  const cleanup = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => cleanup.current?.(), []);
+  useEffect(
+    () => () => {
+      const g = gesture.current;
+      if (g.kind !== 'idle') g.stop();
+    },
+    [],
+  );
+
+  const escape = (cancel: () => void) => (ev: globalThis.KeyboardEvent) => {
+    if (ev.key !== 'Escape') return;
+    if (swallowsEscape(gesture.current)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    cancel();
+  };
 
   const swallowClick = () => {
     suppressClick.current = true;
@@ -83,35 +104,34 @@ export function useBarDrag(opts: UseBarDragOpts) {
   };
 
   const barPointerDown = useCallback((e: ReactPointerEvent<HTMLElement>, id: string, width: number) => {
-    if (e.button !== 0 || active.current) return;
+    if (e.button !== 0 || gesture.current.kind !== 'idle') return;
     const info = o.current.find(id);
     if (!info?.draggable) return;
     const local = e.clientX - e.currentTarget.getBoundingClientRect().left;
     const edge = edgeZone(width);
     const mode: Mode = local < edge ? 'start' : local > width - edge ? 'end' : 'move';
-    const a: Active = { id, mode, startX: e.clientX, orig: { start: info.start, end: info.end }, moved: false, last: null };
-    active.current = a;
-
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('keydown', key);
-      cleanup.current = null;
-      active.current = null;
+      window.removeEventListener('keydown', key, true);
+      gesture.current = IDLE;
       setDragId(null);
     };
+    const a: BarGesture = { kind: 'armed', id, mode, startX: e.clientX, orig: { start: info.start, end: info.end }, last: null, stop };
+    gesture.current = a;
+
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - a.startX;
-      if (!a.moved && Math.abs(dx) < MOVE_THRESHOLD_PX) return;
-      if (!a.moved) setDragId(id);
-      a.moved = true;
+      if (a.kind === 'armed' && Math.abs(dx) < MOVE_THRESHOLD_PX) return;
+      if (a.kind === 'armed') setDragId(id);
+      a.kind = 'dragging';
       a.last = dragDates(a.mode, a.orig, dx, o.current.dayW);
       o.current.onPreview(id, a.last);
     };
     const up = () => {
       const last = a.last;
-      const moved = a.moved;
+      const moved = a.kind === 'dragging';
       stop();
       if (!moved) return;
       swallowClick();
@@ -120,19 +140,16 @@ export function useBarDrag(opts: UseBarDragOpts) {
       else o.current.onPreview(id, null);
     };
     const cancel = () => {
-      const moved = a.moved;
+      const moved = a.kind === 'dragging';
       stop();
       if (moved) swallowClick();
       o.current.onPreview(id, null);
     };
-    const key = (ev: KeyboardEvent | globalThis.KeyboardEvent) => {
-      if (ev.key === 'Escape') cancel();
-    };
+    const key = escape(cancel);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
-    window.addEventListener('keydown', key as EventListener);
-    cleanup.current = stop;
+    window.addEventListener('keydown', key, true);
   }, []);
 
   const barKeyDown = useCallback((e: KeyboardEvent<HTMLElement>, id: string) => {
@@ -159,7 +176,7 @@ export function useBarDrag(opts: UseBarDragOpts) {
   }, []);
 
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLElement>, fromId: string) => {
-    if (e.button !== 0 || active.current) return;
+    if (e.button !== 0 || gesture.current.kind !== 'idle') return;
     e.preventDefault();
     e.stopPropagation();
     const at = (ev: PointerEvent): LinkDrag => {
@@ -170,8 +187,8 @@ export function useBarDrag(opts: UseBarDragOpts) {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', key);
-      cleanup.current = null;
+      window.removeEventListener('keydown', key, true);
+      gesture.current = IDLE;
       setLink(null);
     };
     const move = (ev: PointerEvent) => setLink(at(ev));
@@ -181,15 +198,13 @@ export function useBarDrag(opts: UseBarDragOpts) {
       swallowClick();
       if (to && to !== fromId) o.current.onLink?.(fromId, to);
     };
-    const key = (ev: globalThis.KeyboardEvent) => {
-      if (ev.key === 'Escape') stop();
-    };
+    const key = escape(stop);
+    gesture.current = { kind: 'linking', fromId, stop };
     setLink(at(e.nativeEvent));
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', key);
-    cleanup.current = stop;
+    window.addEventListener('keydown', key, true);
   }, []);
 
   return { dragId, settleId, link, barPointerDown, barKeyDown, barClick, handlePointerDown };

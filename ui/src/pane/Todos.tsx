@@ -3,8 +3,9 @@ import { useAddTodos, usePatchTodo, useRemoveTodo, useReorder } from '../api/hoo
 import type { TreeTodo } from '../api/types';
 import { newKey, type FormTodo } from '../lib/taskSave';
 import { afterForSlot, arrange, firstBlockedStage, todoLevels, todoStages, type Slot } from '../lib/todoStages';
-import { Button, Checkbox, Icon, Menu, MOTION, Undo, useLeavingList } from '../ui';
+import { Button, Checkbox, Icon, Menu, MOTION, removeWithUndo, useLeavingList, usePendingRemovals } from '../ui';
 import { PaneIcon } from './icons';
+import { IDLE_ROW, isRow, liveRowMode, type RowMode } from './rowMode';
 import { useRowDrag } from './useRowDrag';
 
 function AddRow({ onAdd, inputRef }: { onAdd: (title: string) => void; inputRef?: React.Ref<HTMLInputElement> }) {
@@ -110,9 +111,8 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const key = todos.map((t) => `${t.id}:${(t.after ?? []).join('|')}`).join(',');
   const [order, setOrder] = useState<string[]>(() => todos.map((t) => t.id));
   const [afterOver, setAfterOver] = useState<Record<string, string[]>>({});
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [linking, setLinking] = useState<string | null>(null);
-  const [pending, setPending] = useState<string[]>([]);
+  const [heldMode, setMode] = useState<RowMode>(IDLE_ROW);
+  const pending = usePendingRemovals();
   const [leaving, setLeaving] = useState<string[]>([]);
   const leaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => {
@@ -121,7 +121,7 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   }, []);
   const entered = new Map(useLeavingList(todos, (t) => t.id, 0).map(({ item, state }) => [item.id, state]));
   const startRemove = (id: string) => {
-    setPending((p) => [...p, id]);
+    removeWithUndo(id, 'To-do removed', () => remove.mutate(id));
     setLeaving((l) => [...l, id]);
     clearTimeout(leaveTimers.current.get(id));
     leaveTimers.current.set(
@@ -132,12 +132,6 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
       }, MOTION.d1 + MOTION.d2),
     );
   };
-  const keepRow = (id: string) => {
-    setPending((p) => p.filter((x) => x !== id));
-    setLeaving((l) => l.filter((x) => x !== id));
-    clearTimeout(leaveTimers.current.get(id));
-    leaveTimers.current.delete(id);
-  };
   useEffect(() => {
     setOrder(todos.map((t) => t.id));
     setAfterOver({});
@@ -147,6 +141,7 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
   const rows = order.map((id) => byId.get(id)).filter((t): t is TreeTodo => !!t).map((t) => (afterOver[t.id] ? { ...t, after: afterOver[t.id]! } : t));
   const levels = todoLevels(rows);
   const stages = todoStages(rows, levels);
+  const mode = liveRowMode(heldMode, (id) => byId.has(id) && !pending.has(id));
 
   const onDrop = ({ id, to, blocks }: { id: string; to: Slot; blocks: string[][] }) => {
     const prevOrder = order;
@@ -194,29 +189,19 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
     listRef,
     attr: 'todo',
     label: (id) => byId.get(id)?.title ?? 'To-do',
-    disabled: readOnly || renaming !== null || linking !== null,
+    disabled: readOnly || mode.kind !== 'idle',
     canDrop: (id, to) => to.block < firstBlockedStage(rows, levels, id),
     refusal: (id) => `${byId.get(id)?.title ?? 'This to-do'} can't go below a to-do that waits for it.`,
     onDrop,
   });
 
   const row = (t: TreeTodo, block: number) =>
-    pending.includes(t.id) ? (
-      <Fragment key={t.id}>
-        {leaving.includes(t.id) && item(t, block, 'closing')}
-        <Undo
-          message="To-do removed"
-          onUndo={() => keepRow(t.id)}
-          onExpire={() => {
-            keepRow(t.id);
-            remove.mutate(t.id);
-          }}
-        />
-      </Fragment>
+    pending.has(t.id) ? (
+      <Fragment key={t.id}>{leaving.includes(t.id) && item(t, block, 'closing')}</Fragment>
     ) : (
       <Fragment key={t.id}>
         {item(t, block, entered.get(t.id) === 'new' ? 'new' : 'open')}
-        {linking === t.id && <DependsOn todo={t} others={rows.filter((o) => o.id !== t.id)} onClose={() => setLinking(null)} />}
+        {isRow(mode, 'linking', t.id) && <DependsOn todo={t} others={rows.filter((o) => o.id !== t.id)} onClose={() => setMode(IDLE_ROW)} />}
       </Fragment>
     );
 
@@ -248,11 +233,11 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
         </button>
       )}
       <Checkbox label={t.title} checked={t.done} state={readOnly ? 'locked' : t.state} tone={tone} onChange={(v) => patch.mutate({ id: t.id, patch: { done: v } })} />
-      {renaming === t.id ? (
+      {isRow(mode, 'renaming', t.id) ? (
         <RenameInput
           initial={t.title}
           onDone={(title) => {
-            setRenaming(null);
+            setMode(IDLE_ROW);
             if (title && title !== t.title) patch.mutate({ id: t.id, patch: { title } });
           }}
         />
@@ -268,8 +253,8 @@ export function Todos({ taskId, todos, tone = 'ok', readOnly = false }: { taskId
             triggerClassName="gp-todo__menu"
             trigger={<Icon name="more" size={14} />}
             items={[
-              { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setRenaming(t.id) },
-              { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setLinking(t.id) },
+              { label: 'Rename', leading: <PaneIcon name="pencil" />, onSelect: () => setMode({ kind: 'renaming', id: t.id }) },
+              { label: 'Depends on…', leading: <Icon name="link" size={12} />, onSelect: () => setMode({ kind: 'linking', id: t.id }) },
               { label: 'Remove', danger: true, leading: <PaneIcon name="trash" />, onSelect: () => startRemove(t.id) },
             ]}
           />

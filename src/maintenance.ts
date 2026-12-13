@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { addDays, type Clock } from './clock.js';
 import { getSettings, type Settings } from './domain/settings.js';
+import { eraseProjectRows } from './domain/erase.js';
 import { TABLES } from './export.js';
 
 export type MaintenanceJob = (db: DatabaseSync, today: string, s: Settings) => void;
@@ -27,20 +28,7 @@ export function purgeArchivedProjects(db: DatabaseSync, today: string, days: num
   if (!ids.length) return 0;
   db.exec('BEGIN IMMEDIATE');
   try {
-    for (const id of ids) {
-      const ms = "SELECT id FROM milestones WHERE project_id = ?";
-      const ts = `SELECT id FROM tasks WHERE milestone_id IN (${ms})`;
-      db.prepare(`DELETE FROM todos WHERE task_id IN (${ts})`).run(id);
-      db.prepare(`DELETE FROM attachments WHERE task_id IN (${ts})`).run(id);
-      db.prepare(`DELETE FROM task_log WHERE task_id IN (${ts})`).run(id);
-      db.prepare(`DELETE FROM day_plan_items WHERE task_id IN (${ts})`).run(id);
-      db.prepare(`DELETE FROM dependencies WHERE from_task_id IN (${ts}) OR to_task_id IN (${ts}) OR to_milestone_id IN (${ms})`).run(id, id, id);
-      db.prepare(`DELETE FROM tasks WHERE milestone_id IN (${ms})`).run(id);
-      db.prepare('DELETE FROM milestones WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM areas WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM events WHERE project_id = ?').run(id);
-      db.prepare('DELETE FROM projects WHERE id = ?').run(id);
-    }
+    for (const id of ids) eraseProjectRows(db, id);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -69,19 +57,35 @@ export function eraseAll(db: DatabaseSync): void {
   }
 }
 
+export type JobRun = { kind: 'never' } | { kind: 'done'; day: string } | { kind: 'failed'; day: string; tries: number };
+
+export const JOB_TRIES = 3;
+
+export function jobDue(run: JobRun, today: string): boolean {
+  if (run.kind === 'never' || run.day !== today) return true;
+  return run.kind === 'failed' && run.tries < JOB_TRIES;
+}
+
+export function jobAfter(run: JobRun, today: string, ok: boolean): JobRun {
+  if (ok) return { kind: 'done', day: today };
+  return { kind: 'failed', day: today, tries: run.kind === 'failed' && run.day === today ? run.tries + 1 : 1 };
+}
+
 export function startMaintenance(db: DatabaseSync, clock: Clock, jobs: MaintenanceJob[]): () => void {
-  const lastRun = new Map<number, string>();
+  const runs: JobRun[] = jobs.map(() => ({ kind: 'never' }));
   const run = () => {
     const s = getSettings(db);
     const today = clock.today(s.time_zone);
     jobs.forEach((job, i) => {
-      if (lastRun.get(i) === today) return;
-      lastRun.set(i, today);
+      if (!jobDue(runs[i]!, today)) return;
+      let ok = true;
       try {
         job(db, today, s);
       } catch (err) {
+        ok = false;
         console.error(`gameplan maintenance job failed: ${(err as Error).message}`);
       }
+      runs[i] = jobAfter(runs[i]!, today, ok);
     });
   };
   run();
