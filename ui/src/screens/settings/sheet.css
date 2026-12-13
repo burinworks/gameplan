@@ -108,6 +108,9 @@
 .gp-set-main__inner:has(.gp-set-cols) {
   max-width: 900px;
 }
+.gp-set-main__inner:has(.gp-about) {
+  max-width: none;
+}
 .gp-set-search {
   display: flex;
   align-items: center;

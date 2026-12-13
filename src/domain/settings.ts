@@ -49,6 +49,8 @@ export const DEFAULTS = {
   backup_dir: null as string | null,
   archive_purge_days: 0,
   activity_keep_days: 0,
+  auto_install_updates: true,
+  beta_updates: false,
 };
 
 export type Settings = typeof DEFAULTS;
@@ -116,6 +118,12 @@ export function getSettings(db: DatabaseSync): Settings {
     }
   }
   return out as Settings;
+}
+
+export function seedDefaultPort(db: DatabaseSync, value: string | undefined): void {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return;
+  db.prepare('INSERT OR IGNORE INTO settings (key, value_json) VALUES (?, ?)').run('port', JSON.stringify(port));
 }
 
 export function validateSettingsPatch(patch: Record<string, unknown>): SettingsPatch {

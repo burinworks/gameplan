@@ -82,7 +82,7 @@ const APP_ICONS = APP_ICON_KINDS.map((value) => ({ value, label: value[0]!.toUpp
 export const APP_ICON_TIP = "The Dock shows the standard icon while Gameplan isn't running";
 const DEFAULT_PLATE = 'linear-gradient(#5b8ff8, #2050c8)';
 
-function IconTile({ kind, accent }: { kind: AppIconKind; accent: string }) {
+export function IconTile({ kind, accent }: { kind: AppIconKind; accent: string }) {
   if (kind === 'default') return <span className="gp-set-icon__pic" style={{ background: DEFAULT_PLATE }} aria-hidden="true"><IconBars /></span>;
   const svg = iconSvg(kind as Exclude<AppIconKind, 'default'>, accent);
   return <img className="gp-set-icon__img" alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />;

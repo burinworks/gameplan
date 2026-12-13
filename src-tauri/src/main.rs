@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gameplan_lib::{commands, dock, engine, hotkeys, menu, notices, windows};
+use gameplan_lib::{about, channel, commands, dock, engine, hotkeys, menu, notices, updater, windows};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -8,7 +8,13 @@ const AT_LOGIN: &str = "--at-login";
 
 fn main() {
     let at_login = std::env::args().any(|a| a == AT_LOGIN);
-    let app = tauri::Builder::default()
+    let context = tauri::generate_context!();
+    let updates = updater::usable(channel::current(), context.config().plugins.0.contains_key("updater"));
+    let mut builder = tauri::Builder::default();
+    if updates {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    let app = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             let port = app.state::<engine::Engine>().port();
             windows::show_main(app, port, None);
@@ -20,6 +26,7 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AT_LOGIN])))
         .manage(engine::Engine::default())
+        .manage(updater::Updates::default())
         .invoke_handler(tauri::generate_handler![
             commands::open_main,
             commands::set_login_item,
@@ -33,9 +40,15 @@ fn main() {
             commands::restart_engine,
             dock::set_app_icon,
             windows::set_window_opacity,
+            windows::open_url,
             hotkeys::set_hotkeys,
             notices::notify,
-            notices::notify_permission
+            notices::notify_permission,
+            about::build_info,
+            about::uninstall,
+            updater::update_state,
+            updater::check_for_updates,
+            updater::restart_to_update
         ])
         .menu(menu::build)
         .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
@@ -60,9 +73,11 @@ fn main() {
                 }
                 Err(msg) => engine::fatal(&handle, &msg),
             }
+            commands::set_dock_badge(handle.clone(), None);
+            updater::start(&handle);
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Gameplan");
     app.run(|handle, event| match event {
         RunEvent::Reopen { .. } => {

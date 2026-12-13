@@ -19,6 +19,7 @@ const NAV_ICONS: Record<SettingsPage, SettingsIcon> = {
   shortcuts: 'keyboard',
   'date-time': 'calendar',
   data: 'database',
+  about: 'info',
 };
 
 function Results({ query }: { query: string }) {
