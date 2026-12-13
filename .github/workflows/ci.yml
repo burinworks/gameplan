@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, beta, test]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   check:
+    name: Build & test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +23,42 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  app:
+    name: App build
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Pick the channel
+        run: |
+          case "${{ github.event_name }}:${{ github.ref_name }}" in
+            pull_request:*) echo "CHANNEL=pr" >> "$GITHUB_ENV"; echo "GAMEPLAN_PR=${{ github.event.pull_request.number }}" >> "$GITHUB_ENV" ;;
+            push:beta) echo "CHANNEL=beta" >> "$GITHUB_ENV" ;;
+            push:main) echo "CHANNEL=stable" >> "$GITHUB_ENV" ;;
+            *) echo "CHANNEL=test" >> "$GITHUB_ENV" ;;
+          esac
+      - run: bash scripts/build-app.sh
+      - name: Smoke test
+        run: |
+          app="$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name "*.app" | head -1)"
+          plutil -lint "$app/Contents/Info.plist"
+          lipo -archs "$app"/Contents/MacOS/gameplan*
+          codesign --verify --deep "$app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gameplan-${{ env.CHANNEL }}-${{ github.sha }}
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 14

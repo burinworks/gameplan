@@ -136,7 +136,7 @@ pub fn port_error(stderr_tail: &str, fallback: u16) -> Option<String> {
     })
 }
 
-use crate::windows;
+use crate::{channel, windows};
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
@@ -201,14 +201,8 @@ impl Engine {
     }
 }
 
-fn home() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/".into()))
-}
-
 fn db_path() -> PathBuf {
-    std::env::var("GAMEPLAN_DB")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| home().join("Library/Application Support/Gameplan/gameplan.db"))
+    std::env::var("GAMEPLAN_DB").map(PathBuf::from).unwrap_or_else(|_| channel::data_dir().join("gameplan.db"))
 }
 
 fn runtime_file() -> PathBuf {
@@ -216,7 +210,7 @@ fn runtime_file() -> PathBuf {
 }
 
 fn log_file() -> PathBuf {
-    home().join("Library/Logs/Gameplan/engine.log")
+    channel::log_dir().join("engine.log")
 }
 
 fn append_log(line: &str) {
@@ -290,7 +284,7 @@ fn find_conflict() -> Option<String> {
             }
         }
     }
-    if launchd_agent_loaded() {
+    if channel::current().is_release() && launchd_agent_loaded() {
         let other = engine_info(4747, Duration::from_millis(500)).unwrap_or(RuntimeInfo {
             port: 4747,
             pid: 0,
@@ -321,6 +315,7 @@ enum Ready {
 fn spawn(app: &AppHandle, from: Phase, ready: Option<mpsc::Sender<Ready>>) -> Result<(), String> {
     let ui = app.path().resource_dir().map_err(|e| e.to_string())?.join("ui");
     let mut cmd = app.shell().sidecar("gameplan-engine").map_err(|e| e.to_string())?.env("GAMEPLAN_UI", ui).env("GAMEPLAN_STDIN_LIFELINE", "1");
+    cmd = cmd.env("GAMEPLAN_DATA_DIR", channel::data_dir()).env("GAMEPLAN_DEFAULT_PORT", channel::current().default_port().to_string());
     for key in ["GAMEPLAN_DB", "GAMEPLAN_PORT"] {
         if let Ok(v) = std::env::var(key) {
             cmd = cmd.env(key, v);
@@ -459,7 +454,7 @@ fn on_exit(app: &AppHandle, pid: u32, tail: String, ready: Option<mpsc::Sender<R
 }
 
 fn requested_port() -> u16 {
-    std::env::var("GAMEPLAN_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4747)
+    std::env::var("GAMEPLAN_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(channel::current().default_port())
 }
 
 pub fn start(app: &AppHandle) -> Result<EngineHandle, String> {
@@ -473,7 +468,7 @@ pub fn start(app: &AppHandle) -> Result<EngineHandle, String> {
         Ok(Ready::Failed(msg)) => Err(msg),
         Err(_) => {
             stop(app);
-            Err("Gameplan's engine didn't start within 15 seconds. See ~/Library/Logs/Gameplan/engine.log.".into())
+            Err(format!("Gameplan's engine didn't start within 15 seconds. See ~/Library/Logs/{}/engine.log.", channel::current().app_name()))
         }
     }
 }

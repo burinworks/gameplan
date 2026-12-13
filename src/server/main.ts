@@ -7,7 +7,7 @@ import { backupDir, lastBackup, listBackups, snapshot, startBackups } from '../b
 import { systemClock } from '../clock.js';
 import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
-import { getSettings } from '../domain/settings.js';
+import { getSettings, seedDefaultPort } from '../domain/settings.js';
 import { purgeAgentActivity, purgeArchivedProjects, purgeInbox, startMaintenance } from '../maintenance.js';
 import { startNotices, type Notice, type NoticeDesk } from '../notify.js';
 import { finishMove, locateDb } from '../storage.js';
@@ -18,7 +18,7 @@ import { createBoot } from './boot.js';
 import { readyLine, removeRuntime, runtimePath, watchLifeline, writeRuntime } from './runtime.js';
 import { resolveUiDir } from './ui-dir.js';
 
-const defaultDbPath = join(homedir(), 'Library', 'Application Support', 'Gameplan', 'gameplan.db');
+const defaultDbPath = join(process.env.GAMEPLAN_DATA_DIR ?? join(homedir(), 'Library', 'Application Support', 'Gameplan'), 'gameplan.db');
 const pointerFile = join(dirname(defaultDbPath), 'db-location.json');
 const location = locateDb(process.env, pointerFile, defaultDbPath);
 const dbPath = location.path;
@@ -48,6 +48,7 @@ const db = openDb(dbPath);
 if (location.kind === 'pending') finishMove(pointerFile, dbPath);
 const clock = systemClock;
 const store = new Store(db, clock);
+seedDefaultPort(db, process.env.GAMEPLAN_DEFAULT_PORT);
 const port = Number(process.env.GAMEPLAN_PORT ?? getSettings(db).port ?? 4747);
 const backupsAt = () => backupDir(getSettings(db), process.env.GAMEPLAN_DB ? dbPath : defaultDbPath);
 const noticeSubs = new Set<(n: Notice) => void>();

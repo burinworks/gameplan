@@ -30,6 +30,28 @@ export async function invokeValue<T>(cmd: string, args?: Record<string, unknown>
 
 export type HotkeyErrors = { capture?: string; popover?: string };
 
+export type Channel = 'local' | 'pr' | 'test' | 'beta' | 'stable';
+
+export interface BuildInfo {
+  name: string;
+  channel: Channel;
+  version: string;
+  build: string | null;
+  commit: string | null;
+  pullRequest: string | null;
+  tag: string | null;
+  badge: string | null;
+  fullVersion: string;
+  updates: boolean;
+}
+
+export type UpdateState =
+  | { state: 'off' | 'idle' | 'checking' | 'upToDate' }
+  | { state: 'available' | 'installing' | 'ready'; version: string }
+  | { state: 'failed'; message: string };
+
+export const UPDATE_EVENT = 'gp://update';
+
 export const native = {
   openMain: (path?: string): Promise<void> => call('open_main', { path: path ?? null }),
   setLoginItem: (on: boolean): Promise<void> => call('set_login_item', { on }),
@@ -47,6 +69,11 @@ export const native = {
   reveal: (path: string): Promise<void> => call('reveal_path', { path }),
   restartEngine: (): Promise<void> => call('restart_engine'),
   setDockBadge: (count: number | null): Promise<void> => call('set_dock_badge', { count }),
+  buildInfo: (): Promise<BuildInfo | null> => invokeValue<BuildInfo>('build_info'),
+  updateState: async (): Promise<UpdateState> => (await invokeValue<UpdateState>('update_state')) ?? { state: 'off' },
+  checkForUpdates: (install: boolean): Promise<void> => call('check_for_updates', { install }),
+  restartToUpdate: (): Promise<void> => call('restart_to_update'),
+  uninstall: (deleteData: boolean): Promise<void> => call('uninstall', { deleteData }),
 };
 
 export function onNavigate(cb: (path: string) => void): () => void {

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type SettingsPage = 'general' | 'appearance' | 'notifications' | 'shortcuts' | 'date-time' | 'data';
+export type SettingsPage = 'general' | 'appearance' | 'notifications' | 'shortcuts' | 'date-time' | 'data' | 'about';
 
 export const SETTINGS_PAGES: { id: SettingsPage; label: string; tile: string }[] = [
   { id: 'general', label: 'General', tile: '#5F6670' },
@@ -9,6 +9,7 @@ export const SETTINGS_PAGES: { id: SettingsPage; label: string; tile: string }[]
   { id: 'shortcuts', label: 'Keyboard Shortcuts', tile: '#8E8E93' },
   { id: 'date-time', label: 'Date & Time', tile: '#E8800F' },
   { id: 'data', label: 'Data', tile: '#1E96AC' },
+  { id: 'about', label: 'About', tile: '#8E8E93' },
 ];
 
 export const isSettingsPage = (s: string | undefined): s is SettingsPage => SETTINGS_PAGES.some((p) => p.id === s);
