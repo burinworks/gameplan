@@ -28,10 +28,11 @@ Beta and stable are the same app, so a beta tester moves to the next stable in p
 |---|---|
 | push to `beta` | `vX.Y.(Z+1)` from the newest tag |
 | push to `main` | `vX.(Y+1).0` |
+| `hotfix/*` PR merged into `main` | `vX.Y.(Z+1)` above every tag in the newest stable's `X.Y` series |
 | `VERSION` above every tag, ending in `.0` | the next stable takes exactly that |
 | nothing changed since the channel's last tag | no release |
 
-Stable always ends in `.0`, beta never does. Hyphen tags are ignored. `VERSION` is a floor: bump it only for a bigger jump. A pushed `v*` tag also releases; one with a hyphen or not ending in `.0` is a pre-release.
+Promoted stables end in `.0`; a hotfix is the one stable that doesn't. Betas never end in `.0`, and the next beta after a hotfix goes above it. Hyphen tags are ignored. `VERSION` is a floor: bump it only for a bigger jump. A pushed `v*` tag also releases; one with a hyphen or not ending in `.0` is a pre-release.
 
 ## Build numbers
 
@@ -43,7 +44,7 @@ Stable always ends in `.0`, beta never does. Hyphen tags are ignored. `VERSION` 
 - **Release** (`release.yml`): push to `beta` or `main`, or a `v*` tag. *Plan* picks the tag; *Release* runs in the `beta` or `stable` environment (`stable` waits for approval), tests, builds with the update-signing key, creates the GitHub release (pre-release for beta) and updates `stable.json` / `beta.json` on `gh-pages`, served at `https://burinworks.github.io/gameplan/`.
 - **Promote** (`promote.yml`, run by hand): `test → beta`, `beta → main`, and the back-merges `main → beta`, `beta → test`. It opens a PR listing the commits. **Merge it with "Create a merge commit".**
 
-Hotfix: branch `hotfix/…` from `main`, PR into `main`, then run both back-merges.
+Hotfix: branch `hotfix/…` from `main`, PR into `main` and merge it. The release workflow sees the `hotfix/` branch and ships `vX.Y.(Z+1)` as a stable release, which also moves the beta feed. Then run both back-merges.
 
 ## Updates
 

@@ -2,13 +2,21 @@
 set -euo pipefail
 
 kind="${1:-}"
-case "$kind" in beta | stable) ;; *) echo "usage: next-version.sh beta|stable" >&2; exit 2 ;; esac
+case "$kind" in beta | stable | hotfix) ;; *) echo "usage: next-version.sh beta|stable|hotfix" >&2; exit 2 ;; esac
 
 floor="$(tr -d '[:space:]' < VERSION)"
 sorted() { sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n; }
 tags="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)"
 newest_any="$(printf '%s\n' "$tags" | grep . | sorted | tail -1 || true)"
 newest_stable="$(printf '%s\n' "$tags" | grep -E '\.0$' | sorted | tail -1 || true)"
+
+if [ "$kind" = hotfix ]; then
+  [ -n "$newest_stable" ] || { echo "no stable release to hotfix" >&2; exit 1; }
+  IFS=. read -r x y _ <<<"$newest_stable"
+  z="$(printf '%s\n' "$tags" | grep -E "^v$x\.$y\.[0-9]+$" | sorted | tail -1 | cut -d. -f3)"
+  echo "v$x.$y.$((z + 1))"
+  exit 0
+fi
 
 if [ "$kind" = beta ]; then last="$newest_any"; else last="$newest_stable"; fi
 if [ -n "$last" ] && git diff --quiet "v$last" HEAD --; then exit 0; fi

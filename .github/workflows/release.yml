@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   plan:
@@ -24,6 +25,8 @@ jobs:
         with:
           fetch-depth: 0
       - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag="$GITHUB_REF_NAME"; v="${tag#v}"
@@ -31,7 +34,9 @@ jobs:
           elif [ "$GITHUB_REF_NAME" = beta ]; then
             channel=beta; tag="$(bash scripts/next-version.sh beta)"
           else
-            channel=stable; tag="$(bash scripts/next-version.sh stable)"
+            channel=stable
+            head="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" -q '.[0].head.ref' 2>/dev/null || true)"
+            if [[ "$head" == hotfix/* ]]; then tag="$(bash scripts/next-version.sh hotfix)"; else tag="$(bash scripts/next-version.sh stable)"; fi
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
@@ -71,7 +76,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: GAMEPLAN_VERSION="${TAG#v}" bash scripts/build-app.sh
+        run: GAMEPLAN_VERSION="${TAG#v}" env -u CI bash scripts/build-app.sh
       - name: Collect
         run: |
           mkdir out
