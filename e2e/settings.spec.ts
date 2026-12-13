@@ -14,7 +14,7 @@ const test = base.extend<object, { engine: Seeded }>({
 
 test.describe.configure({ mode: 'serial' });
 
-const PAGES = ['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data'];
+const PAGES = ['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data', 'About'];
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 
 test('⌘, opens the sheet at 90% of the window; Esc closes', async ({ page, engine }) => {
