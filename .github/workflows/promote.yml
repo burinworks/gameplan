@@ -1,0 +1,48 @@
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      direction:
+        description: What to promote
+        type: choice
+        options:
+          - test → beta
+          - beta → main
+          - main → beta (back-merge)
+          - beta → test (back-merge)
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DIRECTION: ${{ inputs.direction }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          case "$DIRECTION" in
+            "test → beta") from="test"; to="beta" ;;
+            "beta → main") from="beta"; to="main" ;;
+            "main → beta (back-merge)") from="main"; to="beta" ;;
+            "beta → test (back-merge)") from="beta"; to="test" ;;
+          esac
+          ahead="$(git rev-list --count "origin/$to..origin/$from")"
+          if [ "$ahead" = 0 ]; then echo "$to already has everything in $from." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          open="$(gh pr list --base "$to" --head "$from" --state open --json url -q '.[0].url')"
+          if [ -n "$open" ]; then echo "Already open: $open" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          {
+            echo "Promotes $ahead commit(s) from \`$from\` to \`$to\`."
+            echo
+            git log --no-merges --format='- %s (%h)' "origin/$to..origin/$from"
+            echo
+            echo "Merge with **Create a merge commit** so the branches keep a shared history."
+          } > body.md
+          url="$(gh pr create --base "$to" --head "$from" --title "Promote $from → $to" --body-file body.md)"
+          echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"

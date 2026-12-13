@@ -1,19 +1,31 @@
-use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Wry};
 
 pub const SETTINGS_ID: &str = "gp-settings";
 pub const SETTINGS_PATH: &str = "/settings";
+pub const ABOUT_ID: &str = "gp-about";
+pub const ABOUT_PATH: &str = "/settings/about";
+pub const UPDATES_ID: &str = "gp-updates";
+pub const UPDATES_PATH: &str = "/settings/general";
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let name = app.package_info().name.clone();
     let settings = MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("CmdOrCtrl+,"))?;
+    let about = MenuItem::with_id(app, ABOUT_ID, format!("About {name}"), true, None::<&str>)?;
+    let updates = MenuItem::with_id(app, UPDATES_ID, "Check for Updates…", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let mut head: Vec<&dyn IsMenuItem<Wry>> = vec![&about];
+    if crate::updater::available(app) {
+        head.push(&updates);
+    }
+    head.push(&sep);
     let app_menu = Submenu::with_items(
         app,
         &name,
         true,
         &[
-            &PredefinedMenuItem::about(app, None, Some(AboutMetadata::default()))?,
-            &PredefinedMenuItem::separator(app)?,
+            &head[..],
+            &[
             &settings,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, None)?,
@@ -23,7 +35,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::show_all(app, None)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::quit(app, None)?,
-        ],
+            ],
+        ]
+        .concat(),
     )?;
     let edit = Submenu::with_items(
         app,
@@ -48,10 +62,33 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Menu::with_items(app, &[&app_menu, &edit, &window])
 }
 
-pub fn on_event(app: &AppHandle, id: &str) {
-    if id != SETTINGS_ID {
-        return;
+pub fn target(id: &str) -> Option<&'static str> {
+    match id {
+        SETTINGS_ID => Some(SETTINGS_PATH),
+        ABOUT_ID => Some(ABOUT_PATH),
+        UPDATES_ID => Some(UPDATES_PATH),
+        _ => None,
     }
+}
+
+pub fn on_event(app: &AppHandle, id: &str) {
+    let Some(path) = target(id) else { return };
     let port = app.state::<crate::engine::Engine>().port();
-    crate::windows::show_main(app, port, Some(SETTINGS_PATH));
+    crate::windows::show_main(app, port, Some(path));
+    if id == UPDATES_ID {
+        crate::updater::check_for_updates(app.clone(), false);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_items_open_their_settings_page() {
+        assert_eq!(target(ABOUT_ID), Some("/settings/about"));
+        assert_eq!(target(UPDATES_ID), Some("/settings/general"));
+        assert_eq!(target(SETTINGS_ID), Some("/settings"));
+        assert_eq!(target("other"), None);
+    }
 }

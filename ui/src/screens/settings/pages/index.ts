@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import type { SettingsPage } from '../sheetState';
+import { AboutPage } from './AboutPage';
 import { AppearancePage } from './AppearancePage';
 import { DataPage } from './DataPage';
 import { DateTimePage } from './DateTimePage';
@@ -14,4 +15,5 @@ export const PAGE_COMPONENTS: Record<SettingsPage, (() => JSX.Element | null) | 
   shortcuts: ShortcutsPage,
   'date-time': DateTimePage,
   data: DataPage,
+  about: AboutPage,
 };

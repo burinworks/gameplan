@@ -99,9 +99,10 @@ pub fn show_main_at_start(at_login: bool, start_hidden: bool, has_tray: bool) ->
 
 #[tauri::command]
 pub fn set_dock_badge(app: AppHandle, count: Option<i64>) {
-    let n = count.filter(|n| *n > 0);
+    let info = crate::about::info(&app);
+    let label = crate::channel::dock_badge(info.badge.as_deref(), count);
     if let Some(win) = app.webview_windows().values().next() {
-        let _ = win.set_badge_count(n);
+        let _ = win.set_badge_label(label);
     }
 }
 

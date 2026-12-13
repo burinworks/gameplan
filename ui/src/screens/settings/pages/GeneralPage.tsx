@@ -62,6 +62,14 @@ export function GeneralPage() {
             <SettingRow id="open_to" />
           </RowPanel>
         </section>
+        <section className="gp-set-section" aria-label="Updates">
+          <h2 className="gp-set-section__title">Updates</h2>
+          <RowPanel>
+            <SettingRow id="auto_install_updates" />
+            <SettingRow id="beta_updates" />
+            <SettingRow id="update_check" />
+          </RowPanel>
+        </section>
         <TasksSection />
       </div>
       <div className="gp-set-col">

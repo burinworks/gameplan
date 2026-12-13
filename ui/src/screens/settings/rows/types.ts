@@ -28,5 +28,6 @@ export interface RowDef {
   hidden?: (s: PublicSettings) => boolean;
   disabled?: (s: PublicSettings) => boolean;
   useTone?: () => 'bad' | undefined;
+  useDisabled?: () => boolean;
   render: (c: RowCtx) => ReactNode;
 }

@@ -15,6 +15,8 @@ export const settingsFixture: PublicSettings = {
   agents_need_review: true,
   agents_can_archive: false,
   mcp_enabled: true,
+  auto_install_updates: true,
+  beta_updates: false,
   agents_can_create_projects: true,
   port: 4747,
   mcp_token_set: false,
