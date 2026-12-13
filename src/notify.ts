@@ -79,7 +79,7 @@ export function reviewNotice(db: DatabaseSync, e: EventRow, s: Settings): Notice
   return { key: `review:${e.entityId}:${e.id}`, title: t.title, body: 'Ready for review', path: taskPath(t.slug, e.entityId) };
 }
 
-export type Delivery = 'sent' | 'duplicate' | 'undelivered';
+export type Delivery = 'sent' | 'duplicate' | 'undelivered' | 'held';
 
 export function deliverNotice(db: DatabaseSync, clock: Clock, emit: (n: Notice) => boolean, n: Notice): Delivery {
   if (sent(db, n.key)) return 'duplicate';
@@ -88,15 +88,43 @@ export function deliverNotice(db: DatabaseSync, clock: Clock, emit: (n: Notice) 
   return 'sent';
 }
 
+export const HELD_MAX = 50;
+
+export interface NoticeDesk {
+  send(n: Notice, still?: () => boolean): Delivery;
+  flush(): void;
+  held(): number;
+  stop(): void;
+}
+
+const inReview = (db: DatabaseSync, taskId: string) => (db.prepare('SELECT status FROM tasks WHERE id = ?').get(taskId) as { status: string } | undefined)?.status === 'review';
+
 export function startNotices(
   db: DatabaseSync,
   clock: Clock,
   emit: (n: Notice) => boolean,
   onChange?: (fn: (e: EventRow) => void) => () => void,
-): () => void {
-  const send = (n: Notice) => void deliverNotice(db, clock, emit, n);
+): NoticeDesk {
+  const held = new Map<string, { n: Notice; still: () => boolean }>();
+  const send = (n: Notice, still?: () => boolean): Delivery => {
+    const d = deliverNotice(db, clock, emit, n);
+    if (d !== 'undelivered' || !still) {
+      held.delete(n.key);
+      return d;
+    }
+    held.delete(n.key);
+    held.set(n.key, { n, still });
+    while (held.size > HELD_MAX) held.delete(held.keys().next().value!);
+    return 'held';
+  };
+  const flush = () => {
+    for (const [key, h] of [...held]) {
+      if (!h.still() || deliverNotice(db, clock, emit, h.n) !== 'undelivered') held.delete(key);
+    }
+  };
   const tick = () => {
     try {
+      flush();
       for (const n of dueNotices(db, clock.now(), getSettings(db))) send(n);
     } catch (err) {
       console.error('gameplan: notices', err);
@@ -107,13 +135,19 @@ export function startNotices(
   const off = onChange?.((e) => {
     try {
       const n = reviewNotice(db, e, getSettings(db));
-      if (n) send(n);
+      if (n) send(n, () => inReview(db, e.entityId));
     } catch (err) {
       console.error('gameplan: review notice', err);
     }
   });
-  return () => {
-    clearInterval(timer);
-    off?.();
+  return {
+    send,
+    flush,
+    held: () => held.size,
+    stop: () => {
+      clearInterval(timer);
+      off?.();
+      held.clear();
+    },
   };
 }

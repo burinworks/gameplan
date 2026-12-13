@@ -137,12 +137,12 @@ describe('startNotices', () => {
     const clock = { now: () => '2026-12-01T09:00:00Z', today: () => '2026-12-01' };
     const got: string[] = [];
     let listening = false;
-    const stop = startNotices(db, clock, (n) => (listening ? (got.push(n.key), true) : false));
-    stop();
+    const desk = startNotices(db, clock, (n) => (listening ? (got.push(n.key), true) : false));
+    desk.stop();
     expect(got).toEqual([]);
     expect(dueNotices(db, clock.now(), settings())).toHaveLength(2);
     listening = true;
-    startNotices(db, clock, (n) => (listening ? (got.push(n.key), true) : false))();
+    startNotices(db, clock, (n) => (listening ? (got.push(n.key), true) : false)).stop();
     expect(got).toHaveLength(2);
     expect(dueNotices(db, clock.now(), settings())).toEqual([]);
   });
@@ -159,5 +159,27 @@ describe('deliverNotice', () => {
     expect(deliverNotice(db, clock, (x) => (got.push(x.key), true), n)).toBe('sent');
     expect(deliverNotice(db, clock, (x) => (got.push(x.key), true), n)).toBe('duplicate');
     expect(got).toEqual(['approve:t1:codex']);
+  });
+});
+
+describe('held notices', () => {
+  it('a notice nobody heard is held and sent when someone listens, unless it stopped mattering', async () => {
+    const { setup } = await import('./helpers.js');
+    const { db, clock } = setup();
+    const got: string[] = [];
+    let listening = false;
+    const desk = startNotices(db, clock, (n) => (listening ? (got.push(n.key), true) : false));
+    let aStill = true;
+    expect(desk.send({ key: 'review:a', title: 'A', body: 'Ready for review', path: '/' }, () => aStill)).toBe('held');
+    expect(desk.send({ key: 'review:b', title: 'B', body: 'Ready for review', path: '/' }, () => true)).toBe('held');
+    expect(desk.send({ key: 'due:c', title: 'C', body: 'Due today', path: '/' })).toBe('undelivered');
+    expect(desk.held()).toBe(2);
+    aStill = false;
+    listening = true;
+    desk.flush();
+    expect(got).toEqual(['review:b']);
+    expect(desk.held()).toBe(0);
+    expect(desk.send({ key: 'review:b', title: 'B', body: 'Ready for review', path: '/' }, () => true)).toBe('duplicate');
+    desk.stop();
   });
 });

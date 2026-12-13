@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Clock } from '../clock.js';
 import { getSettings } from '../domain/settings.js';
-import { findTokenId, isRevoked, type NameState } from './tokens.js';
+import { findTokenId, isRevoked, nameStatus, normalizeName, type NameState } from './tokens.js';
 
 export type Refusal = 'disabled' | 'unauthorized' | 'no_session' | 'wrong_token' | 'blocked' | 'waiting' | 'not_initialized';
 
@@ -35,4 +35,27 @@ export function nameRefusal(status: NameState): Refusal | null {
     case 'unknown':
       return 'waiting';
   }
+}
+
+export function isBlockedApp(db: DatabaseSync, name: string): boolean {
+  const norm = normalizeName(name);
+  return getSettings(db).agent_blocklist.some((n) => normalizeName(n) === norm);
+}
+
+export function appRefusal(db: DatabaseSync, status: NameState, name: string): Refusal | null {
+  return isBlockedApp(db, name) ? 'blocked' : nameRefusal(status);
+}
+
+export type SessionEnd = 'idle' | 'revoked';
+
+export const SESSION_IDLE_MS = 6 * 60 * 60 * 1000;
+
+export function sessionEnd(db: DatabaseSync, s: { tokenId: string; lastUsed: number }, now: number): SessionEnd | null {
+  if (isRevoked(db, s.tokenId)) return 'revoked';
+  return s.lastUsed < now - SESSION_IDLE_MS ? 'idle' : null;
+}
+
+export function sessionRefusal(db: DatabaseSync, s: { tokenId: string; name: string }, tokenId: string): Refusal | null {
+  if (s.tokenId !== tokenId) return 'wrong_token';
+  return appRefusal(db, nameStatus(db, tokenId, s.name) ?? 'unknown', s.name);
 }

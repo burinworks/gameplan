@@ -1,3 +1,4 @@
+import { eraseProjectRows } from './erase.js';
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import { addDays, isDate, type Clock } from '../clock.js';
 import { newId, slugify } from '../ids.js';
@@ -1468,19 +1469,7 @@ export class Store {
     this.write(ctx, (c) => {
       const p = this.project(slug, { archived: true });
       if (typeof confirm !== 'string' || confirm !== p.name) throw new GameplanError('invalid', 'Type the project name to confirm');
-      const tasks = 'SELECT t.id FROM tasks t JOIN milestones m ON m.id = t.milestone_id WHERE m.project_id = ?';
-      const ms = 'SELECT id FROM milestones WHERE project_id = ?';
-      const run = (sql: string, ...args: string[]): void => void this.q(sql).run(...args);
-      run(`DELETE FROM task_log WHERE task_id IN (${tasks})`, p.id);
-      run(`DELETE FROM todos WHERE task_id IN (${tasks})`, p.id);
-      run(`DELETE FROM attachments WHERE task_id IN (${tasks})`, p.id);
-      this.q(`DELETE FROM dependencies WHERE from_task_id IN (${tasks}) OR to_task_id IN (${tasks}) OR to_milestone_id IN (${ms})`).run(p.id, p.id, p.id);
-      run(`DELETE FROM day_plan_items WHERE task_id IN (${tasks})`, p.id);
-      run(`DELETE FROM tasks WHERE milestone_id IN (${ms})`, p.id);
-      run('DELETE FROM milestones WHERE project_id = ?', p.id);
-      run('DELETE FROM areas WHERE project_id = ?', p.id);
-      run('DELETE FROM events WHERE project_id = ?', p.id);
-      run('DELETE FROM projects WHERE id = ?', p.id);
+      eraseProjectRows(this.db, p.id);
       this.pending = this.pending.filter((e) => e.projectId !== p.id);
       this.record(c, { entity: 'project', entityId: p.id, projectId: null, label: p.name, kind: 'project_deleted' });
     });

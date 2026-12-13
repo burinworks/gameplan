@@ -6,7 +6,7 @@ import type { Hono } from 'hono';
 import type { Clock } from '../clock.js';
 import type { Store } from '../domain/store.js';
 import type { Notice } from '../notify.js';
-import { authorize, nameRefusal, REFUSALS, type Refusal } from './gate.js';
+import { appRefusal, authorize, REFUSALS, sessionEnd, sessionRefusal, type Refusal } from './gate.js';
 import { askName, isRevoked, nameStatus, normalizeName, touchToken, type NameStatus } from './tokens.js';
 import { INSTRUCTIONS, registerTools } from './tools.js';
 
@@ -24,10 +24,8 @@ export interface McpDeps {
   clock: Clock;
   version?: string;
   approvalWaitMs?: number;
-  onApproval?: (n: Notice) => void;
+  onApproval?: (n: Notice, still: () => boolean) => void;
 }
-
-const IDLE_MS = 6 * 60 * 60 * 1000;
 
 const APPROVAL_WAIT_MS = 60_000;
 
@@ -54,12 +52,15 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
   const approval = async (tokenId: string, name: string): Promise<NameStatus | 'gone'> => {
     let status = askName(deps.db, deps.clock, tokenId, name);
     if (status !== 'pending') return status;
-    deps.onApproval?.({
-      key: `approve:${tokenId}:${normalizeName(name)}`,
-      title: `Allow “${name.trim() || 'Unknown app'}” to use Gameplan?`,
-      body: `It connected with the “${label(tokenId)}” token. Open AI Agents to allow or block it.`,
-      path: '/settings/general',
-    });
+    deps.onApproval?.(
+      {
+        key: `approve:${tokenId}:${normalizeName(name)}`,
+        title: `Allow “${name.trim() || 'Unknown app'}” to use Gameplan?`,
+        body: `It connected with the “${label(tokenId)}” token. Open AI Agents to allow or block it.`,
+        path: '/settings/general',
+      },
+      () => !isRevoked(deps.db, tokenId) && nameStatus(deps.db, tokenId, name) === 'pending',
+    );
     const until = Date.now() + waitMs;
     while (status === 'pending' && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 100));
@@ -71,9 +72,9 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
   const sessions = new Map<string, Session>();
 
   const sweep = setInterval(() => {
-    const cutoff = Date.now() - IDLE_MS;
+    const now = Date.now();
     for (const [id, s] of sessions)
-      if (s.lastUsed < cutoff) {
+      if (sessionEnd(deps.db, s, now)) {
         sessions.delete(id);
         void s.transport.close().catch(() => {});
       }
@@ -92,8 +93,8 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
     if (sid) {
       const s = sessions.get(sid);
       if (!s) return refuse('no_session');
-      if (s.tokenId !== tokenId) return refuse('wrong_token');
-      if (nameStatus(deps.db, tokenId, s.name) !== 'allowed') return refuse('blocked');
+      const why = sessionRefusal(deps.db, s, tokenId);
+      if (why) return refuse(why);
       s.lastUsed = Date.now();
       touchToken(deps.db, deps.clock, tokenId);
       return s.transport.handleRequest(c);
@@ -102,7 +103,7 @@ export function mountMcp(app: Hono, deps: McpDeps): () => void {
     if (name === null) return refuse('not_initialized');
     const status = await approval(tokenId, name);
     if (status === 'gone') return refuse('unauthorized');
-    const refusal = nameRefusal(status);
+    const refusal = appRefusal(deps.db, status, name);
     if (refusal) return refuse(refusal);
     touchToken(deps.db, deps.clock, tokenId);
     const server = new McpServer({ name: 'gameplan', version: deps.version ?? '0.1.0' }, { instructions: INSTRUCTIONS });

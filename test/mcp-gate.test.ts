@@ -54,3 +54,32 @@ describe('PATCH /api/todos/:id', () => {
     expect(store.task(task.id).status).toBe('todo');
   });
 });
+
+describe('mcp sessions and the block list', () => {
+  it('a session ends when its token is revoked or it sits idle for six hours', async () => {
+    const { sessionEnd, SESSION_IDLE_MS } = await import('../src/mcp/gate.js');
+    const { db, clock } = setup();
+    const { id } = createAgentToken(db, clock, 'Codex');
+    const now = 10 * SESSION_IDLE_MS;
+    expect(sessionEnd(db, { tokenId: id, lastUsed: now - 1000 }, now)).toBeNull();
+    expect(sessionEnd(db, { tokenId: id, lastUsed: now - SESSION_IDLE_MS - 1 }, now)).toBe('idle');
+    setRevoked(db, clock, id, true);
+    expect(sessionEnd(db, { tokenId: id, lastUsed: now }, now)).toBe('revoked');
+    expect(sessionEnd(db, { tokenId: 'gone', lastUsed: now }, now)).toBe('revoked');
+  });
+
+  it('the block list refuses an allowed app at the same gate', async () => {
+    const { appRefusal, sessionRefusal } = await import('../src/mcp/gate.js');
+    const { askName, decide } = await import('../src/mcp/tokens.js');
+    const { db, clock, store } = setup();
+    const { id } = createAgentToken(db, clock, 'Codex');
+    askName(db, clock, id, 'Codex');
+    expect(sessionRefusal(db, { tokenId: id, name: 'Codex' }, id)).toBe('waiting');
+    decide(db, clock, id, 'codex', 'allowed');
+    expect(sessionRefusal(db, { tokenId: id, name: 'Codex' }, id)).toBeNull();
+    expect(sessionRefusal(db, { tokenId: id, name: 'Codex' }, 'other')).toBe('wrong_token');
+    store.setSettings(YOU, { agent_blocklist: ['codex'] });
+    expect(appRefusal(db, 'allowed', 'Codex')).toBe('blocked');
+    expect(sessionRefusal(db, { tokenId: id, name: 'Codex' }, id)).toBe('blocked');
+  });
+});
