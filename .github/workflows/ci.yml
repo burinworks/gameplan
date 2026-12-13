@@ -49,13 +49,17 @@ jobs:
             push:main) echo "CHANNEL=stable" >> "$GITHUB_ENV" ;;
             *) echo "CHANNEL=test" >> "$GITHUB_ENV" ;;
           esac
-      - run: bash scripts/build-app.sh
+      - run: env -u CI bash scripts/build-app.sh
       - name: Smoke test
         run: |
           app="$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name "*.app" | head -1)"
           plutil -lint "$app/Contents/Info.plist"
           for bin in "$app"/Contents/MacOS/*; do echo "$(basename "$bin"): $(lipo -archs "$bin")"; done
           codesign --verify --deep "$app"
+          dmg="$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -name "*.dmg" | head -1)"
+          vol="$(hdiutil attach -nobrowse -readonly "$dmg" | tail -1 | cut -f3)"
+          test -f "$vol/.DS_Store" || { echo "::error::the DMG has no window layout"; hdiutil detach "$vol"; exit 1; }
+          hdiutil detach "$vol"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
       - uses: actions/upload-artifact@v4
         with:
