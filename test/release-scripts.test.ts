@@ -85,6 +85,33 @@ describe('next-version.sh', () => {
     expect(nextVersion('beta')).toBe('v0.1.1');
   });
 
+  it('a hotfix bumps the last number of the newest stable', () => {
+    git('tag', 'v0.2.0');
+    commit();
+    expect(nextVersion('hotfix')).toBe('v0.2.1');
+  });
+
+  it('a hotfix steps over betas already in the same series', () => {
+    git('tag', 'v0.2.0');
+    commit();
+    git('tag', 'v0.2.1');
+    commit();
+    expect(nextVersion('hotfix')).toBe('v0.2.2');
+  });
+
+  it('after a hotfix, the next beta and stable still go up', () => {
+    git('tag', 'v0.2.0');
+    commit();
+    git('tag', 'v0.2.1');
+    commit();
+    expect(nextVersion('beta')).toBe('v0.2.2');
+    expect(nextVersion('stable')).toBe('v0.3.0');
+  });
+
+  it('a hotfix needs a stable release to fix', () => {
+    expect(() => nextVersion('hotfix')).toThrow();
+  });
+
   it('rejects an unknown channel', () => {
     expect(() => nextVersion('nightly')).toThrow();
   });
