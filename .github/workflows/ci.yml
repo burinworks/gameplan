@@ -54,7 +54,7 @@ jobs:
         run: |
           app="$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name "*.app" | head -1)"
           plutil -lint "$app/Contents/Info.plist"
-          lipo -archs "$app"/Contents/MacOS/gameplan*
+          for bin in "$app"/Contents/MacOS/*; do echo "$(basename "$bin"): $(lipo -archs "$bin")"; done
           codesign --verify --deep "$app"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
       - uses: actions/upload-artifact@v4
