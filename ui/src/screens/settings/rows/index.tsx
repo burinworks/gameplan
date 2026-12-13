@@ -15,9 +15,10 @@ import { notificationsRows } from './notifications';
 import { shortcutsRows } from './shortcuts';
 import { storageRows } from './storage';
 import { tasksRows } from './tasks';
+import { updatesRows } from './updates';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...storageRows, ...dataRows];
+export const ROWS: RowDef[] = [...generalRows, ...updatesRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...storageRows, ...dataRows];
 
 export const HighlightContext = createContext('');
 
@@ -101,7 +102,8 @@ export function RowShell({ def, disabled, error, tone, sub, children }: { def: R
 function Row({ def, s }: { def: RowDef; s: PublicSettings }) {
   const [error, setError] = useState('');
   const save = useSaveSettings(setError);
-  const disabled = def.disabled?.(s) ?? false;
+  const off = def.useDisabled?.() ?? false;
+  const disabled = (def.disabled?.(s) ?? false) || off;
   const tone = def.useTone?.();
   const ctx: RowCtx = {
     s,

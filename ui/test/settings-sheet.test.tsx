@@ -40,10 +40,10 @@ describe('Settings sheet', () => {
     expect(screen.getByRole('region', { name: 'Inbox' })).toBeInTheDocument();
   });
 
-  it('nav lists 6 pages in order; ↓ moves to the next page', async () => {
+  it('nav lists 7 pages in order; ↓ moves to the next page', async () => {
     openSheet('general');
     const items = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(items).toEqual(['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data']);
+    expect(items).toEqual(['General', 'Appearance', 'Notifications', 'Keyboard Shortcuts', 'Date & Time', 'Data', 'About']);
     screen.getByRole('tab', { name: 'General' }).focus();
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');

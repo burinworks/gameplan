@@ -22,15 +22,15 @@ npm run dev
 
 ## Install the app
 
-Gameplan.app (macOS, Apple silicon) runs its own engine, starts at login and lives in the menu bar. Build it (needs Rust stable and the Xcode Command Line Tools):
+Gameplan.app (macOS, Apple silicon) runs its own engine, starts at login and lives in the menu bar. Download the latest DMG from [Releases](https://github.com/burinworks/gameplan/releases), drag Gameplan to Applications, then right-click it and choose Open the first time (it is not notarized). It updates itself from then on; Settings › General › Updates has the beta switch.
+
+Build your own copy (needs Rust stable and the Xcode Command Line Tools):
 
 ```bash
 npm run app:build
 ```
 
-Open `src-tauri/target/release/bundle/dmg/Gameplan_0.1.0_aarch64.dmg` and drag Gameplan to Applications. The build is ad-hoc signed, not notarized: the first time, right-click Gameplan in Applications and choose Open.
-
-The app keeps using the same database. Closing the window hides it while the engine keeps running; ⌘Q or Quit in the menu bar stops both. Engine output goes to `~/Library/Logs/Gameplan/engine.log`. See [docs/app.md](docs/app.md) for how the app runs the engine.
+A local build is **Gameplan Dev**: its own app, its own data in `~/Library/Application Support/Gameplan Dev/` and port 4748, so it never touches the real Gameplan. It doesn't update itself. Engine output goes to `~/Library/Logs/<app name>/engine.log`. See [docs/app.md](docs/app.md) for how the app runs the engine and [docs/releasing.md](docs/releasing.md) for channels, versions and releases.
 
 **Upgrading from the launchd agent:** remove it first, or the app says another engine is already running and quits:
 

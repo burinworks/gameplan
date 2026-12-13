@@ -28,7 +28,7 @@ await build({
   target: 'node24',
   external: ['node:*'],
   define: {
-    __GAMEPLAN_VERSION__: JSON.stringify(pkg.version),
+    __GAMEPLAN_VERSION__: JSON.stringify(process.env.GAMEPLAN_VERSION || pkg.version),
     __GAMEPLAN_MIGRATIONS__: JSON.stringify(migrations),
     'import.meta.url': '"file:///gameplan-engine"',
   },

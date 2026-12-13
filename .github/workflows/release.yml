@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    branches: [beta, main]
+    tags: ['v*']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      channel: ${{ steps.plan.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"; v="${tag#v}"
+            if [[ "$v" == *-* || "${v##*.}" != 0 ]]; then channel=beta; else channel=stable; fi
+          elif [ "$GITHUB_REF_NAME" = beta ]; then
+            channel=beta; tag="$(bash scripts/next-version.sh beta)"
+          else
+            channel=stable; tag="$(bash scripts/next-version.sh stable)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "${tag:-nothing changed since the last release} on $channel" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Release ${{ needs.plan.outputs.tag }}
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    runs-on: macos-latest
+    environment: ${{ needs.plan.outputs.channel }}
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Signing key is set
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY is missing: installed copies could not verify this update."; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: GAMEPLAN_VERSION="${TAG#v}" bash scripts/build-app.sh
+      - name: Collect
+        run: |
+          mkdir out
+          v="${TAG#v}"
+          cp src-tauri/target/release/bundle/dmg/Gameplan_*.dmg "out/Gameplan_${v}_aarch64.dmg"
+          cp src-tauri/target/release/bundle/macos/Gameplan.app.tar.gz src-tauri/target/release/bundle/macos/Gameplan.app.tar.gz.sig out/
+          (cd out && shasum -a 256 Gameplan_* Gameplan.app.tar.gz > SHA256SUMS.txt)
+      - name: GitHub release
+        run: |
+          pre=""; [ "$CHANNEL" = beta ] && pre="--prerelease"
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Gameplan ${TAG#v}" --generate-notes $pre
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+      - name: Update feed
+        run: |
+          gh release view "$TAG" --json body -q .body > notes.md
+          node scripts/update-feed.mjs pages "$CHANNEL" "${TAG#v}" out/Gameplan.app.tar.gz.sig notes.md
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stable.json beta.json 2>/dev/null || git add -A
+          git commit -m "feed: $TAG ($CHANNEL)"
+          git push

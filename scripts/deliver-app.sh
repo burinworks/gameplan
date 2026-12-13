@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_ID="dev.gameplan.app"
+APP_ID="dev.gameplan.app.dev"
+PROC="Gameplan Dev.app/Contents/MacOS/gameplan-dev"
 DMG_DIR="src-tauri/target/release/bundle/dmg"
 
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
@@ -19,37 +20,24 @@ eject_installers() {
 eject_installers
 rm -f "$DMG_DIR"/rw.*.dmg src-tauri/target/release/bundle/macos/rw.*.dmg
 
-echo "› building Gameplan.app"
+echo "› building Gameplan Dev.app"
 npm run app:build
 
-if pgrep -f "Gameplan.app/Contents/MacOS/gameplan" >/dev/null; then
-  echo "› quitting the running Gameplan"
+if pgrep -f "$PROC" >/dev/null; then
+  echo "› quitting the running Gameplan Dev"
   osascript -e "tell application id \"$APP_ID\" to quit" >/dev/null 2>&1 || true
   for _ in $(seq 1 20); do
-    pgrep -f "Gameplan.app/Contents/MacOS/gameplan" >/dev/null || break
+    pgrep -f "$PROC" >/dev/null || break
     sleep 0.5
   done
-  if pgrep -f "Gameplan.app/Contents/MacOS/gameplan" >/dev/null; then
-    echo "› Gameplan did not quit in 10s; stopping it"
-    pkill -TERM -f "Gameplan.app/Contents/MacOS/gameplan" || true
+  if pgrep -f "$PROC" >/dev/null; then
+    echo "› Gameplan Dev did not quit in 10s; stopping it"
+    pkill -TERM -f "$PROC" || true
     sleep 2
   fi
 fi
 
-in_repo() {
-  [ "$(lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$PWD" ]
-}
-dev_pids=""
-for pid in $(pgrep -f "tsx watch src/server/main.ts" || true) $(lsof -tnP -iTCP:4747 -sTCP:LISTEN 2>/dev/null || true); do
-  in_repo "$pid" && dev_pids="$dev_pids $pid $(ps -o ppid= -p "$pid" | tr -d ' ')"
-done
-for pid in $dev_pids; do
-  case "$(ps -o command= -p "$pid" 2>/dev/null)" in
-    *"npm run dev"* | *"tsx watch src/server/main.ts"* | *"src/server/main.ts"*) kill -TERM "$pid" 2>/dev/null && echo "› stopped the repo dev engine (process $pid); the app needs port 4747" ;;
-  esac
-done
-
-DMG="$(ls -t "$DMG_DIR"/Gameplan_*.dmg | head -1)"
+DMG="$(ls -t "$DMG_DIR"/Gameplan\ Dev_*.dmg | head -1)"
 echo "› opening $DMG"
 open "$DMG"
-echo "Drag Gameplan to Applications, choose Replace, eject the disk, then open Gameplan."
+echo "Drag Gameplan Dev to Applications, choose Replace, eject the disk, then open Gameplan Dev. It keeps its own data, apart from Gameplan."
