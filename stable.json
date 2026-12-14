@@ -1,11 +1,11 @@
 {
-  "version": "0.2.1",
-  "notes": "## What's Changed\n* Hotfix v0.2.1: installer window layout by @cann1neof in https://github.com/burinworks/gameplan/pull/26\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.2.0...v0.2.1",
-  "pub_date": "2026-12-13T18:37:51.651Z",
+  "version": "0.3.0",
+  "notes": "## What's Changed\n* Promote main → beta by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/27\n* Promote beta → test by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/28\n* About: every Support and Legal link works by @cann1neof in https://github.com/burinworks/gameplan/pull/29\n* Promote test → beta by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/30\n* Promote beta → main by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/31\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.2.1...v0.3.0",
+  "pub_date": "2026-12-14T11:32:41.552Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVk1ZS84WVZIVGdWeHRkbnJKU3AzVjhWYXgwYjZmcDY4eFpvUUhzS0t4WHVhQXd5cjZLa0hwUUE0YjRrUUN0SGN5am9JQ2RnRTY4am0vdUw1R2Rjc3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTg3MDYzCWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuMi4xCmdKUEFsWTR3MkRuY3AzN0hSVXpvVnczQ2FjWHVZQ0RjbldJbkJLOXNlcHllc2NWZTVwbWVqeEVodVNacHJKYzZhcXhLbHlZc2JCeWh3ODU1em1SbEF3PT0K",
-      "url": "https://github.com/burinworks/gameplan/releases/download/v0.2.1/Gameplan.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOWJmeFE2M2Ftd1FKYjI1VEpPeWsxbkl3SGlzMGcyMC94VnQyZkhWcmFIczB2aXp0dGdlakVGbC9HV3krVnMwcTRIK09jV2JiTHZ2U213R3dOQzZxdVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ3OTUzCWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuMy4wCmVCTlZVb2ZGeGg2VngwS1MvUlNPOVlGTXh2cndTQkh6cmVYT1Jwc25Qdi9jNGpmcEhITSsxMW5GaFN6cmZWcTF1a0FaaWplOGdpQkZhbEx3SUNQZkFnPT0K",
+      "url": "https://github.com/burinworks/gameplan/releases/download/v0.3.0/Gameplan.app.tar.gz"
     }
   }
 }
