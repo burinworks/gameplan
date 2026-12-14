@@ -9,17 +9,23 @@ import { IconTile } from '../rows/appearance';
 const AUTHOR = { name: 'Alexander Ikonnikov', url: 'https://github.com/cann1neof' };
 const YEAR = 2026;
 
-type Item = { label: string; href?: string };
+type Item = { label: string; href: string };
+
+const doc = (file: string) => `${REPO_URL}/blob/main/${file}`;
 
 const SUPPORT: Item[] = [
   { label: 'GitHub', href: REPO_URL },
-  { label: 'Report a Bug', href: `${REPO_URL}/issues/new` },
-  { label: 'Ideas & Questions' },
-  { label: 'Send Feedback' },
-  { label: 'Security Issue' },
+  { label: 'Report a Bug', href: `${REPO_URL}/issues/new?template=bug_report.yml` },
+  { label: 'Ideas & Questions', href: `${REPO_URL}/discussions` },
+  { label: 'Send Feedback', href: `${REPO_URL}/issues/new?template=feedback.yml` },
+  { label: 'Security Issue', href: `${REPO_URL}/security/advisories/new` },
 ];
 
-const LEGAL: Item[] = [{ label: 'Privacy' }, { label: 'License', href: `${REPO_URL}/blob/main/LICENSE` }, { label: 'Acknowledgements' }];
+const LEGAL: Item[] = [
+  { label: 'Privacy', href: doc('PRIVACY.md') },
+  { label: 'License', href: doc('LICENSE') },
+  { label: 'Acknowledgements', href: doc('ACKNOWLEDGEMENTS.md') },
+];
 
 function Out({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   return (
@@ -44,20 +50,13 @@ const revealAfter = () => 5 + Math.floor(Math.random() * 5);
 function Links({ label, items }: { label: string; items: Item[] }) {
   return (
     <ul className="gp-about__links" aria-label={label}>
-      {items.map((it) =>
-        it.href ? (
-          <li key={it.label}>
-            <Out className="gp-about__link" href={it.href}>
-              {it.label}
-            </Out>
-          </li>
-        ) : (
-          <li key={it.label} className="gp-about__missing" data-missing="" title="Not set up yet">
-            <span>{it.label}</span>
-            <span className="gp-about__missing-tag">Missing</span>
-          </li>
-        ),
-      )}
+      {items.map((it) => (
+        <li key={it.label}>
+          <Out className="gp-about__link" href={it.href}>
+            {it.label}
+          </Out>
+        </li>
+      ))}
     </ul>
   );
 }

@@ -1,0 +1,15 @@
+name: Send feedback
+description: Tell us what works, what does not, or what you miss.
+labels: [feedback]
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Copy it from Settings › About.
