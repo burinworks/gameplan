@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gameplan: the plan your AI agents write to and you sign off</title>
+<meta name="description" content="Gameplan is a local Mac planner that AI agents update over MCP. Finished agent work waits for your review before it counts as done.">
+<meta property="og:title" content="Gameplan">
+<meta property="og:description" content="A local Mac planner your AI agents update over MCP. Nothing is done until you review it.">
+<meta property="og:image" content="https://burinworks.github.io/gameplan/img/review-pane-light.png">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="container nav__row">
+    <a class="wordmark" href="#top" aria-label="Gameplan, back to top">
+      <img src="img/icon.png" alt="" width="28" height="28">
+      <span>Gameplan</span>
+    </a>
+    <nav class="track" aria-label="A task's four statuses">
+      <a href="#todo">Todo</a>
+      <a href="#doing">Doing</a>
+      <a href="#review">Review</a>
+      <a href="#done">Done</a>
+    </nav>
+    <a class="btn btn--quiet nav__get" href="https://github.com/burinworks/gameplan/releases/latest">Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="container hero__in">
+    <div class="hero__head">
+      <h1>Nothing is done until you review it.</h1>
+      <div class="hero__side">
+        <p class="lede">A local Mac planner your AI agents update over MCP.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href="https://github.com/burinworks/gameplan/releases/latest">Download for Mac</a>
+          <a class="btn btn--quiet" href="https://github.com/burinworks/gameplan">View source</a>
+        </div>
+      </div>
+    </div>
+    <figure class="shot shot--hero" data-slot="hero" data-kind="product" data-alt="A project timeline with a task open in Review, showing Accept and Send back">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/review-pane-dark.png">
+        <img src="img/review-pane-light.png" alt="A project timeline in Gameplan. The task Add the invoice endpoints is open in Review: Claude Code finished it, and the pane offers Accept and Send back." width="2880" height="1800" fetchpriority="high">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec--todo" id="todo">
+  <div class="container">
+    <div class="split-head">
+      <h2>An agent plans the whole milestone in one call</h2>
+      <dl class="facts">
+        <div><dt><code>plan_milestone</code></dt><dd>Tasks, to-dos, dates and what waits for what.</dd></div>
+        <div><dt>All or nothing</dt><dd>A dependency cycle or an unknown area writes nothing at all.</dd></div>
+      </dl>
+    </div>
+    <figure class="shot shot--wide shot--bars" data-slot="timeline" data-kind="product" data-alt="A project timeline with milestones, task bars and dependency arrows">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/timeline-dark.png">
+        <img src="img/timeline-light.png" alt="The Billing API v2 project as a timeline: three milestones, ten task bars and the arrows between tasks that wait for each other." width="2880" height="1800" loading="lazy">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec--doing" id="doing">
+  <div class="container doing">
+    <figure class="shot shot--pane shot--todos" data-slot="todos" data-kind="product" data-alt="A task pane on its To-dos tab, two of four ticked">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/doing-pane-dark.png">
+        <img src="img/doing-pane-light.png" alt="The task Retry failed webhooks, status Doing, with two of its four to-dos ticked." width="2880" height="1800" loading="lazy">
+      </picture>
+    </figure>
+    <div class="doing__text">
+      <h2>It ticks each to-do the moment it finishes one</h2>
+      <p class="lede">So the bar on your timeline moves while the work happens, not after.</p>
+      <figure class="note">
+        <blockquote>Attempts are stored and back off. Next: stop after six tries.</blockquote>
+        <figcaption>A pick-up note. The agent leaves one line each time it stops, so the next session knows where to start.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--review" id="review">
+  <div class="container review">
+    <div class="review__text">
+      <h2>Agents get 33 tools. None accepts a review.</h2>
+      <p class="lede">Finished work waits in Review. Accept it, or send it back with a note the agent reads next time.</p>
+    </div>
+    <figure class="shot shot--pane shot--review" data-slot="review" data-kind="product" data-alt="A task pane in Review with Accept and Send back buttons">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/review-pane-dark.png">
+        <img src="img/review-pane-light.png" alt="The task Add the invoice endpoints in Review. A banner reads Claude Code finished this, with Accept and Send back buttons, and a pull request listed under Deliverables." width="2880" height="1800" loading="lazy">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec--done" id="done">
+  <div class="container">
+    <div class="split-head">
+      <h2>Done is a word only you can say</h2>
+      <p class="lede">Accept a task and it joins Done this week on Home, above the timeline of every project.</p>
+    </div>
+    <figure class="shot shot--done" data-slot="done" data-kind="product" data-alt="Home's Done this week strip above the timeline of all projects">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/home-dark.png">
+        <img src="img/home-light.png" alt="Home in Gameplan: Done this week lists three accepted tasks, above a timeline of the project's three milestones." width="2880" height="1800" loading="lazy">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec--connect" id="connect">
+  <div class="container connect">
+    <div class="connect__figure">
+      <h2>Point your agent at port 4747</h2>
+      <p class="lede">The app shows each command with your own token, ready to copy.</p>
+    </div>
+    <div class="tabs" data-tabs>
+      <div class="tabs__list" role="tablist" aria-label="Agent">
+        <button type="button" role="tab" id="tab-claude" aria-controls="panel-claude" aria-selected="true">Claude Code</button>
+        <button type="button" role="tab" id="tab-codex" aria-controls="panel-codex" aria-selected="false" tabindex="-1">Codex</button>
+        <button type="button" role="tab" id="tab-gemini" aria-controls="panel-gemini" aria-selected="false" tabindex="-1">Gemini CLI</button>
+        <button type="button" role="tab" id="tab-cursor" aria-controls="panel-cursor" aria-selected="false" tabindex="-1">Cursor</button>
+      </div>
+      <figure class="code" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
+        <figcaption>Terminal</figcaption>
+        <pre><code>claude mcp add --transport http gameplan \
+  http://127.0.0.1:4747/mcp \
+  --header "Authorization: Bearer &lt;token&gt;"</code></pre>
+      </figure>
+      <figure class="code" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex">
+        <figcaption>~/.codex/config.toml</figcaption>
+        <pre><code>[mcp_servers.gameplan]
+url = "http://127.0.0.1:4747/mcp"
+http_headers = { Authorization = "Bearer &lt;token&gt;" }</code></pre>
+      </figure>
+      <figure class="code" role="tabpanel" id="panel-gemini" aria-labelledby="tab-gemini">
+        <figcaption>Terminal</figcaption>
+        <pre><code>gemini mcp add --transport http \
+  --header "Authorization: Bearer &lt;token&gt;" \
+  gameplan http://127.0.0.1:4747/mcp</code></pre>
+      </figure>
+      <figure class="code" role="tabpanel" id="panel-cursor" aria-labelledby="tab-cursor">
+        <figcaption>~/.cursor/mcp.json</figcaption>
+        <pre><code>{ "mcpServers": { "gameplan": {
+  "url": "http://127.0.0.1:4747/mcp",
+  "headers": { "Authorization": "Bearer &lt;token&gt;" }
+} } }</code></pre>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--local" id="local">
+  <div class="container local">
+    <h2>Everything lives in one SQLite file</h2>
+    <table class="specs">
+      <thead><tr><th scope="col">What</th><th scope="col">Where it lives</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Your data</th><td>In Application Support, on your Mac only</td></tr>
+        <tr><th scope="row">The engine</th><td><code>127.0.0.1:4747</code>, answering local hosts only</td></tr>
+        <tr><th scope="row">Backups</th><td>A snapshot every day, the last 30 kept</td></tr>
+        <tr><th scope="row">The app</th><td>In the menu bar, started at login</td></tr>
+        <tr><th scope="row">Agent access</th><td>A token you can rotate, and every new app asks first</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec sec--get" id="download">
+  <div class="container get">
+    <div class="get__text">
+      <h2>Put the plan in your menu bar</h2>
+      <p class="lede">For Macs with Apple silicon. It updates itself after the first install.</p>
+      <div class="actions">
+        <a class="btn btn--primary" href="https://github.com/burinworks/gameplan/releases/latest">Download for Mac</a>
+      </div>
+      <p class="fine">The app is not notarized yet. The first time, right-click it in Applications and choose Open.</p>
+    </div>
+    <figure class="shot shot--menubar" data-slot="menubar" data-kind="product" data-alt="Gameplan's menu bar dropdown">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="img/menubar-dark.png">
+        <img src="img/menubar-light.png" alt="The menu bar dropdown: a capture field, today's two planned tasks and one task that needs review." width="640" height="576" loading="lazy">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="container foot__row">
+    <a class="wordmark" href="#top" aria-label="Gameplan, back to top">
+      <img src="img/icon.png" alt="" width="24" height="24">
+      <span>Gameplan</span>
+    </a>
+    <ul class="foot__links">
+      <li><a href="https://github.com/burinworks/gameplan">Source</a></li>
+      <li><a href="https://github.com/burinworks/gameplan/releases">Releases</a></li>
+      <li><a href="https://github.com/burinworks/gameplan/blob/main/docs/agent-instructions.md">Rules for agents</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+window.hallmarkSlots = (m) => { for (const [k, v] of Object.entries(m)) { const s = document.querySelector(`[data-slot="${k}"]`); if (!s) continue; const im = new Image(); im.src = typeof v === 'string' ? v : v.src; im.alt = (typeof v === 'object' && v.alt) || s.dataset.alt || ''; s.querySelectorAll(':scope > img').forEach((o) => o.remove()); s.prepend(im); } };
+document.querySelectorAll('[data-slot] img').forEach((i) => { if (i.complete && !i.naturalWidth) i.remove(); else i.addEventListener('error', () => i.remove(), { once: true }); });
+
+(() => {
+  const links = [...document.querySelectorAll('.track a')];
+  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      links.forEach((a) => a.removeAttribute('aria-current'));
+      byId.get(e.target.id)?.setAttribute('aria-current', 'true');
+    }
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  byId.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+  new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) links.forEach((x) => x.removeAttribute('aria-current')); }, { rootMargin: '-45% 0px -50% 0px' }).observe(document.getElementById('top'));
+
+  for (const box of document.querySelectorAll('[data-tabs]')) {
+    const tabs = [...box.querySelectorAll('[role="tab"]')];
+    const pick = (t, focus) => {
+      for (const x of tabs) {
+        const on = x === t;
+        x.setAttribute('aria-selected', String(on));
+        x.tabIndex = on ? 0 : -1;
+        document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+      }
+      if (focus) t.focus({ preventScroll: true });
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => pick(t, false));
+      t.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        pick(tabs[(i + d + tabs.length) % tabs.length], true);
+      });
+    });
+    pick(tabs[0], false);
+  }
+})();
+</script>
+</body>
+</html>
