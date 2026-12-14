@@ -74,22 +74,23 @@ describe('About', () => {
     expect(screen.getByText('Version 0.4.6 (build 214) · beta')).toBeInTheDocument();
   });
 
-  it('links to the repo, bug reports and the license', async () => {
+  it('every support and legal item is a working link', async () => {
     openSheet('about');
     await about();
-    expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/burinworks/gameplan');
-    expect(screen.getByRole('link', { name: 'Report a Bug' })).toHaveAttribute('href', 'https://github.com/burinworks/gameplan/issues/new');
-    expect(screen.getByRole('link', { name: 'License' })).toHaveAttribute('href', 'https://github.com/burinworks/gameplan/blob/main/LICENSE');
-    expect(screen.getByRole('link', { name: 'Alexander Ikonnikov' })).toHaveAttribute('href', 'https://github.com/cann1neof');
-  });
-
-  it('marks what is not set up yet as missing, not as links', async () => {
-    openSheet('about');
-    await about();
-    for (const name of ['Ideas & Questions', 'Send Feedback', 'Security Issue', 'Privacy', 'Acknowledgements']) {
-      expect(screen.queryByRole('link', { name })).toBeNull();
-      expect(screen.getByText(name).closest('[data-missing]')).toHaveTextContent('Missing');
-    }
+    const R = 'https://github.com/burinworks/gameplan';
+    const want: [string, string][] = [
+      ['GitHub', R],
+      ['Report a Bug', `${R}/issues/new?template=bug_report.yml`],
+      ['Ideas & Questions', `${R}/discussions`],
+      ['Send Feedback', `${R}/issues/new?template=feedback.yml`],
+      ['Security Issue', `${R}/security/advisories/new`],
+      ['Privacy', `${R}/blob/main/PRIVACY.md`],
+      ['License', `${R}/blob/main/LICENSE`],
+      ['Acknowledgements', `${R}/blob/main/ACKNOWLEDGEMENTS.md`],
+      ['Alexander Ikonnikov', 'https://github.com/cann1neof'],
+    ];
+    for (const [name, href] of want) expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    expect(document.querySelector('[data-missing]')).toBeNull();
   });
 
   it('Quit Gameplan quits', async () => {
