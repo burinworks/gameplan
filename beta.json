@@ -1,11 +1,11 @@
 {
-  "version": "0.3.2",
-  "notes": "## What's Changed\n### Changes\n* Promote starts CI on the pull request it opens by @cann1neof in https://github.com/burinworks/gameplan/pull/50\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.3.1...v0.3.2",
-  "pub_date": "2026-12-15T11:31:21.032Z",
+  "version": "0.4.0",
+  "notes": "## What's Changed\n### Changes\n* GitHub Pages landing site by @cann1neof in https://github.com/burinworks/gameplan/pull/33\n* Publish readiness: no release for site-only changes, audit fix, Dependabot by @cann1neof in https://github.com/burinworks/gameplan/pull/39\n* Promote starts CI on the pull request it opens by @cann1neof in https://github.com/burinworks/gameplan/pull/50\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.3.0...v0.4.0",
+  "pub_date": "2026-12-15T11:57:19.314Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVVvZ2JHcFEzSFl1UzkyYUZXZE1jWHY2KzJxL1JEdUZIOU1xbnlhbTNSOG9hczZyaGxFNEtSWTg5UlNOZWN1bXlsZmJpemdGMWRaZ2FsMk8zWkhzTHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzM0MjY5CWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuMy4yCi9vaEptbUM5TjRFUWxiU2tvaTdCUXQwMHp0eGJXNzRGdEZZbk1tQTFjeHczM3FOZVpyZ05UdGlNMmRJejNxNVFxOWZVQ0JvTjBYQ1JCN1NwRDM1NkF3PT0K",
-      "url": "https://github.com/burinworks/gameplan/releases/download/v0.3.2/Gameplan.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVNQVzhOcjIzU2xoU1lDY3k0V0FkWVRNWFlTV21pWEt3dlNCSGViSlRhaksyaHJkOG50dmdVazl6L2JycXN0a1J4SGhBM0lLUHFKdG0ySVBwTzBWN3dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzM1ODI0CWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wClhHNy92d3VQNk5YMmpMZVdEVmQ4am1GV29vOWs0U1pLb1ZFUlV0ZFNqVUV0cXI5bU5mN3R1Z2pqdjlhcGZtS083QTFLalE5aERkY0ZnbUU0VG05bEFRPT0K",
+      "url": "https://github.com/burinworks/gameplan/releases/download/v0.4.0/Gameplan.app.tar.gz"
     }
   }
 }
