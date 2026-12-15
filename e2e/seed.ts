@@ -49,7 +49,7 @@ export async function startSeeded(): Promise<Seeded> {
   let out = '';
   const child = spawn(process.execPath, ['dist/src/server/main.js'], {
     cwd: root,
-    env: { ...process.env, GAMEPLAN_PORT: String(port), GAMEPLAN_DB: join(dir, 'gameplan.db'), GAMEPLAN_UI: join(root, 'dist', 'ui') },
+    env: { ...process.env, GAMEPLAN_PORT: String(port), GAMEPLAN_DB: join(dir, 'gameplan.db'), GAMEPLAN_UI: join(root, 'dist', 'ui'), GAMEPLAN_DEMO: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout?.on('data', (b) => (out += String(b)));
@@ -70,6 +70,8 @@ export async function startSeeded(): Promise<Seeded> {
       if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${await r.text()}`);
       return (await r.json()) as T;
     };
+    const seededAt = new Date().toISOString();
+    await call('PATCH', '/api/settings', { onboarded_at: seededAt, get_started_dismissed_at: seededAt });
     type Ms = { id: string; name: string };
     const project = async (name: string, template: string, startDate: string, color?: string) => {
       const p = await call<{ slug: string }>('POST', '/api/projects', { name, template, startDate, ...(color ? { color } : {}) });
@@ -104,4 +106,54 @@ export async function startSeeded(): Promise<Seeded> {
     await stop();
     throw e;
   }
+}
+
+export interface Fresh {
+  baseURL: string;
+  stop(): Promise<void>;
+  restart(): Promise<void>;
+}
+
+export async function freshEngine(): Promise<Fresh> {
+  const dir = mkdtempSync(join(tmpdir(), 'gameplan-e2e-fresh-'));
+  const port = await freePort();
+  const baseURL = `http://127.0.0.1:${port}`;
+  let child: ChildProcess | null = null;
+  let out = '';
+  const env = { ...process.env, GAMEPLAN_PORT: String(port), GAMEPLAN_DB: join(dir, 'gameplan.db'), GAMEPLAN_UI: join(root, 'dist', 'ui') };
+  delete (env as Record<string, string | undefined>).GAMEPLAN_DEMO;
+  const start = async (): Promise<void> => {
+    out = '';
+    child = spawn(process.execPath, ['dist/src/server/main.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout?.on('data', (b) => (out += String(b)));
+    child.stderr?.on('data', (b) => (out += String(b)));
+    await waitUp(baseURL, child, () => out);
+  };
+  const halt = async (): Promise<void> => {
+    const c = child;
+    child = null;
+    if (c && c.exitCode === null) {
+      const done = new Promise((r) => c.once('exit', r));
+      c.kill('SIGTERM');
+      await done;
+    }
+  };
+  try {
+    await start();
+  } catch (e) {
+    await halt();
+    rmSync(dir, { recursive: true, force: true });
+    throw e;
+  }
+  return {
+    baseURL,
+    restart: async () => {
+      await halt();
+      await start();
+    },
+    stop: async () => {
+      await halt();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
 }

@@ -178,6 +178,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 | `pane` | `d-3` `ease-drawer` | Pane |
 | `highlight` | 1200ms ease-out | Agent-change fade |
 | `undo` | 6s | Undo window after soft delete |
+| `d-intro-handoff` / `-move` / `-wait` / `-dot` / `-reduced` / `-spin` / `-drift` | 500ms / 600ms / 200ms / 300ms / 150ms / 900ms / 40s | Intro only: hand-off to the app, cursor and logo moves, wordmark delay, progress dots, crossfade under reduced motion, waiting spinner, background drift |
 
 Component CSS never writes raw `ms`/`s` values; `ui/test/motion-tokens.test.ts` checks it. Colour changes use plain `ease`; never ease-in.
 

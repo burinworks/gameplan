@@ -2,7 +2,8 @@ import { useAppIcon } from '../shell/appIcon';
 import { useDockBadge } from '../shell/useDockBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from 'wouter';
-import { ArchivedView, setErrorLine, useSettings } from '../api/hooks';
+import { ApiError } from '../api/client';
+import { ArchivedView, setErrorLine, useOnboarding, useProject, useSettings } from '../api/hooks';
 import { undoLast } from '../api/live';
 import { Pane, useCloseTask, usePaneNav } from '../pane/Pane';
 import { SettingsSheet } from '../screens/settings/SettingsSheet';
@@ -16,7 +17,7 @@ import { ProjectSettings } from '../screens/project/ProjectSettings';
 import { openTopSearch, SearchControl } from '../search/QuickSearch';
 import { NewProject } from '../sheets/NewProject';
 import { EngineDown } from '../shell/EngineDown';
-import { native, onNavigate } from '../shell/native';
+import { isTauri, native, onNavigate } from '../shell/native';
 import { Sidebar } from '../shell/Sidebar';
 import { TopBar } from '../shell/TopBar';
 import { applyTheme, themeFrom, windowOpacity } from '../theme';
@@ -28,7 +29,7 @@ import { useArchivedFlag } from './archived';
 import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
 import { KEYS, useShortcut } from './shortcuts';
 import { skipNextExit } from '../ui/motion';
-import { flushIntroPending } from '../screens/intro/finish';
+import { flushIntroPending, nav } from '../screens/intro/finish';
 
 export const LAST_ROUTE_KEY = 'gp.lastRoute';
 
@@ -58,6 +59,9 @@ function SettingsLink({ page, back }: { page?: string; back: string }) {
 }
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
+  const project = useProject(slug);
+  const demoGone = project.data?.project.demo === true && project.error instanceof ApiError && project.error.code === 'not_found';
+  if (demoGone) return <Redirect to={paths.home} replace />;
   return <ProjectScreen slug={slug} tab={isTab(tab) ? tab : 'timeline'} />;
 }
 
@@ -165,6 +169,10 @@ export function App() {
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
   useEffect(() => void flushIntroPending(), []);
+  const firstRun = useOnboarding().data?.showIntro === true;
+  useEffect(() => {
+    if (firstRun && !isTauri()) nav.leave(paths.intro);
+  }, [firstRun]);
 
   useShortcut(KEYS.search, openTopSearch);
   useShortcut('/', openTopSearch);

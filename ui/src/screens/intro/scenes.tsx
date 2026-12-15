@@ -45,6 +45,7 @@ function StoryScene({ ctx, script, capture }: { ctx: SceneCtx; script: (show: (o
     <StoryWindow
       story={story}
       path={started}
+      active={ctx.active}
       rootRef={root}
       navRef={nav}
       overlay={

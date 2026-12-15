@@ -23,7 +23,7 @@ export function LookScene({ ctx }: { ctx: SceneCtx }) {
   const ready = ctx.onboarding !== undefined;
   return (
     <>
-      {ready && <StoryWindow story={story} path={landingPath(ctx.onboarding?.demoSlug ?? null)} />}
+      {ready && <StoryWindow story={story} active={ctx.active} path={landingPath(ctx.onboarding?.demoSlug ?? null)} />}
       <div className="intro-look">
         <Segmented label="Appearance" value={ctx.choices.appearance} options={THEMES} onChange={(appearance) => ctx.setChoices({ appearance })} />
         <div className="gp-set-swatches intro-swatches" role="radiogroup" aria-label="Accent colour">

@@ -27,6 +27,14 @@ If the engine stops while the app runs, the app restarts it after 1, 2, 4 and 8 
 
 ⌘Q (or Quit in the menu bar) sends the engine SIGTERM, waits up to 5 seconds, then kills it. The app starts the engine with `GAMEPLAN_STDIN_LIFELINE=1` and holds its stdin, so if the app is force-quit or crashes the engine exits too instead of running on its own.
 
+## First launch
+
+At start the engine checks the database once: with `onboarded_at` set it does nothing; with a project of your own and no `onboarded_at` (an install from before the intro) it sets `onboarded_at` and dismisses Get started; otherwise it creates the demo project if there are no projects at all (`GAMEPLAN_DEMO=0` skips that) and `GET /api/onboarding` answers `showIntro: true`. On a new database it also stores the Mac's time zone.
+
+The app asks `GET /api/onboarding` before opening a window. When `showIntro` is true and the launch was not at login it opens the `intro` window (borderless, sized to the work area of the screen under the pointer) with the main window created hidden behind it; a wrong or missing answer opens the main window as usual. The intro ends with the `finish_intro` command: the main window shows at the given path and the intro window closes. Reopening the app while the intro is up focuses the intro. Help › Show Intro runs `show_intro`.
+
+`GET /api/onboarding` → `{ showIntro, demoExists, demoSlug, getStarted: { visible, items: [{ id, done }] } }`. `POST /api/demo` adds the demo (409 if it exists), `DELETE /api/demo` removes it (404 if none). Agents can't add or remove it and can't set `onboarded_at` or `get_started_dismissed_at`; MCP `list_projects` marks it `demo: true`.
+
 ## Settings the app applies
 
 `open_at_login` (a LaunchAgent the app installs, started with `--at-login` so the window stays hidden) and `menu_bar_icon` are applied when you change them in Settings and again at every launch, so a change made from a browser tab takes effect next time the app starts. If the settings can't be read at launch, nothing is changed (the menu bar icon is shown so the app stays reachable).

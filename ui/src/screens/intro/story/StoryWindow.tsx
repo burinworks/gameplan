@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode, type Ref } from 'react';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { setTransport } from '../../../api/client';
@@ -18,22 +18,24 @@ export interface StoryNav {
 export interface StoryWindowProps {
   story: Story;
   path: string;
+  active: boolean;
   rootRef?: Ref<HTMLDivElement>;
   navRef?: { current: StoryNav | null };
   overlay?: ReactNode;
 }
 
-export function StoryWindow({ story, path, rootRef, navRef, overlay }: StoryWindowProps) {
+export function StoryWindow({ story, path, active, rootRef, navRef, overlay }: StoryWindowProps) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [newProject, setNewProject] = useState(false);
   const loc = useMemo(() => memoryLocation({ path }), [story]);
   const qc = useMemo(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false, refetchOnWindowFocus: false } } }), [story]);
   const actions = useMemo(() => ({ openNewProject: () => setNewProject(true), openSearch: () => {} }), []);
 
-  if (current !== story) {
+  useLayoutEffect(() => {
+    if (!active || current === story) return;
     current = story;
     setTransport(story.transport);
-  }
+  }, [active, story]);
   if (navRef) navRef.current = { navigate: (to) => loc.navigate(to, { replace: true }) };
 
   useEffect(() => {

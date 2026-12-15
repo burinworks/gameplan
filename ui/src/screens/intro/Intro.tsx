@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from '../../api/client';
 import { useOnboarding, useSettings, type Onboarding } from '../../api/hooks';
+import type { PublicSettings } from '../../api/types';
 import { asWeekStart } from '../../../../src/clock';
 import { applyTheme } from '../../theme';
 import { Button } from '../../ui';
@@ -42,6 +45,18 @@ function systemZone(): string {
   }
 }
 
+export function choicesFrom(s: Partial<PublicSettings> | undefined, firstRun: boolean, picked: Partial<IntroChoices>): IntroChoices {
+  return {
+    accent: s?.accent ?? DEFAULT_CHOICES.accent,
+    appearance: (s?.appearance as IntroChoices['appearance'] | undefined) ?? DEFAULT_CHOICES.appearance,
+    open_at_login: s?.open_at_login ?? DEFAULT_CHOICES.open_at_login,
+    menu_bar_icon: s?.menu_bar_icon ?? DEFAULT_CHOICES.menu_bar_icon,
+    time_zone: firstRun ? systemZone() : (s?.time_zone ?? systemZone()),
+    week_start: asWeekStart(s?.week_start),
+    ...picked,
+  };
+}
+
 function inControl(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   return !!el?.closest?.('input,textarea,select,pre,[contenteditable="true"],[role="menu"],[role="dialog"],[role="listbox"],[role="radiogroup"]');
@@ -54,29 +69,19 @@ export function Intro({ scenes = SCENES }: { scenes?: Scene[] }) {
   const [leaving, setLeaving] = useState<number | null>(null);
   const [ending, setEnding] = useState(false);
   const [picked, setPicked] = useState<Partial<IntroChoices>>({});
-  const [reduced] = useState(prefersReduced);
+  const [systemReduced] = useState(prefersReduced);
+  const motion = settings.data?.reduce_motion;
+  const reduced = motion === 'on' ? true : motion === 'off' ? false : systemReduced;
   const root = useRef<HTMLDivElement>(null);
   const done = useRef(false);
 
   const firstRun = onboarding.data?.showIntro !== false;
-  const s = settings.data;
-  const choices = useMemo<IntroChoices>(
-    () => ({
-      accent: s?.accent ?? DEFAULT_CHOICES.accent,
-      appearance: (s?.appearance as IntroChoices['appearance'] | undefined) ?? DEFAULT_CHOICES.appearance,
-      open_at_login: s?.open_at_login ?? DEFAULT_CHOICES.open_at_login,
-      menu_bar_icon: s?.menu_bar_icon ?? DEFAULT_CHOICES.menu_bar_icon,
-      time_zone: firstRun ? systemZone() : (s?.time_zone ?? systemZone()),
-      week_start: asWeekStart(s?.week_start),
-      ...picked,
-    }),
-    [s?.accent, s?.appearance, s?.open_at_login, s?.menu_bar_icon, s?.time_zone, s?.week_start, firstRun, picked],
-  );
+  const choices = useMemo(() => choicesFrom(settings.data, firstRun, picked), [settings.data, firstRun, picked]);
   const setChoices = useCallback((p: Partial<IntroChoices>) => setPicked((cur) => ({ ...cur, ...p })), []);
 
   useLayoutEffect(() => {
-    applyTheme({ appearance: choices.appearance, accent: choices.accent, reduce_motion: 'system' });
-  }, [choices.appearance, choices.accent]);
+    applyTheme({ appearance: choices.appearance, accent: choices.accent, reduce_motion: (motion as 'system' | 'on' | 'off' | undefined) ?? 'system' });
+  }, [choices.appearance, choices.accent, motion]);
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -130,18 +135,26 @@ export function Intro({ scenes = SCENES }: { scenes?: Scene[] }) {
     };
   }, []);
 
-  const latest = useRef({ choices, demoSlug: onboarding.data?.demoSlug ?? null, firstRun });
-  latest.current = { choices, demoSlug: onboarding.data?.demoSlug ?? null, firstRun };
+  const qc = useQueryClient();
+  const latest = useRef(picked);
+  latest.current = picked;
 
   const finish = useCallback(() => {
     if (done.current) return;
     done.current = true;
     for (const c of controllers.current.values()) c.abort();
     setEnding(true);
-    const { choices: c, demoSlug, firstRun: first } = latest.current;
     const wait = new Promise<void>((r) => setTimeout(r, reduced ? FADE_REDUCED_MS : HANDOFF_MS));
-    void wait.then(() => finishIntro(c, demoSlug, { firstRun: first }));
-  }, [reduced]);
+    const known = Promise.all([
+      qc.ensureQueryData<Onboarding>({ queryKey: ['onboarding'], queryFn: () => api<Onboarding>('GET', '/api/onboarding') }).catch(() => undefined),
+      qc.ensureQueryData<PublicSettings>({ queryKey: ['settings'], queryFn: () => api<PublicSettings>('GET', '/api/settings') }).catch(() => undefined),
+    ]);
+    void Promise.all([known, wait]).then(([[ob, st]]) => {
+      const first = ob?.showIntro !== false;
+      const body = st ? choicesFrom(st, first, latest.current) : { ...latest.current };
+      return finishIntro(body, ob?.demoSlug ?? null, { firstRun: first });
+    });
+  }, [reduced, qc]);
 
   const last = at === scenes.length - 1;
   const next = useCallback(() => (last ? finish() : go(at + 1)), [last, finish, go, at]);

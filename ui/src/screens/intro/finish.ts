@@ -33,15 +33,15 @@ function store(body: unknown): void {
   }
 }
 
-export async function finishIntro(choices: IntroChoices, demoSlug: string | null, opts: { firstRun?: boolean } = {}): Promise<void> {
+export async function finishIntro(choices: Partial<IntroChoices>, demoSlug: string | null, opts: { firstRun?: boolean } = {}): Promise<void> {
   const body = { ...choices, ...(opts.firstRun === false ? {} : { onboarded_at: new Date().toISOString() }) };
   try {
     await api('PATCH', '/api/settings', body);
   } catch {
     store(body);
   }
-  await native.setLoginItem(choices.open_at_login);
-  await native.setMenuBarIcon(choices.menu_bar_icon);
+  if (choices.open_at_login !== undefined) await native.setLoginItem(choices.open_at_login);
+  if (choices.menu_bar_icon !== undefined) await native.setMenuBarIcon(choices.menu_bar_icon);
   await native.finishIntro(landingPath(demoSlug));
   if (!isTauri()) nav.leave(landingPath(demoSlug));
 }
