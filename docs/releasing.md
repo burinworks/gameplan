@@ -30,7 +30,7 @@ Beta and stable are the same app, so a beta tester moves to the next stable in p
 | push to `main` | `vX.(Y+1).0` |
 | `hotfix/*` PR merged into `main` | `vX.Y.(Z+1)` above every tag in the newest stable's `X.Y` series |
 | `VERSION` above every tag, ending in `.0` | the next stable takes exactly that |
-| nothing changed since the channel's last tag | no release |
+| nothing outside `site/` and `.github/` changed since the channel's last tag | no release |
 
 Promoted stables end in `.0`; a hotfix is the one stable that doesn't. Betas never end in `.0`, and the next beta after a hotfix goes above it. Hyphen tags are ignored. `VERSION` is a floor: bump it only for a bigger jump. A pushed `v*` tag also releases; one with a hyphen or not ending in `.0` is a pre-release.
 
