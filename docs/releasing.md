@@ -44,7 +44,7 @@ Promoted stables end in `.0`; a hotfix is the one stable that doesn't. Betas nev
 
 - **CI** (`ci.yml`): every PR and push to `test`, `beta`, `main`. *Build & test* runs lint, tests and the web build; *App build* builds the channel's DMG on macOS, smoke-tests it and uploads it as an artifact. Testers download that artifact.
 - **Release** (`release.yml`): push to `beta` or `main`, or a `v*` tag. *Plan* picks the tag; *Release* runs in the `beta` or `stable` environment (`stable` waits for approval), tests, builds with the update-signing key, creates the GitHub release (pre-release for beta) and updates `stable.json` / `beta.json` on `gh-pages`, served at `https://burinworks.github.io/gameplan/`.
-- **Promote** (`promote.yml`, run by hand): `test → beta`, `beta → main`, and the back-merges `main → beta`, `beta → test`. It opens a PR listing the commits. **Merge it with "Create a merge commit".**
+- **Promote** (`promote.yml`, run by hand): `test → beta`, `beta → main`, and the back-merges `main → beta`, `beta → test`. It opens a PR listing the commits and starts CI on it; GitHub holds the checks of a PR that Actions opened until someone approves them, so if the summary says CI waits, open the PR and choose **Approve and run**. **Merge it with "Create a merge commit".**
 
 Hotfix: branch `hotfix/…` from `main`, PR into `main` and merge it. The release workflow sees the `hotfix/` branch and ships `vX.Y.(Z+1)` as a stable release, which also moves the beta feed. Then run both back-merges.
 
