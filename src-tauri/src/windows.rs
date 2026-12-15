@@ -2,6 +2,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 
 pub const MAIN: &str = "main";
 pub const MENUBAR: &str = "menubar";
+pub const INTRO: &str = "intro";
 
 pub const INIT_SCRIPT: &str = "document.documentElement.dataset.shell = 'tauri';";
 
@@ -35,7 +36,7 @@ fn parse_url(s: &str) -> tauri::Url {
     s.parse().expect("engine url is valid")
 }
 
-fn create_main(app: &AppHandle, port: u16, path: Option<&str>) -> tauri::Result<WebviewWindow> {
+fn create_main(app: &AppHandle, port: u16, path: Option<&str>, visible: bool) -> tauri::Result<WebviewWindow> {
     use tauri::window::{Effect, EffectState, EffectsBuilder};
     let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(parse_url(&main_url(port, path))))
         .on_new_window(|url, _| {
@@ -46,6 +47,7 @@ fn create_main(app: &AppHandle, port: u16, path: Option<&str>) -> tauri::Result<
         .inner_size(1440.0, 900.0)
         .min_inner_size(1080.0, 680.0)
         .center()
+        .visible(visible)
         .transparent(true)
         .effects(EffectsBuilder::new().effect(Effect::Sidebar).state(EffectState::FollowsWindowActiveState).build())
         .initialization_script(INIT_SCRIPT);
@@ -79,7 +81,7 @@ pub fn presence(main_visible: bool, has_tray: bool) -> Presence {
 
 pub fn sync_presence(app: &AppHandle) {
     let visible = app.get_webview_window(MAIN).is_some_and(|w| w.is_visible().unwrap_or(false));
-    set_presence(app, visible);
+    set_presence(app, visible || app.get_webview_window(INTRO).is_some());
 }
 
 fn set_presence(app: &AppHandle, main_visible: bool) {
@@ -101,7 +103,7 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     let (win, fresh) = match app.get_webview_window(MAIN) {
         Some(w) => (w, false),
-        None => match create_main(app, port, path) {
+        None => match create_main(app, port, path, true) {
             Ok(w) => {
                 app.state::<crate::engine::Engine>().window_opened();
                 (w, true)
@@ -127,6 +129,112 @@ pub fn hide_main(app: &AppHandle) {
         let _ = w.hide();
     }
     set_presence(app, false);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstWindow {
+    Intro,
+    Main,
+    None,
+}
+
+pub fn first_window(at_login: bool, start_hidden: bool, has_tray: bool, show_intro: bool) -> FirstWindow {
+    match (at_login, show_intro) {
+        (true, _) if start_hidden && has_tray => FirstWindow::None,
+        (true, _) => FirstWindow::Main,
+        (false, true) => FirstWindow::Intro,
+        (false, false) => FirstWindow::Main,
+    }
+}
+
+pub fn parse_onboarding(body: Option<&str>) -> bool {
+    body.and_then(|b| serde_json::from_str::<serde_json::Value>(b).ok())
+        .and_then(|v| v.get("showIntro").and_then(|x| x.as_bool()))
+        .unwrap_or(false)
+}
+
+pub fn intro_frame(screen: Frame, work: Frame) -> Frame {
+    if work.2 > 0.0 && work.3 > 0.0 {
+        work
+    } else {
+        screen
+    }
+}
+
+fn intro_monitor(app: &AppHandle) -> Option<tauri::Monitor> {
+    app.cursor_position()
+        .ok()
+        .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+}
+
+fn create_intro(app: &AppHandle, port: u16) -> tauri::Result<WebviewWindow> {
+    let url = parse_url(&format!("{}{INTRO}", engine_url(port)));
+    let win = WebviewWindowBuilder::new(app, INTRO, WebviewUrl::External(url))
+        .title("Gameplan")
+        .decorations(false)
+        .resizable(false)
+        .shadow(false)
+        .visible(false)
+        .initialization_script(INIT_SCRIPT)
+        .on_new_window(|url, _| {
+            open_outside(&url);
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .build()?;
+    if let Some(m) = intro_monitor(app) {
+        let screen = (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64);
+        let area = m.work_area();
+        let work = (area.position.x as f64, area.position.y as f64, area.size.width as f64, area.size.height as f64);
+        let (x, y, w, h) = intro_frame(screen, work);
+        let _ = win.set_size(tauri::PhysicalSize::new(w.round() as u32, h.round() as u32));
+        let _ = win.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    }
+    win.on_window_event(|e| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+            api.prevent_close();
+        }
+    });
+    Ok(win)
+}
+
+pub fn focus_intro(app: &AppHandle) -> bool {
+    let Some(w) = app.get_webview_window(INTRO) else { return false };
+    let _ = w.show();
+    let _ = w.set_focus();
+    true
+}
+
+pub fn show_intro(app: &AppHandle, port: u16) {
+    if port == 0 || focus_intro(app) {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    if app.get_webview_window(MAIN).is_none() {
+        match create_main(app, port, None, false) {
+            Ok(_) => app.state::<crate::engine::Engine>().window_opened(),
+            Err(e) => eprintln!("gameplan: could not prepare the main window: {e}"),
+        }
+    }
+    match create_intro(app, port) {
+        Ok(w) => {
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+        Err(e) => {
+            eprintln!("gameplan: could not open the intro: {e}");
+            show_main(app, port, None);
+        }
+    }
+}
+
+pub fn finish_intro(app: &AppHandle, port: u16, path: &str) {
+    show_main(app, port, Some(path));
+    if let Some(w) = app.get_webview_window(INTRO) {
+        let _ = w.destroy();
+    }
+    sync_presence(app);
 }
 
 pub const POPOVER_W: f64 = 320.0;
@@ -244,6 +352,28 @@ mod tests {
         assert_eq!(caps["windows"], serde_json::json!(["main"]));
         let shared: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
         assert!(!shared["permissions"].as_array().unwrap().iter().any(|p| p == "core:window:allow-start-dragging"));
+    }
+    #[test]
+    fn the_intro_is_the_first_window_only_on_a_first_launch_by_hand() {
+        assert_eq!(first_window(false, true, true, true), FirstWindow::Intro);
+        assert_eq!(first_window(true, true, true, true), FirstWindow::None);
+        assert_eq!(first_window(true, true, false, true), FirstWindow::Main);
+        assert_eq!(first_window(true, false, true, true), FirstWindow::Main);
+        assert_eq!(first_window(false, true, true, false), FirstWindow::Main);
+    }
+    #[test]
+    fn a_bad_onboarding_answer_never_shows_the_intro() {
+        assert!(parse_onboarding(Some(r#"{"showIntro":true}"#)));
+        assert!(!parse_onboarding(Some(r#"{"showIntro":false}"#)));
+        assert!(!parse_onboarding(None));
+        assert!(!parse_onboarding(Some("nope")));
+        assert!(!parse_onboarding(Some("{}")));
+    }
+    #[test]
+    fn the_intro_fills_the_screen_below_the_menu_bar_and_beside_the_dock() {
+        let screen = (0.0, 0.0, 1512.0, 982.0);
+        assert_eq!(intro_frame(screen, (0.0, 30.0, 1512.0, 880.0)), (0.0, 30.0, 1512.0, 880.0));
+        assert_eq!(intro_frame(screen, (0.0, 0.0, 0.0, 0.0)), screen);
     }
     #[test]
     fn engine_url_is_loopback_with_port() {

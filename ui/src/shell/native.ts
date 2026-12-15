@@ -54,6 +54,8 @@ export const UPDATE_EVENT = 'gp://update';
 
 export const native = {
   openMain: (path?: string): Promise<void> => call('open_main', { path: path ?? null }),
+  showIntro: (): Promise<void> => call('show_intro'),
+  finishIntro: (path: string): Promise<void> => call('finish_intro', { path }),
   setLoginItem: (on: boolean): Promise<void> => call('set_login_item', { on }),
   setMenuBarIcon: (on: boolean): Promise<void> => call('set_menu_bar_icon', { on }),
   hidePopover: (): Promise<void> => call('hide_popover'),

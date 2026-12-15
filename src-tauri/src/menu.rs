@@ -7,6 +7,7 @@ pub const ABOUT_ID: &str = "gp-about";
 pub const ABOUT_PATH: &str = "/settings/about";
 pub const UPDATES_ID: &str = "gp-updates";
 pub const UPDATES_PATH: &str = "/settings/general";
+pub const INTRO_ID: &str = "gp-intro";
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let name = app.package_info().name.clone();
@@ -59,7 +60,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::fullscreen(app, None)?, &PredefinedMenuItem::close_window(app, None)?],
     )?;
-    Menu::with_items(app, &[&app_menu, &edit, &window])
+    let intro = MenuItem::with_id(app, INTRO_ID, "Show Intro", true, None::<&str>)?;
+    let help = Submenu::with_items(app, "Help", true, &[&intro])?;
+    Menu::with_items(app, &[&app_menu, &edit, &window, &help])
 }
 
 pub fn target(id: &str) -> Option<&'static str> {
@@ -72,8 +75,12 @@ pub fn target(id: &str) -> Option<&'static str> {
 }
 
 pub fn on_event(app: &AppHandle, id: &str) {
-    let Some(path) = target(id) else { return };
     let port = app.state::<crate::engine::Engine>().port();
+    if id == INTRO_ID {
+        crate::windows::show_intro(app, port);
+        return;
+    }
+    let Some(path) = target(id) else { return };
     crate::windows::show_main(app, port, Some(path));
     if id == UPDATES_ID {
         crate::updater::check_for_updates(app.clone(), false);

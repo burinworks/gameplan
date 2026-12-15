@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "allow-app-commands"
 description = "The UI's bridge to the shell: open the main window, login item, menu bar icon, popover, quit, Dock badge, app icon, global shortcuts, notifications, storage, build info, updates, uninstall."
-commands.allow = ["open_main", "set_login_item", "set_menu_bar_icon", "hide_popover", "fit_popover", "quit", "set_dock_badge", "set_app_icon", "set_window_opacity", "set_hotkeys", "notify", "notify_permission", "pick_folder", "reveal_path", "restart_engine", "build_info", "uninstall", "update_state", "check_for_updates", "restart_to_update", "open_url"]
+commands.allow = ["open_main", "show_intro", "finish_intro", "set_login_item", "set_menu_bar_icon", "hide_popover", "fit_popover", "quit", "set_dock_badge", "set_app_icon", "set_window_opacity", "set_hotkeys", "notify", "notify_permission", "pick_folder", "reveal_path", "restart_engine", "build_info", "uninstall", "update_state", "check_for_updates", "restart_to_update", "open_url"]
