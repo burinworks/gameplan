@@ -1,8 +1,8 @@
 changelog:
   exclude:
     authors:
-      - github-actions
-      - dependabot
+      - github-actions[bot]
+      - dependabot[bot]
   categories:
     - title: New
       labels:
