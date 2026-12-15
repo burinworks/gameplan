@@ -61,7 +61,7 @@ jobs:
           test -f "$vol/.DS_Store" || { echo "::error::the DMG has no window layout"; hdiutil detach "$vol"; exit 1; }
           hdiutil detach "$vol"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$app/Contents/Info.plist"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: gameplan-${{ env.CHANNEL }}-${{ github.sha }}
           path: src-tauri/target/release/bundle/dmg/*.dmg
