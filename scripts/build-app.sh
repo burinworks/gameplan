@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export GAMEPLAN_CHANNEL="${CHANNEL:-local}"
-export GAMEPLAN_VERSION="${GAMEPLAN_VERSION:-$(tr -d '[:space:]' < VERSION)}"
+newest_tag="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 || true)"
+export GAMEPLAN_VERSION="${GAMEPLAN_VERSION:-${newest_tag:-$(tr -d '[:space:]' < VERSION)}}"
 export GAMEPLAN_VERSION="${GAMEPLAN_VERSION#v}"
 export GAMEPLAN_BUILD="${GAMEPLAN_BUILD:-$(bash scripts/build-number.sh)}"
 export GAMEPLAN_COMMIT="${GAMEPLAN_COMMIT:-$(git rev-parse --short=7 HEAD)}"

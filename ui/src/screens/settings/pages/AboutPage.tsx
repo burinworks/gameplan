@@ -13,6 +13,8 @@ type Item = { label: string; href: string };
 
 const doc = (file: string) => `${REPO_URL}/blob/main/${file}`;
 
+const shipped = (file: string) => new URL(`/${file}`, window.location.origin).href;
+
 const SUPPORT: Item[] = [
   { label: 'GitHub', href: REPO_URL },
   { label: 'Report a Bug', href: `${REPO_URL}/issues/new?template=bug_report.yml` },
@@ -26,6 +28,8 @@ const LEGAL: Item[] = [
   { label: 'License', href: doc('LICENSE') },
   { label: 'Acknowledgements', href: doc('ACKNOWLEDGEMENTS.md') },
 ];
+
+const legal = (): Item[] => (isTauri() ? [...LEGAL, { label: 'Third-Party Licenses', href: shipped('THIRD-PARTY-LICENSES.txt') }] : LEGAL);
 
 function Out({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   return (
@@ -129,7 +133,7 @@ export function AboutPage() {
         <Out href={AUTHOR.url}>{AUTHOR.name}</Out>
       </p>
       <Links label="Support" items={SUPPORT} />
-      <Links label="Legal" items={LEGAL} />
+      <Links label="Legal" items={legal()} />
       <Button variant="secondary" label={`Quit ${b.name}`} onClick={() => void native.quit()} />
       {showTools && <Tools name={b.name} />}
       <p className="gp-about__footer">{`© ${YEAR} ${AUTHOR.name} · MIT License · Provided as is, without warranty of any kind.`}</p>

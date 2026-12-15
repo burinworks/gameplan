@@ -93,6 +93,19 @@ describe('About', () => {
     expect(document.querySelector('[data-missing]')).toBeNull();
   });
 
+  it('the app links the license texts it ships', async () => {
+    document.documentElement.dataset.shell = 'tauri';
+    Object.assign(window, { __TAURI_INTERNALS__: {} });
+    try {
+      openSheet('about');
+      await about();
+      expect(screen.getByRole('link', { name: 'Third-Party Licenses' })).toHaveAttribute('href', `${window.location.origin}/THIRD-PARTY-LICENSES.txt`);
+    } finally {
+      delete document.documentElement.dataset.shell;
+      Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
+    }
+  });
+
   it('Quit Gameplan quits', async () => {
     openSheet('about');
     await userEvent.click(await screen.findByRole('button', { name: 'Quit Gameplan' }));
@@ -197,6 +210,7 @@ describe('About links in the app', () => {
       expect(openUrl).toHaveBeenCalledWith('https://github.com/burinworks/gameplan');
     } finally {
       delete document.documentElement.dataset.shell;
+      Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
       delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
     }
   });

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -68,6 +68,20 @@ describe('next-version.sh', () => {
     commit();
     git('tag', 'v0.1.1');
     expect(nextVersion('beta')).toBe('');
+  });
+
+  it('prints nothing when only the site or the workflows changed', () => {
+    git('tag', 'v0.1.0');
+    mkdirSync(join(repo, 'site'));
+    mkdirSync(join(repo, '.github', 'workflows'), { recursive: true });
+    writeFileSync(join(repo, 'site', 'index.html'), '<p>site</p>\n');
+    writeFileSync(join(repo, '.github', 'workflows', 'pages.yml'), 'name: Pages\n');
+    git('add', '-A');
+    git('commit', '-qm', 'site');
+    expect(nextVersion('stable')).toBe('');
+    expect(nextVersion('beta')).toBe('');
+    commit();
+    expect(nextVersion('stable')).toBe('v0.2.0');
   });
 
   it('VERSION above every tag sets the next stable', () => {

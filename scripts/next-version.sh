@@ -19,7 +19,7 @@ if [ "$kind" = hotfix ]; then
 fi
 
 if [ "$kind" = beta ]; then last="$newest_any"; else last="$newest_stable"; fi
-if [ -n "$last" ] && git diff --quiet "v$last" HEAD --; then exit 0; fi
+if [ -n "$last" ] && git diff --quiet "v$last" HEAD -- . ':(exclude)site' ':(exclude).github'; then exit 0; fi
 
 above() { [ "$(printf '%s\n%s\n' "$1" "$2" | sorted | tail -1)" = "$1" ] && [ "$1" != "$2" ]; }
 
