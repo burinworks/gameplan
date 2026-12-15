@@ -18,6 +18,8 @@ Branches are channels: a push to `beta` or `main` is the release. Nobody tags by
 
 Beta and stable are the same app, so a beta tester moves to the next stable in place. Dev and Test keep their own data, Dock badge (`DEV`, `TEST <build>`) and menu bar menu, so they can run next to the real app.
 
+Releases get their version from the tag. Other builds (local, pr, test) show the newest release tag, or `VERSION` when there is none; `package.json` and `Cargo.toml` stay at `0.1.0` and nothing reads them for the app's version.
+
 `scripts/build-app.sh` takes `CHANNEL` (default `local`) and writes `src-tauri/tauri.channel.json` (name, bundle ID, binary name, version, build number, updater) with `scripts/channel.mjs`, then builds.
 
 ## Versions
@@ -30,7 +32,7 @@ Beta and stable are the same app, so a beta tester moves to the next stable in p
 | push to `main` | `vX.(Y+1).0` |
 | `hotfix/*` PR merged into `main` | `vX.Y.(Z+1)` above every tag in the newest stable's `X.Y` series |
 | `VERSION` above every tag, ending in `.0` | the next stable takes exactly that |
-| nothing changed since the channel's last tag | no release |
+| nothing outside `site/` and `.github/` changed since the channel's last tag | no release |
 
 Promoted stables end in `.0`; a hotfix is the one stable that doesn't. Betas never end in `.0`, and the next beta after a hotfix goes above it. Hyphen tags are ignored. `VERSION` is a floor: bump it only for a bigger jump. A pushed `v*` tag also releases; one with a hyphen or not ending in `.0` is a pre-release.
 
@@ -42,7 +44,7 @@ Promoted stables end in `.0`; a hotfix is the one stable that doesn't. Betas nev
 
 - **CI** (`ci.yml`): every PR and push to `test`, `beta`, `main`. *Build & test* runs lint, tests and the web build; *App build* builds the channel's DMG on macOS, smoke-tests it and uploads it as an artifact. Testers download that artifact.
 - **Release** (`release.yml`): push to `beta` or `main`, or a `v*` tag. *Plan* picks the tag; *Release* runs in the `beta` or `stable` environment (`stable` waits for approval), tests, builds with the update-signing key, creates the GitHub release (pre-release for beta) and updates `stable.json` / `beta.json` on `gh-pages`, served at `https://burinworks.github.io/gameplan/`.
-- **Promote** (`promote.yml`, run by hand): `test → beta`, `beta → main`, and the back-merges `main → beta`, `beta → test`. It opens a PR listing the commits. **Merge it with "Create a merge commit".**
+- **Promote** (`promote.yml`, run by hand): `test → beta`, `beta → main`, and the back-merges `main → beta`, `beta → test`. It opens a PR listing the commits and starts CI on it; GitHub holds the checks of a PR that Actions opened until someone approves them, so if the summary says CI waits, open the PR and choose **Approve and run**. **Merge it with "Create a merge commit".**
 
 Hotfix: branch `hotfix/…` from `main`, PR into `main` and merge it. The release workflow sees the `hotfix/` branch and ships `vX.Y.(Z+1)` as a stable release, which also moves the beta feed. Then run both back-merges.
 
