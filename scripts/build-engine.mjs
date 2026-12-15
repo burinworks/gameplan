@@ -12,6 +12,7 @@ const out = join(root, 'src-tauri', 'binaries', `gameplan-engine-${triple}`);
 if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('engine:build makes an Apple silicon macOS binary; run it on one');
 
 run('npm', ['run', 'build']);
+run(process.execPath, ['scripts/third-party-licenses.mjs']);
 
 const migrations = Object.fromEntries(
   readdirSync(join(root, 'migrations'))
