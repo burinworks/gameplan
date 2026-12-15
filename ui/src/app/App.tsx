@@ -28,6 +28,7 @@ import { useArchivedFlag } from './archived';
 import { isTab, parsePane, parseSearchUrl, paths, type ProjectTab } from './routes';
 import { KEYS, useShortcut } from './shortcuts';
 import { skipNextExit } from '../ui/motion';
+import { flushIntroPending } from '../screens/intro/finish';
 
 export const LAST_ROUTE_KEY = 'gp.lastRoute';
 
@@ -58,6 +59,64 @@ function SettingsLink({ page, back }: { page?: string; back: string }) {
 
 function ProjectRoute({ slug, tab }: { slug: string; tab?: string }) {
   return <ProjectScreen slug={slug} tab={isTab(tab) ? tab : 'timeline'} />;
+}
+
+export interface AppLayoutProps {
+  newProject: boolean;
+  onNewProject: (open: boolean) => void;
+  lastScreen?: string;
+}
+
+export function AppLayout({ newProject, onNewProject, lastScreen = paths.home }: AppLayoutProps) {
+  const search = useSearch();
+  const [onProject, params] = useRoute('/p/:slug/*?');
+  const slug = onProject ? params.slug : undefined;
+  const [onSearchPage] = useRoute('/search');
+  const searchPaneSlug = onSearchPage ? parseSearchUrl(search).taskIn : undefined;
+  const archivedView = useArchivedFlag(slug);
+  return (
+    <>
+      <div className="gp-app">
+        <Sidebar onNewProject={() => onNewProject(true)} />
+        <div className="gp-content">
+        <TopBar search={<SearchControl />} />
+        <div className="gp-card">
+          <main className="gp-main">
+            <ArchivedView.Provider value={archivedView}>
+            <Switch>
+              <Route path={paths.home}>
+                <Home />
+              </Route>
+              <Route path={paths.inbox}>
+                <Inbox />
+              </Route>
+              <Route path={paths.archive}>
+                <Archived />
+              </Route>
+              <Route path="/search">
+                <SearchScreen />
+              </Route>
+              <Route path="/settings/:page?">{(p) => <SettingsLink page={p.page} back={lastScreen} />}</Route>
+              <Route path="/p/:slug/settings">{(p) => <ProjectSettings slug={p.slug} />}</Route>
+              <Route path="/p/:slug/:tab?">{(p) => <ProjectRoute slug={p.slug} tab={p.tab} />}</Route>
+              <Route>
+                <Redirect to={paths.home} />
+              </Route>
+            </Switch>
+            </ArchivedView.Provider>
+          </main>
+          {slug && (
+            <ArchivedView.Provider value={archivedView}>
+              <Pane slug={slug} readOnly={archivedView} />
+            </ArchivedView.Provider>
+          )}
+          {!slug && searchPaneSlug && <Pane slug={searchPaneSlug} outsideProject />}
+        </div>
+        </div>
+      </div>
+      {newProject && <NewProject onClose={() => onNewProject(false)} />}
+    </>
+  );
 }
 
 export function App() {
@@ -105,6 +164,7 @@ export function App() {
   }, [s?.appearance, s?.accent, s?.reduce_motion, s?.window_opacity]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);
+  useEffect(() => void flushIntroPending(), []);
 
   useShortcut(KEYS.search, openTopSearch);
   useShortcut('/', openTopSearch);
@@ -133,46 +193,8 @@ export function App() {
     <div className="gp-window">
       <EngineDown />
       <Toaster />
-      <div className="gp-app">
-        <Sidebar onNewProject={() => setNewProject(true)} />
-        <div className="gp-content">
-        <TopBar search={<SearchControl />} />
-        <div className="gp-card">
-          <main className="gp-main">
-            <ArchivedView.Provider value={archivedView}>
-            <Switch>
-              <Route path={paths.home}>
-                <Home />
-              </Route>
-              <Route path={paths.inbox}>
-                <Inbox />
-              </Route>
-              <Route path={paths.archive}>
-                <Archived />
-              </Route>
-              <Route path="/search">
-                <SearchScreen />
-              </Route>
-              <Route path="/settings/:page?">{(p) => <SettingsLink page={p.page} back={lastScreen.current} />}</Route>
-              <Route path="/p/:slug/settings">{(p) => <ProjectSettings slug={p.slug} />}</Route>
-              <Route path="/p/:slug/:tab?">{(p) => <ProjectRoute slug={p.slug} tab={p.tab} />}</Route>
-              <Route>
-                <Redirect to={paths.home} />
-              </Route>
-            </Switch>
-            </ArchivedView.Provider>
-          </main>
-          {slug && (
-            <ArchivedView.Provider value={archivedView}>
-              <Pane slug={slug} readOnly={archivedView} />
-            </ArchivedView.Provider>
-          )}
-          {!slug && searchPaneSlug && <Pane slug={searchPaneSlug} outsideProject />}
-        </div>
-        </div>
-      </div>
+      <AppLayout newProject={newProject} onNewProject={setNewProject} lastScreen={lastScreen.current} />
       <SettingsSheet />
-      {newProject && <NewProject onClose={() => setNewProject(false)} />}
     </div>
     </AppActionsContext.Provider>
   );

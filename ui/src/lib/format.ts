@@ -58,6 +58,7 @@ export function fmtAgo(iso: string, now: Date): string {
 
 export function fmtActor(actor: string): string {
   if (actor === 'you') return 'You';
+  if (actor === 'demo') return 'Demo';
   if (actor.startsWith('ai:')) return actor.slice(3).trim() || 'Agent';
   return actor || 'Agent';
 }

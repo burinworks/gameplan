@@ -6,6 +6,8 @@ import { today } from '../app/today';
 import { fmtDate, fmtPct } from '../lib/format';
 import { ArchiveProjectSheet } from '../screens/project/ArchiveProjectSheet';
 import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
+import { RemoveDemo } from '../sheets/RemoveDemo';
 import { Icon, type IconName } from '../ui/Icon';
 import { CountValue } from '../ui/CountValue';
 import { Menu, type MenuItem } from '../ui/Menu';
@@ -37,6 +39,7 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
   const sheet = useSettingsSheet();
   const current = useProject(slug);
   const [confirming, setConfirming] = useState(false);
+  const [removingDemo, setRemovingDemo] = useState(false);
   const now = today();
 
   const proj = current.data?.project;
@@ -45,7 +48,8 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
   const items: MenuItem[] = [{ label: 'Settings', onSelect: () => slug && navigate(paths.projectSettings(slug)) }];
   if (repoHref) items.push({ label: 'Open repository', href: repoHref });
   if (proj?.vaultNote) items.push({ label: 'Open vault note', href: `obsidian://open?path=${encodeURIComponent(proj.vaultNote)}` });
-  items.push({ label: 'Archive', danger: true, onSelect: () => setConfirming(true) });
+  if (proj?.demo) items.push({ label: 'Remove demo project', danger: true, onSelect: () => setRemovingDemo(true) });
+  else items.push({ label: 'Archive', danger: true, onSelect: () => setConfirming(true) });
 
   return (
     <nav className="gp-sidebar" aria-label="Main">
@@ -68,6 +72,7 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
                   <span className="gp-nav__label" dir="auto" title={p.name}>
                     {p.name}
                   </span>
+                  {p.demo && <Chip tone="accent">Demo</Chip>}
                   <span className="gp-nav__count num">{fmtPct(p.progress.pct)}</span>
                 </Link>
                 {isCurrent && <Menu trigger={<Icon name="more" size={14} />} label={`${p.name} menu`} items={items} />}
@@ -108,6 +113,7 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
       />
 
       {confirming && proj && <ArchiveProjectSheet project={proj} onClose={() => setConfirming(false)} />}
+      {removingDemo && <RemoveDemo slug={proj?.slug ?? null} onClose={() => setRemovingDemo(false)} />}
     </nav>
   );
 }

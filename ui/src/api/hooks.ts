@@ -186,7 +186,7 @@ export const useMcpConnect = () => useQuery({ queryKey: ['mcpConnect'], queryFn:
 export const useRotateToken = () => useMutation({ mutationFn: () => api<McpConnect>('POST', '/api/mcp/token/rotate'), ...mut });
 
 export const useInbox = () =>
-  useQuery({ queryKey: ['inbox'], queryFn: () => api<{ count: number; items: { id: string; text: string; by: string; at: string; title: string; lines: number }[] }>('GET', '/api/inbox') });
+  useQuery({ queryKey: ['inbox'], queryFn: () => api<{ count: number; items: { id: string; text: string; by: string; at: string; title: string; lines: number; demo?: boolean }[] }>('GET', '/api/inbox') });
 
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api<TemplateInfo[]>('GET', '/api/templates') });
 
@@ -379,3 +379,14 @@ export const usePatchSettings = (o?: InlineErrorOpt) =>
 
 export const useBackupNow = () =>
   useMutation({ mutationFn: () => api<{ last: { file: string; at: string } | null }>('POST', '/api/backup'), ...mut });
+
+export type GetStartedId = 'project' | 'inbox' | 'today' | 'agent' | 'demo';
+export interface Onboarding {
+  showIntro: boolean;
+  demoExists: boolean;
+  demoSlug: string | null;
+  getStarted: { visible: boolean; items: { id: GetStartedId; done: boolean }[] };
+}
+export const useOnboarding = () => useQuery({ queryKey: ['onboarding'], queryFn: () => api<Onboarding>('GET', '/api/onboarding') });
+export const useAddDemo = () => useMutation({ mutationFn: () => api<Project>('POST', '/api/demo'), ...mut });
+export const useRemoveDemo = (o?: InlineErrorOpt) => useMutation({ mutationFn: () => api<void>('DELETE', '/api/demo'), ...mutFor(o) });

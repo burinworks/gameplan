@@ -189,6 +189,13 @@
   --gp-pane: var(--gp-d-3) var(--gp-ease-drawer);
   --gp-highlight: 1200ms ease-out;
   --gp-undo: 6s;
+  --gp-d-intro-handoff: 500ms;
+  --gp-d-intro-move: 600ms;
+  --gp-d-intro-wait: 200ms;
+  --gp-d-intro-dot: 300ms;
+  --gp-d-intro-reduced: 150ms;
+  --gp-d-intro-spin: 900ms;
+  --gp-d-intro-drift: 40s;
 
   --gp-z-base: 0;
   --gp-z-lift: 2;

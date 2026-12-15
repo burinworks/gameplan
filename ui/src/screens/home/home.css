@@ -333,3 +333,35 @@
   outline: none;
   box-shadow: var(--gp-focus);
 }
+
+.home__start {
+  margin-bottom: var(--gp-s16);
+}
+.home__startlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home__startrow {
+  display: flex;
+  align-items: center;
+  gap: var(--gp-s12);
+  min-height: calc(var(--gp-control) + var(--gp-s12));
+  padding: 0 var(--gp-s10);
+  border-top: 1px solid var(--gp-grid);
+}
+.home__startrow:first-child {
+  border-top: 0;
+}
+.home__startcheck {
+  display: inline-flex;
+  pointer-events: none;
+}
+.home__starttitle {
+  flex: 1;
+  min-width: 0;
+}
+.home__startrow.is-done .home__starttitle {
+  color: var(--gp-text3);
+  text-decoration: line-through;
+}

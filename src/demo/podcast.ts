@@ -2,7 +2,7 @@ import { addDays } from '../clock.js';
 import type { MilestoneStatus, Priority, TaskStatus } from '../domain/types.js';
 
 export const DEMO_NAME = 'Launch a podcast';
-export const DEMO_COLOR = '#8E4EC6';
+export const DEMO_COLOR = '#5B5BD6';
 export const DEMO_AGENT = 'ai:Claude';
 
 export interface DemoTask {
@@ -59,9 +59,9 @@ export function buildDemo(today: string): DemoFixture {
     name: DEMO_NAME,
     color: DEMO_COLOR,
     areas: [
-      { name: 'Content', color: '#6E7CF5' },
-      { name: 'Gear', color: '#D9892B' },
-      { name: 'Promo', color: '#3FA796' },
+      { name: 'Content', color: '#8E4EC6' },
+      { name: 'Gear', color: '#12A594' },
+      { name: 'Promo', color: '#F76B15' },
     ],
     milestones: [
       {
@@ -69,7 +69,7 @@ export function buildDemo(today: string): DemoFixture {
         status: 'done',
         start: day(-21),
         due: day(-8),
-        color: '#7A8B99',
+        color: '#449DF0',
         tasks: [
           task(['format', 'Pick the show format', 'Content', -21, -17, 'done']),
           task(['name', 'Choose a name', 'Content', -16, -12, 'done', { log: { text: 'Went with "Side Quest". Short, easy to say, the domain was free.', daysAgo: 12 } }]),
@@ -81,7 +81,7 @@ export function buildDemo(today: string): DemoFixture {
         status: 'active',
         start: day(-7),
         due: day(10),
-        color: '#6E7CF5',
+        color: '#A780E6',
         tasks: [
           task(['guest', 'Book a guest', 'Content', -7, -2]),
           task(['room', 'Set up the recording room', 'Gear', -3, 1, 'doing']),
@@ -111,7 +111,7 @@ export function buildDemo(today: string): DemoFixture {
         status: 'planned',
         start: day(11),
         due: day(30),
-        color: '#3FA796',
+        color: '#DD7B2B',
         tasks: [
           task(['cover', 'Design cover art', 'Promo', 11, 15]),
           task(['publish', 'Publish episode 1', 'Content', 16, 18, 'todo', { after: ['edit'] }]),

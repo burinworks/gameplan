@@ -334,3 +334,9 @@
     transition: none;
   }
 }
+
+.pj-demo {
+  display: inline-flex;
+  margin-left: var(--gp-s4);
+  vertical-align: middle;
+}
