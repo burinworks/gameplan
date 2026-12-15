@@ -27,6 +27,7 @@ export interface SearchHit {
   ref?: string | null;
   state?: string | null;
   archived?: boolean;
+  demo?: boolean;
   updatedAt?: string;
   score: number;
 }
@@ -60,6 +61,7 @@ export interface SearchRow {
   task_status: string | null;
   updated: string | null;
   legacy: number;
+  demo: number;
 }
 
 export const TYPE_RANK: Record<SearchType, number> = { task: 0, milestone: 1, todo: 2, project: 3, attachment: 4, inbox: 5 };
@@ -78,25 +80,25 @@ export function searchRows(db: DatabaseSync, term: string): SearchRow[] {
       `SELECT 'project' AS type, p.id, p.name AS title, p.slug, p.name AS pname, p.status AS pstatus, p.archived_at AS parch, p.name AS path, p.ord AS o,
               NULL AS ms_id, NULL AS ms_name, NULL AS ms_color, NULL AS area_color, p.status AS status, NULL AS start, NULL AS "end", NULL AS due,
               NULL AS priority, NULL AS executor, NULL AS important, NULL AS done, NULL AS kind, NULL AS ref, NULL AS state,
-              NULL AS task_id, NULL AS task_status, p.created_at AS updated, 1 AS legacy
+              NULL AS task_id, NULL AS task_status, p.created_at AS updated, 1 AS legacy, p.is_demo AS demo
          FROM projects p WHERE ${L('p.name')} OR ${L('p.slug')}
        UNION ALL
        SELECT 'milestone', m.id, m.name, p.slug, p.name, p.status, p.archived_at, p.name || ' › ' || m.name, m.ord,
               m.id, m.name, m.color, NULL, m.status, m."start", m.due, m.due,
-              NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, m.created_at, 1
+              NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, m.created_at, 1, p.is_demo
          FROM milestones m JOIN projects p ON p.id = m.project_id
          WHERE ${ALIVE('m')} AND ${L('m.name')}
        UNION ALL
        SELECT 'task', t.id, t.title, p.slug, p.name, p.status, p.archived_at, p.name || ' › ' || m.name || ' › ' || t.title, t.ord,
               m.id, m.name, m.color, ar.color, t.status, t."start", t."end", NULL,
               t.priority, t.executor, t.important, NULL, NULL, NULL, NULL, t.id, t.status, t.updated_at,
-              CASE WHEN ${L('t.title')} THEN 1 ELSE 0 END
+              CASE WHEN ${L('t.title')} THEN 1 ELSE 0 END, p.is_demo
          FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id LEFT JOIN areas ar ON ar.id = t.area_id
          WHERE ${ALIVE('t')} AND ${ALIVE('m')} AND (${L('t.title')} OR ${L('t.description')})
        UNION ALL
        SELECT 'todo', d.id, d.title, p.slug, p.name, p.status, p.archived_at, p.name || ' › ' || m.name || ' › ' || t.title || ' › ' || d.title, d.ord,
               m.id, m.name, m.color, ar.color, CASE WHEN d.done = 1 THEN 'done' ELSE 'open' END, t."start", t."end", NULL,
-              t.priority, t.executor, t.important, d.done, NULL, NULL, NULL, t.id, t.status, d.done_at, 1
+              t.priority, t.executor, t.important, d.done, NULL, NULL, NULL, t.id, t.status, d.done_at, 1, p.is_demo
          FROM todos d JOIN tasks t ON t.id = d.task_id JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id
               LEFT JOIN areas ar ON ar.id = t.area_id
          WHERE d.archived_at IS NULL AND ${ALIVE('t')} AND ${ALIVE('m')} AND ${L('d.title')}
@@ -104,14 +106,14 @@ export function searchRows(db: DatabaseSync, term: string): SearchRow[] {
        SELECT 'attachment', a.id, COALESCE(a.title, a.url), p.slug, p.name, p.status, p.archived_at, p.name || ' › ' || t.title || ' › ' || COALESCE(a.title, a.url), 0,
               m.id, m.name, m.color, ar.color, t.status, t."start", t."end", NULL,
               t.priority, t.executor, t.important, NULL, a.kind, a.ref, a.state, t.id, t.status, a.at,
-              CASE WHEN ${L('a.title')} OR ${L('a.url')} THEN 1 ELSE 0 END
+              CASE WHEN ${L('a.title')} OR ${L('a.url')} THEN 1 ELSE 0 END, p.is_demo
          FROM attachments a JOIN tasks t ON t.id = a.task_id JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id
               LEFT JOIN areas ar ON ar.id = t.area_id
          WHERE a.archived_at IS NULL AND ${ALIVE('t')} AND ${ALIVE('m')} AND (${L('COALESCE(a.title, a.url)')} OR ${L('a.url')} OR ${L('a.ref')})
        UNION ALL
        SELECT 'inbox', i.id, i.text, '', NULL, 'active', NULL, 'Inbox › ' || i.text, 0,
               NULL, NULL, NULL, NULL, CASE WHEN i.triaged_at IS NULL THEN 'open' ELSE 'done' END, NULL, NULL, NULL,
-              NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, i.created_at, CASE WHEN i.triaged_at IS NULL THEN 1 ELSE 0 END
+              NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, i.created_at, CASE WHEN i.triaged_at IS NULL THEN 1 ELSE 0 END, i.is_demo
          FROM inbox_items i WHERE i.archived_at IS NULL AND ${L('i.text')}`,
     )
     .all({ q: likePattern(term) }) as unknown as SearchRow[];
@@ -176,6 +178,7 @@ export function toHit(r: SearchRow, score: number): SearchHit {
     hit.state = r.state;
   }
   if (r.parch) hit.archived = true;
+  if (r.demo && (r.type === 'project' || r.type === 'inbox')) hit.demo = true;
   if (r.updated) hit.updatedAt = r.updated;
   return hit;
 }

@@ -196,4 +196,14 @@ describe('searchAll', () => {
     expect(performance.now() - t0).toBeLessThan(100);
     expect(r.total).toBe(5000);
   });
+
+  it('demo hit is flagged', () => {
+    const s = setup('2026-12-09T09:00:00Z');
+    s.store.createProject(YOU, { name: 'Podcast notes' });
+    s.store.addDemo(YOU);
+    const hits = searchAll(s.db, { q: 'podcast' }, '2026-12-09', 'mon').hits;
+    expect(hits.filter((h) => h.type === 'project').map((h) => [h.project, h.demo ?? false])).toEqual(expect.arrayContaining([['launch-a-podcast', true], ['podcast-notes', false]]));
+    expect(hits.find((h) => h.type === 'inbox')?.demo).toBe(true);
+    expect(hits.filter((h) => h.type === 'task').every((h) => h.demo === undefined)).toBe(true);
+  });
 });

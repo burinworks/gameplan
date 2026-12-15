@@ -24,7 +24,7 @@ function openTasks(db: DatabaseSync, excluded: string[], where: string, ...args:
     .prepare(
       `SELECT t.id, t.title, t."end" AS "end", p.slug FROM tasks t
        JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id
-       WHERE t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL AND p.status = 'active'
+       WHERE t.archived_at IS NULL AND m.archived_at IS NULL AND p.archived_at IS NULL AND p.status = 'active' AND p.is_demo = 0
          AND p.id NOT IN (SELECT value FROM json_each(?))
          AND t.status NOT IN (${sqlList(statusesIn('closed'))}) AND ${where}
        ORDER BY t."end", t.rowid`,
