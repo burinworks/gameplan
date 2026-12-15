@@ -16,9 +16,6 @@ fn main() {
     }
     let app = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if windows::focus_intro(app) {
-                return;
-            }
             let port = app.state::<engine::Engine>().port();
             windows::show_main(app, port, None);
         }))
@@ -88,9 +85,6 @@ fn main() {
     app.run(|handle, event| match event {
         RunEvent::Reopen { .. } => {
             let port = handle.state::<engine::Engine>().port();
-            if windows::focus_intro(handle) {
-                return;
-            }
             if port != 0 {
                 windows::show_main(handle, port, notices::take_reopen_path().as_deref());
             }
