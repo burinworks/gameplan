@@ -1,5 +1,11 @@
 # Gameplan
 
+[![CI](https://github.com/burinworks/gameplan/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/burinworks/gameplan/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/burinworks/gameplan)](https://github.com/burinworks/gameplan/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**[burinworks.github.io/gameplan](https://burinworks.github.io/gameplan/)** · [Download for Mac](https://github.com/burinworks/gameplan/releases/latest)
+
+![Gameplan Home: the day plan, the inbox and what got done this week](site/img/home-light.png)
+
 A local engine for the game plan of every project: Projects › Milestones › Tasks › To-dos, with areas, dependencies, attachments and a full activity log. Built for people who work with AI: agent work goes to your review before it counts as done, every task keeps a one-line "where I left off" note, and Home shows your day plan (up to 3 tasks), an inbox for loose items and what got done this week. It serves a JSON + SSE API for the UI and an MCP endpoint any AI agent can use to keep the plan in sync with the work.
 
 - `http://127.0.0.1:4747/api/*` — JSON for the UI
@@ -132,6 +138,10 @@ npm run typecheck
 ```
 
 Schema changes go in a new `migrations/NNN_name.sql`; never edit an applied one.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Gameplan is released under the [MIT License](LICENSE); [PRIVACY.md](PRIVACY.md) says what stays on your Mac and [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) lists what it is built on.
 
 ## No comments
 

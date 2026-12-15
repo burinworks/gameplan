@@ -18,6 +18,8 @@ Branches are channels: a push to `beta` or `main` is the release. Nobody tags by
 
 Beta and stable are the same app, so a beta tester moves to the next stable in place. Dev and Test keep their own data, Dock badge (`DEV`, `TEST <build>`) and menu bar menu, so they can run next to the real app.
 
+Releases get their version from the tag. Other builds (local, pr, test) show the newest release tag, or `VERSION` when there is none; `package.json` and `Cargo.toml` stay at `0.1.0` and nothing reads them for the app's version.
+
 `scripts/build-app.sh` takes `CHANNEL` (default `local`) and writes `src-tauri/tauri.channel.json` (name, bundle ID, binary name, version, build number, updater) with `scripts/channel.mjs`, then builds.
 
 ## Versions
