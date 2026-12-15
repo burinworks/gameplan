@@ -1,11 +1,11 @@
 {
-  "version": "0.3.1",
-  "notes": "<!-- Release notes generated using configuration in .github/release.yml at 4c79ee8477597d389bd3ad3a1a5db06f03403af4 -->\n\n## What's Changed\n### Changes\n* Promote main → beta by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/32\n* GitHub Pages landing site by @cann1neof in https://github.com/burinworks/gameplan/pull/33\n* Promote test → beta by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/35\n* Promote beta → main by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/36\n* Promote main → beta by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/37\n* Promote beta → test by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/38\n* Publish readiness: no release for site-only changes, audit fix, Dependabot by @cann1neof in https://github.com/burinworks/gameplan/pull/39\n* Promote test → beta by @github-actions[bot] in https://github.com/burinworks/gameplan/pull/41\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.3.0...v0.3.1",
-  "pub_date": "2026-12-15T10:50:12.332Z",
+  "version": "0.3.2",
+  "notes": "## What's Changed\n### Changes\n* Promote starts CI on the pull request it opens by @cann1neof in https://github.com/burinworks/gameplan/pull/50\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.3.1...v0.3.2",
+  "pub_date": "2026-12-15T11:31:21.032Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOWVnb2FIUXBISkNTV1lCdlJHZ3haQnJvN09pSW15dnRwRWNubHl1VSt0SWZ0TXU2cEpxb0hVZnRaRVBuNWlWdzVMU20zOGE2VXYzTC94WGkzek9VMFFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMxNzk5CWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuMy4xCjZ2allwVDFQRGdZUlEyNWtEcUxZVFRlUjJINStJTElUeXNjdW5aR2FTbHdid0pWSG9CeFJFVHd1UGhnVWdaclNrZjNQMHNicHdNL0d3TTNiOEJ1dEFRPT0K",
-      "url": "https://github.com/burinworks/gameplan/releases/download/v0.3.1/Gameplan.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVVvZ2JHcFEzSFl1UzkyYUZXZE1jWHY2KzJxL1JEdUZIOU1xbnlhbTNSOG9hczZyaGxFNEtSWTg5UlNOZWN1bXlsZmJpemdGMWRaZ2FsMk8zWkhzTHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzM0MjY5CWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuMy4yCi9vaEptbUM5TjRFUWxiU2tvaTdCUXQwMHp0eGJXNzRGdEZZbk1tQTFjeHczM3FOZVpyZ05UdGlNMmRJejNxNVFxOWZVQ0JvTjBYQ1JCN1NwRDM1NkF3PT0K",
+      "url": "https://github.com/burinworks/gameplan/releases/download/v0.3.2/Gameplan.app.tar.gz"
     }
   }
 }
