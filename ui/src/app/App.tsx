@@ -164,7 +164,7 @@ export function App() {
   useEffect(() => {
     const t = themeFrom(s);
     applyTheme(t);
-    if (s) void native.setWindowOpacity(windowOpacity(t));
+    if (s) void native.setWindowOpacity(windowOpacity(t), t.appearance);
   }, [s?.appearance, s?.accent, s?.reduce_motion, s?.window_opacity]);
 
   useEffect(() => onNavigate((path) => navigate(path)), [navigate]);

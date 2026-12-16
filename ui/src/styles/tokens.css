@@ -29,6 +29,8 @@
   --gp-text: #1d1d1f;
   --gp-text2: #66666b;
   --gp-text3: #6f6f74;
+  --gp-sideText2: var(--gp-text2);
+  --gp-sideText3: var(--gp-text3);
   --gp-btnText: var(--gp-text);
   --gp-btnIcon: var(--gp-text2);
 
@@ -140,6 +142,8 @@
   --gp-setRow: 46px;
   --gp-panelPadScale: 1;
   --gp-opacity: 0.6;
+  --gp-win-floor: 10%;
+  --gp-win-gain: 120%;
 
   --gp-r2: 2px;
   --gp-r3: 3px;
@@ -240,6 +244,10 @@
   --gp-text: #f2f2f4;
   --gp-text2: #a8a8ae;
   --gp-text3: #9a9aa0;
+  --gp-sideText2: #d0d0d5;
+  --gp-sideText3: #b6b6bc;
+  --gp-win-floor: 58%;
+  --gp-win-gain: 80%;
 
   --gp-risk: #ff7a70;
   --gp-ok: #5fc48a;

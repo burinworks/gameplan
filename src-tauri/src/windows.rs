@@ -347,6 +347,14 @@ mod tests {
     }
 }
 
+pub fn window_theme(appearance: Option<&str>) -> Option<tauri::Theme> {
+    match appearance {
+        Some("dark") => Some(tauri::Theme::Dark),
+        Some("light") => Some(tauri::Theme::Light),
+        _ => None,
+    }
+}
+
 pub fn effect_alpha(opacity: f64) -> f64 {
     if opacity.is_finite() {
         opacity.clamp(0.3, 1.0)
@@ -356,9 +364,10 @@ pub fn effect_alpha(opacity: f64) -> f64 {
 }
 
 #[tauri::command]
-pub fn set_window_opacity(app: AppHandle, opacity: f64) -> Result<(), String> {
+pub fn set_window_opacity(app: AppHandle, opacity: f64, appearance: Option<String>) -> Result<(), String> {
     let alpha = effect_alpha(opacity);
     let Some(w) = app.get_webview_window(MAIN) else { return Ok(()) };
+    let _ = w.set_theme(window_theme(appearance.as_deref()));
     #[cfg(target_os = "macos")]
     {
         let ns = w.ns_window().map_err(|e| e.to_string())? as usize;
@@ -407,7 +416,15 @@ unsafe fn fade_in_view(view: *mut objc2::runtime::AnyObject, alpha: f64, depth: 
 
 #[cfg(test)]
 mod opacity_tests {
-    use super::effect_alpha;
+    use super::{effect_alpha, window_theme};
+
+    #[test]
+    fn window_theme_follows_the_app_appearance() {
+        assert_eq!(window_theme(Some("dark")), Some(tauri::Theme::Dark));
+        assert_eq!(window_theme(Some("light")), Some(tauri::Theme::Light));
+        assert_eq!(window_theme(Some("system")), None);
+        assert_eq!(window_theme(None), None);
+    }
 
     #[test]
     fn effect_alpha_stays_between_30_and_100_percent() {

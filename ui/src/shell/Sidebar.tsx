@@ -6,7 +6,6 @@ import { today } from '../app/today';
 import { fmtDate, fmtPct } from '../lib/format';
 import { ArchiveProjectSheet } from '../screens/project/ArchiveProjectSheet';
 import { Button } from '../ui/Button';
-import { Chip } from '../ui/Chip';
 import { RemoveDemo } from '../sheets/RemoveDemo';
 import { Icon, type IconName } from '../ui/Icon';
 import { CountValue } from '../ui/CountValue';
@@ -72,7 +71,6 @@ export function Sidebar({ onNewProject }: { onNewProject: () => void }) {
                   <span className="gp-nav__label" dir="auto" title={p.name}>
                     {p.name}
                   </span>
-                  {p.demo && <Chip tone="accent">Demo</Chip>}
                   <span className="gp-nav__count num">{fmtPct(p.progress.pct)}</span>
                 </Link>
                 {isCurrent && <Menu trigger={<Icon name="more" size={14} />} label={`${p.name} menu`} items={items} />}

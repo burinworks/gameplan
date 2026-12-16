@@ -4,7 +4,7 @@ import { useArchivedView, useProject, useRestore } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { DeleteProject } from '../../sheets/DeleteProject';
 import { RemoveDemo } from '../../sheets/RemoveDemo';
-import { Chip, Icon, Menu, type MenuItem } from '../../ui';
+import { Icon, Menu, type MenuItem } from '../../ui';
 import { ArchiveProjectSheet } from './ArchiveProjectSheet';
 
 export function TitleMenu({ slug }: { slug: string }) {
@@ -43,11 +43,6 @@ export function TitleMenu({ slug }: { slug: string }) {
         }
         items={items}
       />
-      {project?.demo && (
-        <span className="pj-demo">
-          <Chip tone="accent">Demo</Chip>
-        </span>
-      )}
       {sheet === 'archive' && project && <ArchiveProjectSheet project={project} onClose={() => setSheet(null)} />}
       {sheet === 'delete' && project && <DeleteProject project={project} onClose={() => setSheet(null)} />}
       {sheet === 'demo' && <RemoveDemo slug={slug} onClose={() => setSheet(null)} />}

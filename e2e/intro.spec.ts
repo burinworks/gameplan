@@ -30,7 +30,7 @@ test('first run: the browser opens on the intro, Start lands on the demo timelin
   }
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page).toHaveURL(/\/p\/launch-a-podcast\/timeline$/);
-  await expect(page.getByRole('region', { name: 'Project' }).getByText('Demo')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Project' }).getByRole('button', { name: 'Launch a podcast' })).toBeVisible();
   const s = await get<{ onboarded_at: string | null }>('/api/settings');
   expect(s.onboarded_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   await page.goto(`${engine.baseURL}/`);

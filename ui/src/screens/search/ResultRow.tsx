@@ -26,7 +26,7 @@ export function ResultRow({ hit, term, selected, compact, onOpen, id }: { hit: S
           <span className="gp-results__title" dir="auto" title={hit.title}>
             <Match text={hit.title} term={term} />
           </span>
-          {hit.demo && <Chip tone="accent">Demo</Chip>}
+          {hit.demo && hit.type === 'inbox' && <Chip tone="accent">Demo</Chip>}
           <span className="gp-results__path" dir="auto" title={hit.path}>
             {hit.path}
           </span>

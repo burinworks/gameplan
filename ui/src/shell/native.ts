@@ -62,7 +62,7 @@ export const native = {
   fitPopover: (height: number): Promise<void> => call('fit_popover', { height }),
   quit: (): Promise<void> => call('quit'),
   setAppIcon: (png: number[] | null): Promise<void> => call('set_app_icon', { png }),
-  setWindowOpacity: (opacity: number): Promise<void> => call('set_window_opacity', { opacity }),
+  setWindowOpacity: (opacity: number, appearance: string = 'system'): Promise<void> => call('set_window_opacity', { opacity, appearance }),
   setHotkeys: async (h: { capture: string | null }): Promise<HotkeyErrors> =>
     (await invokeValue<HotkeyErrors>('set_hotkeys', h, {})) ?? {},
   notify: (n: { title: string; body: string; path: string }): Promise<void> => call('notify', { title: n.title, body: n.body, path: n.path }),

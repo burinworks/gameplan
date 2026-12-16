@@ -157,7 +157,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 | `diamondHalo` | `0 0 0 2px var(--gp-panelSolid)` |
 
 ## Blur
-`win` `blur(40px) saturate(1.6)` · `sheet`/`menu`/`bar` `blur(30px)` · web-shell wall blobs 90–100px. In Tauri use native vibrancy for the window and CSS backdrop-filter only for sheets/menus. With `prefers-reduced-transparency`: no blur, `win` → `panelSolid`, `card` → opaque.
+`win` `blur(40px) saturate(1.6)` · `sheet`/`menu`/`bar` `blur(30px)` · web-shell wall blobs 90–100px. In Tauri use native vibrancy for the window and CSS backdrop-filter only for sheets/menus. With `prefers-reduced-transparency`: no blur, `win` → `panelSolid`, `card` → opaque. The window tint runs from `win-floor` at 30% opacity up by `win-gain`: 10% / 120% in light, 58% / 80% in dark, so the dark sidebar stays dark over a light desktop. In dark the sidebar text uses `sideText2` / `sideText3`, brighter than `text2` / `text3`. The native window appearance follows the app's Appearance setting, so the vibrancy material matches the theme.
 
 ## Motion
 | Token | Value | Use |

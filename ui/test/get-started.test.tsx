@@ -106,17 +106,16 @@ describe('Get started', () => {
 });
 
 describe('Demo chip', () => {
-  it('marks the demo in the sidebar, and only the demo', async () => {
+  it('the sidebar shows the demo like any other project', async () => {
     mount(<Sidebar onNewProject={() => {}} />, { '/api/projects': [listItem('launch-a-podcast', 'Launch a podcast', true), listItem('mine', 'Mine', false)] });
     const demo = (await screen.findByText('Launch a podcast')).closest('a')!;
-    expect(within(demo).getByText('Demo')).toBeInTheDocument();
-    expect(within(screen.getByText('Mine').closest('a')!).queryByText('Demo')).toBeNull();
+    expect(within(demo).queryByText('Demo')).toBeNull();
   });
 
-  it('marks the demo in the project header; its menu removes instead of archiving', async () => {
+  it('the demo header has no chip; its menu removes instead of archiving', async () => {
     const t = mount(<TitleMenu slug="launch-a-podcast" />, { '/api/projects/launch-a-podcast': demoTree, 'DELETE /api/demo': () => new Response(null, { status: 204 }) }, '/p/launch-a-podcast/timeline');
-    expect(await screen.findByText('Demo')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Launch a podcast' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Launch a podcast' }));
+    expect(screen.queryByText('Demo')).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Archive' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull();
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove demo project' }));
@@ -133,9 +132,9 @@ describe('Demo chip', () => {
     expect(screen.queryByText('Demo')).toBeNull();
   });
 
-  it('marks demo search hits and demo Inbox rows', () => {
+  it('marks demo Inbox items in search and in the Inbox, not the project', () => {
     const hit = { type: 'project', id: 'p', title: 'Launch a podcast', project: 'launch-a-podcast', path: 'Launch a podcast', score: 1, demo: true } as never;
-    const plain = { type: 'project', id: 'q', title: 'Mine', project: 'mine', path: 'Mine', score: 1 } as never;
+    const plain = { type: 'inbox', id: 'q', title: 'Podcast name ideas', path: 'Inbox', score: 1, demo: true } as never;
     const { unmount } = render(
       <div>
         <ResultRow hit={hit} term="pod" selected={false} compact onOpen={() => {}} id="a" />
@@ -143,7 +142,7 @@ describe('Demo chip', () => {
       </div>,
     );
     expect(screen.getAllByText('Demo')).toHaveLength(1);
-    expect(within(document.getElementById('a')!).getByText('Demo')).toBeInTheDocument();
+    expect(within(document.getElementById('b')!).getByText('Demo')).toBeInTheDocument();
     unmount();
     const prefs = { timeFormat: '24h', dateFormat: 'DD/MM/YYYY' } as never;
     const row = (demo: boolean, id: string) => (
@@ -184,7 +183,7 @@ describe('demo removed elsewhere', () => {
       </QueryClientProvider>,
     );
     await screen.findByRole('region', { name: 'Project' });
-    await waitFor(() => expect(screen.getAllByText('Demo').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('Launch a podcast').length).toBeGreaterThan(0));
     gone = true;
     await qc.invalidateQueries();
     await waitFor(() => expect(loc.history.at(-1)).toBe('/'));

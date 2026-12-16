@@ -7,6 +7,8 @@
   flex-direction: column;
   gap: var(--gp-s2);
   padding: var(--gp-s16) var(--gp-s10);
+  --gp-text2: var(--gp-sideText2);
+  --gp-text3: var(--gp-sideText3);
 }
 .gp-sidebar__drag {
   display: none;
