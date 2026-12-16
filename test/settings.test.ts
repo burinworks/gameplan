@@ -128,9 +128,8 @@ describe('settings', () => {
   it('onboarding keys default to null and accept ISO times', () => {
     const { store, db } = setup();
     expect(getSettings(db).onboarded_at).toBeNull();
-    expect(getSettings(db).get_started_dismissed_at).toBeNull();
     expect(validateSettingsPatch({ onboarded_at: '2026-12-09T10:00:00.000Z' })).toBeTruthy();
-    expect(validateSettingsPatch({ get_started_dismissed_at: null })).toBeTruthy();
+    expectCode(() => validateSettingsPatch({ get_started_dismissed_at: null }), 'invalid');
     expectCode(() => validateSettingsPatch({ onboarded_at: 'yesterday' }), 'invalid', 'onboarded_at');
     expectCode(() => validateSettingsPatch({ onboarded_at: 5 }), 'invalid', 'onboarded_at');
     expect(store.setSettings(YOU, { onboarded_at: '2026-12-09T10:00:00.000Z' }).onboarded_at).toBe('2026-12-09T10:00:00.000Z');

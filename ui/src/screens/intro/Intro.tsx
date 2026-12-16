@@ -203,10 +203,8 @@ export function Intro({ scenes = SCENES }: { scenes?: Scene[] }) {
   return (
     <div ref={root} className="intro" data-ending={ending || undefined} data-reduced={reduced || undefined}>
       <div className="intro-mesh" aria-hidden="true" />
-      <div className="intro-top">
-        <Button variant="quiet" label={muted ? 'Unmute' : 'Mute'} onClick={toggleSound} />
-        <Button variant="quiet" label="Skip" onClick={finish} />
-      </div>
+      <Button variant="icon" icon={muted ? 'volumeOff' : 'volume'} label={muted ? 'Unmute' : 'Mute'} className="intro-sound" onClick={toggleSound} />
+      <Button variant="quiet" label="Skip" className="intro-skip" onClick={finish} />
       {scene.headline && (
         <h1 key={scene.id} className="intro-h1">
           {scene.headline}

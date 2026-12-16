@@ -29,11 +29,11 @@ If the engine stops while the app runs, the app restarts it after 1, 2, 4 and 8 
 
 ## First launch
 
-At start the engine checks the database once: with `onboarded_at` set it does nothing; with a project of your own and no `onboarded_at` (an install from before the intro) it sets `onboarded_at` and dismisses Get started; otherwise it creates the demo project if there are no projects at all (`GAMEPLAN_DEMO=0` skips that) and `GET /api/onboarding` answers `showIntro: true`. On a new database it also stores the Mac's time zone.
+At start the engine checks the database once: with `onboarded_at` set it does nothing; with a project of your own and no `onboarded_at` (an install from before the intro) it sets `onboarded_at`; otherwise it creates the demo project if there are no projects at all (`GAMEPLAN_DEMO=0` skips that) and `GET /api/onboarding` answers `showIntro: true`. On a new database it also stores the Mac's time zone.
 
 The app asks `GET /api/onboarding` before opening a window. When `showIntro` is true and the launch was not at login it opens the main window at `/intro` in macOS full screen; a wrong or missing answer opens the main window as usual. The intro ends with the `finish_intro` command: the window loads the given path and leaves full screen, back at its normal size. Help › Show Intro runs `show_intro`, which takes the main window to `/intro` in full screen.
 
-`GET /api/onboarding` → `{ showIntro, demoExists, demoSlug, getStarted: { visible, items: [{ id, done }] } }`. `POST /api/demo` adds the demo (409 if it exists), `DELETE /api/demo` removes it (404 if none). Agents can't add or remove it and can't set `onboarded_at` or `get_started_dismissed_at`; MCP `list_projects` marks it `demo: true`.
+`GET /api/onboarding` → `{ showIntro, demoExists, demoSlug }`. `POST /api/demo` adds the demo (409 if it exists), `DELETE /api/demo` removes it (404 if none). Agents can't add or remove it and can't set `onboarded_at`; MCP `list_projects` marks it `demo: true`.
 
 ## Settings the app applies
 

@@ -13,7 +13,6 @@ import { Timeline, type TLRow, type BarLabels, type GridLines } from '../../time
 import { TimelineEmpty } from '../../timeline/TimelineEmpty';
 import { Button, CaptureInput, Chip, EmptyState, Icon, Panel, Row } from '../../ui';
 import { FitList } from './FitList';
-import { GetStarted } from './GetStarted';
 import { PlanPicker, planCandidates } from './PlanPicker';
 import './home.css';
 
@@ -127,8 +126,6 @@ export function Home() {
           <CaptureInput label="Capture" look="quiet" icon="inbox" submitHint="Add" placeholder="Capture to Inbox…" value={capture.text} onChange={capture.setText} onSubmit={() => void capture.submit()} inputRef={inputRef} />
         </div>
       </header>
-
-      <GetStarted onPlanToday={() => setPlanning(true)} />
 
       <div className="home__grid">
         <div className="home__main">

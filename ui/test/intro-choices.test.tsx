@@ -18,7 +18,7 @@ function open(step: number) {
   const patches: Record<string, unknown>[] = [];
   mockFetch({
     '/api/settings': { ...settingsFixture, week_start: 'sun' },
-    '/api/onboarding': { showIntro: true, demoExists: false, demoSlug: null, getStarted: { visible: false, items: [] } },
+    '/api/onboarding': { showIntro: true, demoExists: false, demoSlug: null },
     '/api/projects': [],
     '/api/home': { today: '2026-12-09', todayTasks: [], atRisk: [], rescheduled: [], plan: [], pickUp: [], alsoToday: [], needsReview: [], doneThisWeek: { count: 0, items: [] } },
     '/api/timeline': [],
@@ -99,7 +99,7 @@ describe("You're set", () => {
 describe('Settings rows', () => {
   it('Show intro again opens the intro', async () => {
     const shown = vi.spyOn(introNav, 'open').mockImplementation(() => {});
-    openSheet('general', {}, { '/api/onboarding': { showIntro: false, demoExists: true, demoSlug: 'launch-a-podcast', getStarted: { visible: false, items: [] } } });
+    openSheet('general', {}, { '/api/onboarding': { showIntro: false, demoExists: true, demoSlug: 'launch-a-podcast' } });
     const row = await findRow('Show intro again');
     fireEvent.click(within(row).getByRole('button', { name: 'Show intro' }));
     expect(shown).toHaveBeenCalled();
@@ -112,7 +112,7 @@ describe('Settings rows', () => {
       'general',
       {},
       {
-        '/api/onboarding': () => ({ showIntro: false, demoExists: exists, demoSlug: exists ? 'launch-a-podcast' : null, getStarted: { visible: false, items: [] } }),
+        '/api/onboarding': () => ({ showIntro: false, demoExists: exists, demoSlug: exists ? 'launch-a-podcast' : null }),
         'POST /api/demo': () => ((exists = true), { slug: 'launch-a-podcast' }),
       },
     );

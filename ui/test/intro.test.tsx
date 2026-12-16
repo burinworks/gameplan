@@ -24,7 +24,7 @@ function setup(opts: { reduced?: boolean; demoSlug?: string | null; patch?: () =
   const patches: unknown[] = [];
   const fetch = mockFetch({
     '/api/settings': settingsFixture,
-    '/api/onboarding': { showIntro: true, demoExists: opts.demoSlug !== null, demoSlug: opts.demoSlug === undefined ? 'launch-a-podcast' : opts.demoSlug, getStarted: { visible: false, items: [] } },
+    '/api/onboarding': { showIntro: true, demoExists: opts.demoSlug !== null, demoSlug: opts.demoSlug === undefined ? 'launch-a-podcast' : opts.demoSlug },
     'PATCH /api/settings': (r: { body: unknown }) => {
       patches.push(r.body);
       return opts.patch ? opts.patch() : settingsFixture;

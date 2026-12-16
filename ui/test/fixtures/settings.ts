@@ -50,7 +50,6 @@ export const settingsFixture: PublicSettings = {
   archive_purge_days: 0,
   activity_keep_days: 0,
   onboarded_at: null,
-  get_started_dismissed_at: null,
 };
 
 export const agentsFixture = (now: Date) => [

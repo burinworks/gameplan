@@ -52,9 +52,14 @@ html[data-surface='intro'] body::after {
   }
 }
 
-.intro-top {
-  display: flex;
-  gap: var(--gp-s4);
+.intro-sound {
+  position: absolute;
+  top: 20px;
+  left: 26px;
+  z-index: 30;
+}
+
+.intro-skip {
   position: absolute;
   top: 20px;
   right: 26px;

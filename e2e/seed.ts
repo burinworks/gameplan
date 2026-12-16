@@ -71,7 +71,7 @@ export async function startSeeded(): Promise<Seeded> {
       return (await r.json()) as T;
     };
     const seededAt = new Date().toISOString();
-    await call('PATCH', '/api/settings', { onboarded_at: seededAt, get_started_dismissed_at: seededAt });
+    await call('PATCH', '/api/settings', { onboarded_at: seededAt });
     type Ms = { id: string; name: string };
     const project = async (name: string, template: string, startDate: string, color?: string) => {
       const p = await call<{ slug: string }>('POST', '/api/projects', { name, template, startDate, ...(color ? { color } : {}) });

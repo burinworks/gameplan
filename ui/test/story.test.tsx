@@ -124,7 +124,7 @@ describe('story scenes with reduced motion', () => {
     vi.spyOn(nav, 'leave').mockImplementation(() => {});
     mockFetch({
       '/api/settings': settingsFixture,
-      '/api/onboarding': { showIntro: true, demoExists: true, demoSlug: 'launch-a-podcast', getStarted: { visible: false, items: [] } },
+      '/api/onboarding': { showIntro: true, demoExists: true, demoSlug: 'launch-a-podcast' },
       '/api/badge': { inbox: 0, overdue: 0, review: 0 },
     });
     render(
@@ -165,7 +165,7 @@ describe('story ownership', () => {
     vi.spyOn(nav, 'leave').mockImplementation(() => {});
     const fetch = mockFetch({
       '/api/settings': settingsFixture,
-      '/api/onboarding': { showIntro: true, demoExists: true, demoSlug: 'launch-a-podcast', getStarted: { visible: false, items: [] } },
+      '/api/onboarding': { showIntro: true, demoExists: true, demoSlug: 'launch-a-podcast' },
       '/api/badge': { inbox: 0, overdue: 0, review: 0 },
     });
     render(

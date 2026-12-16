@@ -34,7 +34,7 @@ test('first run: the browser opens on the intro, Start lands on the demo timelin
   const s = await get<{ onboarded_at: string | null }>('/api/settings');
   expect(s.onboarded_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   await page.goto(`${engine.baseURL}/`);
-  await expect(page.getByRole('region', { name: 'Get started' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Get started' })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`^${engine.baseURL}/$`));
 });
 

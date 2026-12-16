@@ -52,7 +52,6 @@ export const DEFAULTS = {
   auto_install_updates: true,
   beta_updates: false,
   onboarded_at: null as string | null,
-  get_started_dismissed_at: null as string | null,
 };
 
 export type Settings = typeof DEFAULTS;
@@ -110,7 +109,6 @@ const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>>
   archive_purge_days: oneOf(0, 90, 365),
   activity_keep_days: oneOf(0, 90, 30),
   onboarded_at: isoTime,
-  get_started_dismissed_at: isoTime,
 };
 
 export function getSettings(db: DatabaseSync): Settings {

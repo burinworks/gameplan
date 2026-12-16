@@ -56,7 +56,7 @@ class FakeContext {
 const stubs: Scene[] = ['a', 'b', 'c'].map((id, i) => ({ id, headline: i === 0 ? null : `Scene ${id}`, render: () => <p>body {id}</p> }));
 
 function mountIntro() {
-  mockFetch({ '/api/settings': settingsFixture, '/api/onboarding': { showIntro: true, demoExists: true, demoSlug: 'launch-a-podcast', getStarted: { visible: false, items: [] } } });
+  mockFetch({ '/api/settings': settingsFixture, '/api/onboarding': { showIntro: true, demoExists: true, demoSlug: 'launch-a-podcast' } });
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Intro scenes={stubs} />

@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GetStartedId } from '../src/api/hooks';
 import { AppActionsContext } from '../src/app/appActions';
 import { Home } from '../src/screens/home/Home';
 import { InboxRow } from '../src/screens/inbox/InboxRow';
@@ -13,14 +12,6 @@ import { Sidebar } from '../src/shell/Sidebar';
 import { homeFixture, timelineFixture } from './fixtures/home';
 import { projectTree } from './fixtures/project';
 import { mockFetch } from './setup';
-
-const IDS: GetStartedId[] = ['project', 'inbox', 'today', 'agent', 'demo'];
-const started = (done: GetStartedId[] = [], visible = true) => ({
-  showIntro: false,
-  demoExists: !done.includes('demo'),
-  demoSlug: done.includes('demo') ? null : 'launch-a-podcast',
-  getStarted: { visible, items: IDS.map((id) => ({ id, done: done.includes(id) })) },
-});
 
 const demoTree = { ...projectTree, project: { ...projectTree.project, slug: 'launch-a-podcast', name: 'Launch a podcast', demo: true } };
 const listItem = (slug: string, name: string, demo: boolean) => ({ id: slug, slug, name, color: '#5B5BD6', status: 'active', demo, progress: { pct: 25, done: 1, total: 4 }, atRisk: 0, milestones: [], nextMilestone: null });
@@ -48,62 +39,6 @@ function mount(ui: React.ReactNode, routes: Record<string, unknown>, path = '/')
 }
 
 afterEach(() => vi.restoreAllMocks());
-
-describe('Get started', () => {
-  it('lists five steps with their buttons, above My plan', async () => {
-    const t = mount(<Home />, { '/api/onboarding': started(['agent']) });
-    const panel = await screen.findByRole('region', { name: 'Get started' });
-    const rows = within(panel).getAllByRole('listitem');
-    expect(rows.map((r) => r.querySelector('.home__starttitle')!.textContent)).toEqual([
-      'Create your first project',
-      'Capture something to Inbox',
-      'Plan a task for today',
-      'Connect an AI agent',
-      'Remove the demo project',
-    ]);
-    expect(rows.map((r) => within(r).queryAllByRole('button')[0]?.textContent ?? null)).toEqual(['New Project', 'Open Inbox', 'Open Today', null, 'Remove']);
-    expect(within(rows[3]!).getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
-    expect(within(rows[0]!).getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
-    expect(within(panel).getByText('1/5')).toBeInTheDocument();
-    expect(panel.compareDocumentPosition(screen.getByRole('region', { name: 'My plan' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'New Project' }));
-    expect(t.actions.openNewProject).toHaveBeenCalled();
-    fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Open Inbox' }));
-    expect(t.loc.history.at(-1)).toBe('/inbox');
-  });
-
-  it('puts Remove the demo project first once a real project exists', async () => {
-    mount(<Home />, { '/api/onboarding': started(['project']) });
-    const panel = await screen.findByRole('region', { name: 'Get started' });
-    expect(within(panel).getAllByRole('listitem')[0]).toHaveAttribute('data-item', 'demo');
-  });
-
-  it('is hidden when the engine says so, and after ✕', async () => {
-    const first = mount(<Home />, { '/api/onboarding': started([], false) });
-    await screen.findByRole('region', { name: 'My plan' });
-    await waitFor(() => expect(first.sent('GET', '/api/onboarding')).toHaveLength(1));
-    expect(screen.queryByRole('region', { name: 'Get started' })).toBeNull();
-  });
-
-  it('✕ dismisses it for good', async () => {
-    const t = mount(<Home />, { '/api/onboarding': started(), 'PATCH /api/settings': {} });
-    const panel = await screen.findByRole('region', { name: 'Get started' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Dismiss Get started' }));
-    expect(screen.queryByRole('region', { name: 'Get started' })).toBeNull();
-    await waitFor(() => expect(t.sent('PATCH', '/api/settings')).toHaveLength(1));
-    expect(JSON.parse((t.sent('PATCH', '/api/settings')[0]![1] as RequestInit).body as string).get_started_dismissed_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-
-  it('Remove asks first, then deletes the demo', async () => {
-    const t = mount(<Home />, { '/api/onboarding': started(), 'DELETE /api/demo': () => new Response(null, { status: 204 }) });
-    const panel = await screen.findByRole('region', { name: 'Get started' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Remove' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Remove the demo project?' });
-    expect(t.sent('DELETE', '/api/demo')).toHaveLength(0);
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove demo' }));
-    await waitFor(() => expect(t.sent('DELETE', '/api/demo')).toHaveLength(1));
-  });
-});
 
 describe('Demo chip', () => {
   it('the sidebar shows the demo like any other project', async () => {

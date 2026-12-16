@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isValidTimeZone, type Clock } from '../clock.js';
-import { getSettings } from '../domain/settings.js';
-import { createDemo } from './demo.js';
+import { getSettings, type Settings } from '../domain/settings.js';
+import { createDemo, demoProject } from './demo.js';
 
 export type OnboardingBoot = 'intro' | 'quiet' | 'done';
 
@@ -18,9 +18,7 @@ export function onboardingBoot(db: DatabaseSync, clock: Clock, env: Record<strin
   if (getSettings(db).onboarded_at !== null) return 'done';
   const count = (where: string): number => Number((db.prepare(`SELECT count(*) AS n FROM projects ${where}`).get() as { n: number }).n);
   if (count('WHERE is_demo = 0') > 0) {
-    const now = clock.now();
-    put(db, 'onboarded_at', now);
-    put(db, 'get_started_dismissed_at', now);
+    put(db, 'onboarded_at', clock.now());
     return 'quiet';
   }
   if (count('') === 0 && env.GAMEPLAN_DEMO !== '0') {
@@ -28,4 +26,9 @@ export function onboardingBoot(db: DatabaseSync, clock: Clock, env: Record<strin
     createDemo(db, clock);
   }
   return 'intro';
+}
+
+export function onboardingInfo(db: DatabaseSync, settings: Settings) {
+  const demo = demoProject(db);
+  return { showIntro: settings.onboarded_at === null, demoExists: demo !== null, demoSlug: demo?.slug ?? null };
 }

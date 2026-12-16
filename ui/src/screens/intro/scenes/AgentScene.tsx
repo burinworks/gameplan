@@ -23,7 +23,7 @@ export const CLIENT_COLOURS: Record<string, string> = { 'Claude Code': '#D97757'
 
 const POLL_MS = 2000;
 const COPIED_MS = 1800;
-const MASK = '••••••••••••';
+const MASK = '<token>';
 
 export const agentPrompt = (demoExists: boolean): string =>
   demoExists ? 'Add a task "Write show notes" to Launch a podcast, due Friday, in Record the pilot.' : 'List my Gameplan projects.';

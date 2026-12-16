@@ -51,7 +51,7 @@ function setup(over: { active?: boolean; demoExists?: boolean; clipboard?: 'ok' 
     signal: new AbortController().signal,
     choices: DEFAULT_CHOICES,
     setChoices: () => {},
-    onboarding: { showIntro: true, demoExists: over.demoExists ?? true, demoSlug: 'launch-a-podcast', getStarted: { visible: false, items: [] } },
+    onboarding: { showIntro: true, demoExists: over.demoExists ?? true, demoSlug: 'launch-a-podcast' },
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
