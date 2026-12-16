@@ -1,3 +1,4 @@
+import { introSound } from '../sound';
 import type { Step } from './cursor';
 import { STORY_CAPTURE, STORY_MILESTONE, STORY_PROJECT, STORY_TASKS, type StoryStage } from './storyApi';
 
@@ -75,6 +76,7 @@ export const captureIdea = (show: (on: boolean) => void): StoryScript => ({
     { type: '.intro-mb textarea', text: STORY_CAPTURE, cps: 22 },
     { wait: 500 },
     { press: '.intro-mb textarea', key: 'Enter' },
+    { run: () => introSound.cue('catch') },
     { wait: 1400 },
     { run: () => show(false) },
   ],

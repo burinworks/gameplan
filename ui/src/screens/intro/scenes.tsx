@@ -5,6 +5,7 @@ import type { Scene, SceneCtx } from './Intro';
 import { AgentScene } from './scenes/AgentScene';
 import { LookScene } from './scenes/LookScene';
 import { SetScene } from './scenes/SetScene';
+import { introSound } from './sound';
 import { play } from './story/cursor';
 import { captureIdea, createProject, fillTasks, setMilestone, type StoryScript } from './story/scripts';
 import { createStory } from './story/storyApi';
@@ -38,7 +39,7 @@ function StoryScene({ ctx, script, capture }: { ctx: SceneCtx; script: (show: (o
     nav.current?.navigate(reduced ? sc.endPath : sc.path);
     if (reduced || !root.current) return;
     const el = root.current;
-    void play(sc.steps, el, signal, { layer: el });
+    void play(sc.steps, el, signal, { layer: el, onPress: () => introSound.cue('tick') });
   }, [ctx.signal, ctx.reduced, story, sc]);
 
   return (

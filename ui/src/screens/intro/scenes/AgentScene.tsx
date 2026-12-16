@@ -8,6 +8,7 @@ import { today } from '../../../app/today';
 import { Button, Chip, Segmented } from '../../../ui';
 import '../../settings/settings.css';
 import type { SceneCtx } from '../Intro';
+import { introSound } from '../sound';
 
 export type IntroClient = 'claudeCode' | 'codex' | 'geminiCli' | 'cursor';
 
@@ -148,6 +149,10 @@ export function AgentScene({ ctx }: { ctx: SceneCtx }) {
 
   const pending = (tokens.data ?? []).flatMap((t) => t.names.filter((n) => n.status === 'pending' && n.firstSeen >= since).map((n) => ({ ...n, tokenId: t.id })))[0];
   const connected = (agents.data ?? []).find((a) => a.lastSeen >= since);
+  const joined = connected?.name;
+  useEffect(() => {
+    if (joined && ctx.active) introSound.cue('connect');
+  }, [joined, ctx.active]);
   const changes = updates.data ?? [];
   const created = changes.find((u) => u.entity === 'task' && u.kind === 'created');
 

@@ -11,6 +11,7 @@ import '../../app/app.css';
 import { DEFAULT_CHOICES, finishIntro, type IntroChoices } from './finish';
 import './intro.css';
 import { SCENES } from './scenes';
+import { introSound } from './sound';
 
 export interface SceneCtx {
   active: boolean;
@@ -74,6 +75,8 @@ export function Intro({ scenes = SCENES }: { scenes?: Scene[] }) {
   const reduced = motion === 'on' ? true : motion === 'off' ? false : systemReduced;
   const root = useRef<HTMLDivElement>(null);
   const done = useRef(false);
+  const [muted, setMuted] = useState(() => introSound.muted());
+  const opened = useRef(false);
 
   const firstRun = onboarding.data?.showIntro !== false;
   const choices = useMemo(() => choicesFrom(settings.data, firstRun, picked), [settings.data, firstRun, picked]);
@@ -135,6 +138,20 @@ export function Intro({ scenes = SCENES }: { scenes?: Scene[] }) {
     };
   }, []);
 
+  useEffect(() => {
+    introSound.cue(!opened.current ? 'swell' : at === scenes.length - 1 ? 'finale' : 'whoosh');
+    opened.current = true;
+  }, [at, scenes.length]);
+
+  useEffect(() => () => introSound.close(), []);
+
+  const toggleSound = useCallback(() => {
+    setMuted((cur) => {
+      introSound.setMuted(!cur);
+      return !cur;
+    });
+  }, []);
+
   const qc = useQueryClient();
   const latest = useRef(picked);
   latest.current = picked;
@@ -186,7 +203,10 @@ export function Intro({ scenes = SCENES }: { scenes?: Scene[] }) {
   return (
     <div ref={root} className="intro" data-ending={ending || undefined} data-reduced={reduced || undefined}>
       <div className="intro-mesh" aria-hidden="true" />
-      <Button variant="quiet" label="Skip" className="intro-skip" onClick={finish} />
+      <div className="intro-top">
+        <Button variant="quiet" label={muted ? 'Unmute' : 'Mute'} onClick={toggleSound} />
+        <Button variant="quiet" label="Skip" onClick={finish} />
+      </div>
       {scene.headline && (
         <h1 key={scene.id} className="intro-h1">
           {scene.headline}

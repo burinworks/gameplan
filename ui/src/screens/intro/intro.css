@@ -52,7 +52,9 @@ html[data-surface='intro'] body::after {
   }
 }
 
-.intro-skip {
+.intro-top {
+  display: flex;
+  gap: var(--gp-s4);
   position: absolute;
   top: 20px;
   right: 26px;

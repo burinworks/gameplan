@@ -10,6 +10,7 @@ export interface PlayOptions {
   layer?: HTMLElement;
   moveMs?: number;
   findMs?: number;
+  onPress?: () => void;
 }
 
 const MOVE_MS = 600;
@@ -99,6 +100,7 @@ export async function play(steps: Step[], root: HTMLElement, signal: AbortSignal
     arrow.dataset.press = 'true';
     await sleep(PRESS_MS, signal);
     delete arrow.dataset.press;
+    opts.onPress?.();
     clickOn(el);
   };
 
