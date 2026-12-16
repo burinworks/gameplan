@@ -26,6 +26,43 @@ pub fn open_url(url: String) -> Result<(), String> {
     std::process::Command::new("open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+const OPENS_DIRECTLY: [&str; 20] = [
+    "png", "jpg", "jpeg", "gif", "webp", "heic", "tiff", "bmp", "pdf", "txt", "md", "csv", "json", "log", "mp4", "mov", "mp3", "wav", "m4a", "rtf",
+];
+
+pub fn file_path_of(url: &str, home: Option<&str>) -> Option<String> {
+    if let Some(rest) = url.strip_prefix("~/") {
+        return home.map(|h| format!("{}/{}", h.trim_end_matches('/'), rest));
+    }
+    if url.starts_with("file://") {
+        return url.parse::<tauri::Url>().ok()?.to_file_path().ok()?.to_str().map(String::from);
+    }
+    url.starts_with('/').then(|| url.to_string())
+}
+
+pub fn opens_directly(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| OPENS_DIRECTLY.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+#[tauri::command]
+pub fn open_file(url: String) -> Result<String, String> {
+    let path = file_path_of(&url, std::env::var("HOME").ok().as_deref()).ok_or("not a file path")?;
+    let at = std::path::Path::new(&path);
+    if !at.exists() {
+        return Err("missing".into());
+    }
+    let direct = at.is_file() && opens_directly(&path);
+    let mut cmd = std::process::Command::new("open");
+    if !direct {
+        cmd.arg("-R");
+    }
+    cmd.arg(&path).spawn().map_err(|e| e.to_string())?;
+    Ok(if direct { "opened" } else { "revealed" }.into())
+}
+
 fn open_outside(url: &tauri::Url) {
     if opens_outside(url.as_str()) {
         let _ = std::process::Command::new("open").arg(url.as_str()).status();
@@ -366,8 +403,8 @@ pub fn effect_alpha(opacity: f64) -> f64 {
 #[tauri::command]
 pub fn set_window_opacity(app: AppHandle, opacity: f64, appearance: Option<String>) -> Result<(), String> {
     let alpha = effect_alpha(opacity);
+    app.set_theme(window_theme(appearance.as_deref()));
     let Some(w) = app.get_webview_window(MAIN) else { return Ok(()) };
-    let _ = w.set_theme(window_theme(appearance.as_deref()));
     #[cfg(target_os = "macos")]
     {
         let ns = w.ns_window().map_err(|e| e.to_string())? as usize;
@@ -416,7 +453,27 @@ unsafe fn fade_in_view(view: *mut objc2::runtime::AnyObject, alpha: f64, depth: 
 
 #[cfg(test)]
 mod opacity_tests {
-    use super::{effect_alpha, window_theme};
+    use super::{effect_alpha, file_path_of, opens_directly, window_theme};
+
+    #[test]
+    fn attached_files_resolve_to_absolute_paths() {
+        assert_eq!(file_path_of("/a b/shot.png", None).as_deref(), Some("/a b/shot.png"));
+        assert_eq!(file_path_of("~/Desktop/shot.png", Some("/Users/me")).as_deref(), Some("/Users/me/Desktop/shot.png"));
+        assert_eq!(file_path_of("~/x", None), None);
+        assert_eq!(file_path_of("file:///a%20b/shot.png", None).as_deref(), Some("/a b/shot.png"));
+        assert_eq!(file_path_of("https://example.com/a.png", None), None);
+        assert_eq!(file_path_of("notes.md", None), None);
+    }
+
+    #[test]
+    fn only_documents_and_media_open_directly() {
+        assert!(opens_directly("/a/shot.PNG"));
+        assert!(opens_directly("/a/report.pdf"));
+        assert!(!opens_directly("/a/run.command"));
+        assert!(!opens_directly("/a/Tool.app"));
+        assert!(!opens_directly("/a/page.html"));
+        assert!(!opens_directly("/a/folder"));
+    }
 
     #[test]
     fn window_theme_follows_the_app_appearance() {

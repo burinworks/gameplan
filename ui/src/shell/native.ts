@@ -76,6 +76,7 @@ export const native = {
   checkForUpdates: (install: boolean): Promise<void> => call('check_for_updates', { install }),
   restartToUpdate: (): Promise<void> => call('restart_to_update'),
   openUrl: (url: string): Promise<void> => call('open_url', { url }),
+  openFile: (url: string): Promise<string | null> => invokeValue<string>('open_file', { url }),
   uninstall: (deleteData: boolean): Promise<void> => call('uninstall', { deleteData }),
 };
 

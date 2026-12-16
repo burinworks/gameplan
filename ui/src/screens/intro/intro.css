@@ -262,8 +262,8 @@ html[data-surface='intro'] body::after {
   z-index: 55;
   animation: intro-drop var(--gp-d-2) var(--gp-ease-out) both;
 }
-html .intro-mb .gp-mb {
-  background: var(--gp-menu);
+html .intro .intro-mb .gp-mb {
+  background: var(--gp-sheet);
   -webkit-backdrop-filter: var(--gp-blur-menu);
   backdrop-filter: var(--gp-blur-menu);
   box-shadow: var(--gp-shadow-sheet);

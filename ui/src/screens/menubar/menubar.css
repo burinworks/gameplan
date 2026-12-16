@@ -20,7 +20,7 @@ html[data-surface='menubar'] body::after {
   color: var(--gp-text);
 }
 html[data-shell='tauri'] .gp-mb {
-  background: transparent;
+  background: var(--gp-mb-tint);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;

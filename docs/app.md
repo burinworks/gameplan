@@ -54,3 +54,7 @@ The engine's stdout and stderr, and the app's own notes (`[shell] …`), are app
 - `bash scripts/smoke-engine.sh` runs the engine binary on a temporary database and checks the ready line, `/api/info`, the UI and `engine.json` cleanup.
 - Icons are drawn in `src-tauri/icons/src/*.svg`; `node scripts/make-icons.mjs` renders them.
 - `npm run app:deliver` builds a fresh app, quits the running Gameplan with its own Quit and opens the new installer. It ejects a leftover Gameplan disk first (a mounted one makes the dmg build fail) and uses Quit rather than kill, so the engine stops cleanly and no alert is left on screen. It also stops a dev engine started from this repo (`npm run dev`), because it holds port 4747 and the app would refuse to start. Quitting the app (or the app crashing) stops the app's own engine. Every pull request ends with it, so the build to check by hand is ready to install.
+
+## Opening attachments
+
+A link or deliverable that is a web address opens in the default browser. One that is a file (`/…`, `~/…` or `file://…`) goes to the `open_file` command: images, PDFs, text, audio and video open in their default app; anything else, and any folder, is shown in Finder instead of being run. A missing file gives a toast. In a browser tab files can't be opened.

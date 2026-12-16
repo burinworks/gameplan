@@ -19,6 +19,7 @@ const native = vi.hoisted(() => ({
   setMenuBarIcon: vi.fn(async () => undefined),
   setDockBadge: vi.fn(async () => undefined),
   setAppIcon: vi.fn(async () => undefined),
+  setWindowOpacity: vi.fn(async (_o: number, _a?: string) => undefined),
   notify: vi.fn(async (_n: unknown) => undefined),
 }));
 const shellEvents = vi.hoisted(() => new Map<string, () => void>());
@@ -217,5 +218,14 @@ describe('Notices', () => {
     render(<Probe />);
     act(() => noticeHub.emit(n));
     expect(native.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('MenuBar theme', () => {
+  it('follows the Appearance and accent settings and tells the shell', async () => {
+    setup({}, 'ok', { '/api/settings': { ...settingsFixture, appearance: 'dark', accent: '#E5484D' } });
+    await waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('dark'));
+    expect(document.documentElement.style.getPropertyValue('--gp-accent')).toBe('#E5484D');
+    expect(native.setWindowOpacity).toHaveBeenLastCalledWith(expect.any(Number), 'dark');
   });
 });

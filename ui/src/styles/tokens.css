@@ -35,7 +35,8 @@
   --gp-btnIcon: var(--gp-text2);
 
   --gp-accent: #2f6bf0;
-  --gp-accentHover: #1f4fc0;
+  --gp-accentHover: color-mix(in srgb, var(--gp-accent) 84%, black);
+  --gp-mb-tint: transparent;
   --gp-risk: #c8322b;
   --gp-ok: #1f8a4c;
   --gp-review: #7448d6;
@@ -246,6 +247,7 @@
   --gp-text3: #9a9aa0;
   --gp-sideText2: #d0d0d5;
   --gp-sideText3: #b6b6bc;
+  --gp-mb-tint: rgba(28, 28, 31, 0.55);
   --gp-win-floor: 58%;
   --gp-win-gain: 80%;
 
