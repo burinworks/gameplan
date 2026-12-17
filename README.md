@@ -54,6 +54,7 @@ GAMEPLAN_DB=/tmp/gameplan-dev/gameplan.db GAMEPLAN_PORT=4800 npm run dev
 |---|---|
 | `GAMEPLAN_PORT` | `4747` |
 | `GAMEPLAN_DB` | `~/Library/Application Support/Gameplan/gameplan.db` |
+| `GAMEPLAN_DEMO` | unset; `0` starts a new database without the demo project |
 
 ## UI
 

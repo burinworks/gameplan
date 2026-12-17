@@ -11,6 +11,7 @@ import { appearanceRows } from './appearance';
 import { dataRows } from './data';
 import { dateTimeRows } from './datetime';
 import { generalRows } from './general';
+import { introRows } from './intro';
 import { notificationsRows } from './notifications';
 import { shortcutsRows } from './shortcuts';
 import { storageRows } from './storage';
@@ -18,7 +19,7 @@ import { tasksRows } from './tasks';
 import { updatesRows } from './updates';
 import type { RowCtx, RowDef, RowId, SettingsBody } from './types';
 
-export const ROWS: RowDef[] = [...generalRows, ...updatesRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...storageRows, ...dataRows];
+export const ROWS: RowDef[] = [...generalRows, ...introRows, ...updatesRows, ...appearanceRows, ...dateTimeRows, ...notificationsRows, ...shortcutsRows, ...tasksRows, ...agentsRows, ...storageRows, ...dataRows];
 
 export const HighlightContext = createContext('');
 
@@ -123,7 +124,8 @@ function Row({ def, s }: { def: RowDef; s: PublicSettings }) {
 export function SettingRow({ id }: { id: RowId }) {
   const s = useSettings().data;
   const def = ROWS.find((r) => r.id === id);
-  if (!def || !s || def.hidden?.(s)) return null;
+  const gone = def?.useHidden?.() ?? false;
+  if (!def || !s || gone || def.hidden?.(s)) return null;
   return <Row def={def} s={s} />;
 }
 

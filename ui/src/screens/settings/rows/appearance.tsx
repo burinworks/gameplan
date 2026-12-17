@@ -175,7 +175,7 @@ function GlassSlider(c: Pick<RowCtx, 's' | 'save'>) {
           setV(n);
           const t = themeFrom({ ...c.s, window_opacity: n });
           applyTheme(t);
-          void native.setWindowOpacity(windowOpacity(t));
+          void native.setWindowOpacity(windowOpacity(t), t.appearance);
         }}
       />
       <span>Solid</span>

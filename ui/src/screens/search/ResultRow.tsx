@@ -2,6 +2,7 @@ import type { SearchHit } from '../../api/types';
 import { today } from '../../app/today';
 import { fmtRange } from '../../lib/format';
 import { Match, StatusPill, TypeIcon } from '../../search/hitParts';
+import { Chip } from '../../ui/Chip';
 
 export { TypeIcon };
 
@@ -25,6 +26,7 @@ export function ResultRow({ hit, term, selected, compact, onOpen, id }: { hit: S
           <span className="gp-results__title" dir="auto" title={hit.title}>
             <Match text={hit.title} term={term} />
           </span>
+          {hit.demo && hit.type === 'inbox' && <Chip tone="accent">Demo</Chip>}
           <span className="gp-results__path" dir="auto" title={hit.path}>
             {hit.path}
           </span>

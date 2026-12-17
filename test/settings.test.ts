@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertAgentAllowed, DEFAULTS, getSettings } from '../src/domain/settings.js';
+import { assertAgentAllowed, DEFAULTS, getSettings, validateSettingsPatch } from '../src/domain/settings.js';
 import { expectCode, setup, YOU } from './helpers.js';
 
 describe('settings', () => {
@@ -123,5 +123,20 @@ describe('settings', () => {
   it('agents still cannot patch any setting', () => {
     const { store } = setup();
     expectCode(() => store.setSettings({ actor: 'ai:Codex' }, { agent_blocklist: [] }), 'forbidden');
+  });
+
+  it('onboarding keys default to null and accept ISO times', () => {
+    const { store, db } = setup();
+    expect(getSettings(db).onboarded_at).toBeNull();
+    expect(validateSettingsPatch({ onboarded_at: '2026-12-09T10:00:00.000Z' })).toBeTruthy();
+    expectCode(() => validateSettingsPatch({ get_started_dismissed_at: null }), 'invalid');
+    expectCode(() => validateSettingsPatch({ onboarded_at: 'yesterday' }), 'invalid', 'onboarded_at');
+    expectCode(() => validateSettingsPatch({ onboarded_at: 5 }), 'invalid', 'onboarded_at');
+    expect(store.setSettings(YOU, { onboarded_at: '2026-12-09T10:00:00.000Z' }).onboarded_at).toBe('2026-12-09T10:00:00.000Z');
+  });
+
+  it('agents cannot set onboarding keys', () => {
+    const { store } = setup();
+    expectCode(() => store.setSettings({ actor: 'ai:Claude' }, { onboarded_at: '2026-12-09T10:00:00.000Z' }), 'forbidden');
   });
 });

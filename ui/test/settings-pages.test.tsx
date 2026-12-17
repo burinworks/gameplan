@@ -346,7 +346,7 @@ describe('AI Agents', () => {
     await screen.findByRole('region', { name: 'AI Agents' });
     await findRow('MCP server');
     expect(document.querySelectorAll('.gp-set-group__title')).toHaveLength(0);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Launch', 'Updates', 'Tasks & Inbox', 'AI Agents']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Launch', 'Updates', 'Tasks & Inbox', 'Intro', 'AI Agents']);
   });
 
   it('with no connected apps there is no empty Connected apps box', async () => {

@@ -157,7 +157,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 | `diamondHalo` | `0 0 0 2px var(--gp-panelSolid)` |
 
 ## Blur
-`win` `blur(40px) saturate(1.6)` · `sheet`/`menu`/`bar` `blur(30px)` · web-shell wall blobs 90–100px. In Tauri use native vibrancy for the window and CSS backdrop-filter only for sheets/menus. With `prefers-reduced-transparency`: no blur, `win` → `panelSolid`, `card` → opaque.
+`win` `blur(40px) saturate(1.6)` · `sheet`/`menu`/`bar` `blur(30px)` · web-shell wall blobs 90–100px. In Tauri use native vibrancy for the window and CSS backdrop-filter only for sheets/menus. With `prefers-reduced-transparency`: no blur, `win` → `panelSolid`, `card` → opaque. The window tint runs from `win-floor` at 30% opacity up by `win-gain`: 10% / 120% in light, 58% / 80% in dark, so the dark sidebar stays dark over a light desktop. In dark the sidebar text uses `sideText2` / `sideText3`, brighter than `text2` / `text3`. The native window appearance follows the app's Appearance setting, so the vibrancy material matches the theme. The menu bar menu follows the same settings and, in dark, sits on `mb-tint`. `accentHover` is the chosen accent mixed 16% with black, so a hovered primary button keeps its hue.
 
 ## Motion
 | Token | Value | Use |
@@ -178,6 +178,7 @@ Icons: 24-grid line icons, stroke 1.8 (2 at ≤14px), round caps and joins, `cur
 | `pane` | `d-3` `ease-drawer` | Pane |
 | `highlight` | 1200ms ease-out | Agent-change fade |
 | `undo` | 6s | Undo window after soft delete |
+| `d-intro-handoff` / `-move` / `-wait` / `-dot` / `-reduced` / `-spin` / `-drift` | 500ms / 600ms / 200ms / 300ms / 150ms / 900ms / 40s | Intro only: hand-off to the app, cursor and logo moves, wordmark delay, progress dots, crossfade under reduced motion, waiting spinner, background drift |
 
 Component CSS never writes raw `ms`/`s` values; `ui/test/motion-tokens.test.ts` checks it. Colour changes use plain `ease`; never ease-in.
 

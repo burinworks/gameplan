@@ -51,6 +51,7 @@ export const DEFAULTS = {
   activity_keep_days: 0,
   auto_install_updates: true,
   beta_updates: false,
+  onboarded_at: null as string | null,
 };
 
 export type Settings = typeof DEFAULTS;
@@ -82,6 +83,9 @@ const hotkey = (v: unknown) =>
     ? null
     : 'must be null or a shortcut like Alt+Shift+Space with Cmd, Ctrl or Alt';
 
+const isoTime = (v: unknown) =>
+  v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && !Number.isNaN(Date.parse(v))) ? null : 'must be null or an ISO time';
+
 const projectIds = (v: unknown) =>
   Array.isArray(v) && v.length <= 1000 && v.every((n) => typeof n === 'string' && n !== '') ? null : 'must be a list of project ids';
 
@@ -104,6 +108,7 @@ const VALIDATORS: Partial<Record<keyof Settings, (v: unknown) => string | null>>
   backup_dir: (v) => (v === null || (typeof v === 'string' && v.startsWith('/') && !v.includes('\0')) ? null : 'must be null or an absolute path'),
   archive_purge_days: oneOf(0, 90, 365),
   activity_keep_days: oneOf(0, 90, 30),
+  onboarded_at: isoTime,
 };
 
 export function getSettings(db: DatabaseSync): Settings {
