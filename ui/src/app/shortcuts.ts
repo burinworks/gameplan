@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 
 const isMac = (): boolean => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
 
@@ -23,12 +23,16 @@ export function matches(combo: string, e: KeyboardEvent): boolean {
 
 const ALWAYS = new Set(['escape', 'mod+k']);
 
+export const ShortcutsOff = createContext(false);
+
 export function useShortcut(combo: string, handler: (e: KeyboardEvent) => void, opts?: { when?: () => boolean }): void {
   const h = useRef(handler);
   const when = useRef(opts?.when);
   h.current = handler;
   when.current = opts?.when;
+  const off = useContext(ShortcutsOff);
   useEffect(() => {
+    if (off) return;
     const onKey = (e: KeyboardEvent) => {
       if (!matches(combo, e)) return;
       if (inField(e.target) && !ALWAYS.has(combo.toLowerCase())) return;
@@ -38,7 +42,7 @@ export function useShortcut(combo: string, handler: (e: KeyboardEvent) => void, 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [combo]);
+  }, [combo, off]);
 }
 
 export const KEYS = {

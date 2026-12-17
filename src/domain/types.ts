@@ -44,6 +44,8 @@ export type EventKind =
   | 'captured'
   | 'triaged'
   | 'project_deleted'
+  | 'demo_added'
+  | 'demo_removed'
   | 'reverted';
 
 export type SearchType = 'project' | 'milestone' | 'task' | 'todo' | 'attachment' | 'inbox';
@@ -113,6 +115,7 @@ export interface Project {
   ord: number;
   archivedAt: string | null;
   createdAt: string;
+  demo: boolean;
   areas: Area[];
 }
 
@@ -177,6 +180,7 @@ export interface InboxItem {
   triagedAt: string | null;
   triagedTo: Record<string, unknown> | null;
   archivedAt: string | null;
+  demo: boolean;
 }
 
 export interface Todo {
@@ -280,6 +284,7 @@ export const toProject = (r: Row, areas: Area[]): Project => ({
   ord: Number(r.ord),
   archivedAt: s(r.archived_at),
   createdAt: String(r.created_at),
+  demo: Number(r.is_demo) === 1,
   areas,
 });
 
@@ -339,6 +344,7 @@ export const toInboxItem = (r: Row): InboxItem => ({
   triagedAt: s(r.triaged_at),
   triagedTo: json(r.triaged_to_json, null),
   archivedAt: s(r.archived_at),
+  demo: Number(r.is_demo) === 1,
 });
 
 export const toTodo = (r: Row): Todo => ({

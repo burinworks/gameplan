@@ -1,4 +1,5 @@
 import { eraseProjectRows } from './erase.js';
+import { createDemo, demoProject, removeDemo, uniqueSlug } from '../demo/demo.js';
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import { addDays, isDate, type Clock } from '../clock.js';
 import { newId, slugify } from '../ids.js';
@@ -530,9 +531,7 @@ export class Store {
       ? [...tpl.areas, ...(input.areas ?? []).filter((a) => !tpl.areas.some((t) => t.name.toLowerCase() === String(a.name).trim().toLowerCase()))]
       : (input.areas ?? []);
     return this.write(ctx, (c) => {
-      const baseSlug = slugify(input.slug ?? name) || 'project';
-      let slug = baseSlug;
-      for (let i = 2; this.q('SELECT 1 FROM projects WHERE slug = ?').get(slug); i++) slug = `${baseSlug}-${i}`;
+      const slug = uniqueSlug(this.db, slugify(input.slug ?? name) || 'project');
       const id = newId('prj');
       const count = (this.q('SELECT count(*) AS n FROM projects').get() as { n: number }).n;
       const color = input.color ?? PALETTE[Number(count) % PALETTE.length]!;
@@ -1472,6 +1471,36 @@ export class Store {
       eraseProjectRows(this.db, p.id);
       this.pending = this.pending.filter((e) => e.projectId !== p.id);
       this.record(c, { entity: 'project', entityId: p.id, projectId: null, label: p.name, kind: 'project_deleted' });
+    });
+  }
+
+  private announce(ctx: Ctx, kind: 'demo_added' | 'demo_removed', projectId: string | null, label: string): void {
+    this.pending.push({
+      id: newId('ev'), projectId, entity: 'project', entityId: projectId ?? 'demo', label, actor: ctx.actor, kind,
+      before: null, after: null, reason: null, batchId: newId('bat'), at: this.clock.now(),
+    });
+  }
+
+  addDemo(ctx: Ctx): Project {
+    if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'Only you can add the demo project.');
+    return this.tx(() => {
+      if (demoProject(this.db)) throw new GameplanError('conflict', 'The demo project already exists.');
+      const { projectId } = createDemo(this.db, this.clock);
+      const p = this.projectById(projectId);
+      this.announce(ctx, 'demo_added', projectId, p.name);
+      return p;
+    });
+  }
+
+  removeDemo(ctx: Ctx): void {
+    if (isAgent(ctx.actor)) throw new GameplanError('forbidden', 'Only you can remove the demo project.');
+    this.tx(() => {
+      const demo = demoProject(this.db);
+      if (!demo) throw new GameplanError('not_found', 'There is no demo project.');
+      const name = this.projectById(demo.id, { archived: true }).name;
+      removeDemo(this.db);
+      this.pending = this.pending.filter((e) => e.projectId !== demo.id);
+      this.announce(ctx, 'demo_removed', null, name);
     });
   }
 

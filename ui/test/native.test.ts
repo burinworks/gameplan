@@ -32,6 +32,8 @@ describe('native bridge', () => {
     await expect(native.openMain('/p/x')).resolves.toBeUndefined();
     await expect(native.hidePopover()).resolves.toBeUndefined();
     await expect(native.quit()).resolves.toBeUndefined();
+    await expect(native.finishIntro('/p/x/timeline')).resolves.toBeUndefined();
+    await expect(native.showIntro()).resolves.toBeUndefined();
     expect(invoke).not.toHaveBeenCalled();
   });
 

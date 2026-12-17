@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { onboardingInfo } from '../demo/boot.js';
 import type { Notice } from '../notify.js';
 import { FILE_RE } from '../backup.js';
 import { importJson, summarize } from '../import.js';
@@ -166,6 +167,12 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/api/inbox', (c) => c.json(inbox(db)));
   app.get('/api/badge', (c) => c.json(badgeCounts(db, today())));
+  app.get('/api/onboarding', (c) => c.json(onboardingInfo(db, getSettings(db))));
+  app.post('/api/demo', (c) => c.json(store.addDemo(YOU), 201));
+  app.delete('/api/demo', (c) => {
+    store.removeDemo(YOU);
+    return c.body(null, 204);
+  });
   app.get('/api/templates', (c) => c.json(listTemplates()));
   app.get('/api/agents/tokens', (c) => c.json(listAgentTokens(db)));
   app.post('/api/agents/tokens', async (c) => {

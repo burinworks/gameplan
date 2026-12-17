@@ -11,6 +11,7 @@ export interface InboxEntry {
   lines: number;
   by: string;
   at: string;
+  demo?: boolean;
 }
 
 function MilestoneItems({ onPick }: { onPick: (slug: string, milestoneId: string) => void }) {

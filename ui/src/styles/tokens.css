@@ -29,11 +29,14 @@
   --gp-text: #1d1d1f;
   --gp-text2: #66666b;
   --gp-text3: #6f6f74;
+  --gp-sideText2: var(--gp-text2);
+  --gp-sideText3: var(--gp-text3);
   --gp-btnText: var(--gp-text);
   --gp-btnIcon: var(--gp-text2);
 
   --gp-accent: #2f6bf0;
-  --gp-accentHover: #1f4fc0;
+  --gp-accentHover: color-mix(in srgb, var(--gp-accent) 84%, black);
+  --gp-mb-tint: transparent;
   --gp-risk: #c8322b;
   --gp-ok: #1f8a4c;
   --gp-review: #7448d6;
@@ -140,6 +143,8 @@
   --gp-setRow: 46px;
   --gp-panelPadScale: 1;
   --gp-opacity: 0.6;
+  --gp-win-floor: 10%;
+  --gp-win-gain: 120%;
 
   --gp-r2: 2px;
   --gp-r3: 3px;
@@ -189,6 +194,13 @@
   --gp-pane: var(--gp-d-3) var(--gp-ease-drawer);
   --gp-highlight: 1200ms ease-out;
   --gp-undo: 6s;
+  --gp-d-intro-handoff: 500ms;
+  --gp-d-intro-move: 600ms;
+  --gp-d-intro-wait: 200ms;
+  --gp-d-intro-dot: 300ms;
+  --gp-d-intro-reduced: 150ms;
+  --gp-d-intro-spin: 900ms;
+  --gp-d-intro-drift: 40s;
 
   --gp-z-base: 0;
   --gp-z-lift: 2;
@@ -233,6 +245,11 @@
   --gp-text: #f2f2f4;
   --gp-text2: #a8a8ae;
   --gp-text3: #9a9aa0;
+  --gp-sideText2: #d0d0d5;
+  --gp-sideText3: #b6b6bc;
+  --gp-mb-tint: rgba(28, 28, 31, 0.55);
+  --gp-win-floor: 58%;
+  --gp-win-gain: 80%;
 
   --gp-risk: #ff7a70;
   --gp-ok: #5fc48a;

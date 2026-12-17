@@ -11,6 +11,7 @@ function dbAt(version: number, rows: Record<string, unknown>): string {
   openDb(path).close();
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA user_version = ${version}`);
+  if (version < 11) db.exec('ALTER TABLE projects DROP COLUMN is_demo; ALTER TABLE inbox_items DROP COLUMN is_demo');
   for (const [k, v] of Object.entries(rows)) db.prepare('INSERT OR REPLACE INTO settings (key, value_json) VALUES (?, ?)').run(k, JSON.stringify(v));
   db.close();
   return path;
