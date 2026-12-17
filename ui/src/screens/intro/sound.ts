@@ -1,4 +1,4 @@
-export type Cue = 'swell' | 'tick' | 'whoosh' | 'catch' | 'connect' | 'finale';
+export type Cue = 'swell' | 'tick' | 'key' | 'whoosh' | 'catch' | 'connect' | 'finale';
 
 const MUTED_KEY = 'gp.intro.muted';
 const VOLUME = 0.5;
@@ -147,6 +147,11 @@ const CUES: Record<Cue, (r: Rig, t: number) => void> = {
   tick(r, t) {
     tone(r, 'sine', 1500, t, 0.003, 0.05, 0.12, false, 700);
     noise(r, t, 0.03, 0.05, 3000, 5000, 2500, 2);
+  },
+  key(r, t) {
+    const lift = 0.85 + Math.random() * 0.3;
+    tone(r, 'triangle', 2100 * lift, t, 0.001, 0.018, 0.035, false, 900 * lift);
+    noise(r, t, 0.022, 0.07, 2600 * lift, 4200 * lift, 1800 * lift, 1.6);
   },
   whoosh(r, t) {
     noise(r, t, 0.5, 0.22, 300, 3200, 700, 1.4);

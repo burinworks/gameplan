@@ -85,7 +85,7 @@ describe('intro sound', () => {
   });
 
   it('every cue makes sound on one shared context', () => {
-    for (const c of ['swell', 'tick', 'whoosh', 'catch', 'connect', 'finale'] as const) {
+    for (const c of ['swell', 'tick', 'key', 'whoosh', 'catch', 'connect', 'finale'] as const) {
       const before = made[0] ? made[0].oscillators + made[0].sources : 0;
       introSound.cue(c);
       expect(made[0]!.oscillators + made[0]!.sources).toBeGreaterThan(before);
@@ -150,6 +150,17 @@ describe('intro sound', () => {
     const onPress = vi.fn();
     await play([{ click: '.go', times: 2, gap: 1 }], root, new AbortController().signal, { moveMs: 1, onPress });
     expect(onPress).toHaveBeenCalledTimes(2);
+    root.remove();
+  });
+
+  it('the scripted cursor reports each typed character', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<input class="name" />';
+    document.body.appendChild(root);
+    const onKey = vi.fn();
+    await play([{ type: '.name', text: 'Plan', cps: 1000 }], root, new AbortController().signal, { onKey });
+    expect(onKey).toHaveBeenCalledTimes(4);
+    expect(root.querySelector('input')!.value).toBe('Plan');
     root.remove();
   });
 });

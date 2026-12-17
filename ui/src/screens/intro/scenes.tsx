@@ -39,7 +39,7 @@ function StoryScene({ ctx, script, capture }: { ctx: SceneCtx; script: (show: (o
     nav.current?.navigate(reduced ? sc.endPath : sc.path);
     if (reduced || !root.current) return;
     const el = root.current;
-    void play(sc.steps, el, signal, { layer: el, onPress: () => introSound.cue('tick') });
+    void play(sc.steps, el, signal, { layer: el, onPress: () => introSound.cue('tick'), onKey: () => introSound.cue('key') });
   }, [ctx.signal, ctx.reduced, story, sc]);
 
   return (

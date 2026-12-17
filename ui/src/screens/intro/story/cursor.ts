@@ -11,6 +11,7 @@ export interface PlayOptions {
   moveMs?: number;
   findMs?: number;
   onPress?: () => void;
+  onKey?: () => void;
 }
 
 const MOVE_MS = 600;
@@ -122,6 +123,7 @@ export async function play(steps: Step[], root: HTMLElement, signal: AbortSignal
         const gap = 1000 / (step.cps ?? 14);
         for (let i = 1; i <= step.text.length; i++) {
           setValue(el, step.text.slice(0, i));
+          opts.onKey?.();
           if (i < step.text.length) await sleep(gap, signal);
         }
       } else if ('press' in step) {
