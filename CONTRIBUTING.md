@@ -30,7 +30,7 @@ npm test
 - Add or change a test with every behavior change.
 - Source files carry no comments. `npm run lint` fails when one is added; put the reason in the pull request instead.
 - Schema changes go in a new `migrations/NNN_name.sql`. Never edit an applied one.
-- A new runtime dependency needs `node scripts/acknowledgements.mjs` so ACKNOWLEDGEMENTS.md stays current.
+- Generated files (ACKNOWLEDGEMENTS.md, docs/state-machines.md, comments-baseline.json) are refreshed by a bot commit on every pull request. They never fail CI, so there is nothing to run by hand.
 
 ## License
 

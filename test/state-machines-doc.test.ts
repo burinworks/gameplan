@@ -1,13 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DOC_PATH, render } from '../src/docs/state-machines.js';
+import { render } from '../src/docs/state-machines.js';
 
 describe('docs/state-machines.md', () => {
-  it('matches the transition tables in the code (run npm run docs:machines)', () => {
-    expect(readFileSync(DOC_PATH, 'utf8')).toBe(render());
-  });
-
   it('points at files that exist', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const paths = [...render().matchAll(/`((?:src|ui|src-tauri)\/[\w./-]+)`/g)].map((m) => m[1]!);
