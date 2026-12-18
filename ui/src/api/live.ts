@@ -156,7 +156,7 @@ export async function undoLast(): Promise<void> {
   }
 }
 
-export type LiveNotice = { key: string; title: string; body: string; path: string };
+export type LiveNotice = { key: string; title: string; body: string; path: string; sound?: boolean };
 const noticeSubs = new Set<(n: LiveNotice) => void>();
 export const noticeHub = {
   on(fn: (n: LiveNotice) => void): () => void {

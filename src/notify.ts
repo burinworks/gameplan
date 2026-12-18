@@ -4,7 +4,7 @@ import { sqlList, statusesIn } from './domain/lifecycle.js';
 import { getSettings, type Settings } from './domain/settings.js';
 import type { EventRow } from './domain/types.js';
 
-export type Notice = { key: string; title: string; body: string; path: string };
+export type Notice = { key: string; title: string; body: string; path: string; sound?: boolean };
 
 const MINUTE = 60_000;
 
