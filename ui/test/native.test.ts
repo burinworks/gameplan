@@ -37,6 +37,16 @@ describe('native bridge', () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it('a notice asks for a sound only when it carries one', async () => {
+    mockTauri();
+    await native.notify({ title: 'Allow?', body: 'b', path: '/settings/general', sound: true });
+    await native.notify({ title: 'Today', body: 'b', path: '/' });
+    expect(invoke.mock.calls).toEqual([
+      ['notify', { title: 'Allow?', body: 'b', path: '/settings/general', sound: true }],
+      ['notify', { title: 'Today', body: 'b', path: '/', sound: false }],
+    ]);
+  });
+
   it('data-shell=tauri alone (no Tauri runtime) is not Tauri', () => {
     document.documentElement.dataset.shell = 'tauri';
     expect(isTauri()).toBe(false);
