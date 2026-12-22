@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { useAttach, useDetach, useUpdateAttachment } from '../api/hooks';
 import type { Attachment } from '../api/types';
 import { fmtActor } from '../lib/format';
+import { isTauri, native } from '../shell/native';
 import { Chip, Icon, removeWithUndo, Tooltip, usePendingRemovals, type IconName } from '../ui';
+import { toast } from '../ui/toast';
 import { PaneIcon } from './icons';
 
 const ICON: Record<Attachment['kind'], IconName> = { commit: 'commit', pr: 'pr', file: 'file', link: 'link', note: 'file', ticket: 'ticket' };
@@ -16,6 +18,27 @@ function host(url: string): string {
 }
 
 export const normaliseUrl = (v: string) => (/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`);
+
+export const isFileUrl = (url: string) => /^(\/|~\/|file:\/\/)/.test(url);
+const OUTSIDE = /^(https?:\/\/|mailto:)/i;
+
+export function openAttachment(e: MouseEvent, url: string): void {
+  if (isFileUrl(url)) {
+    e.preventDefault();
+    if (!isTauri()) {
+      toast({ message: 'Files open from the Gameplan app' });
+      return;
+    }
+    void native.openFile(url).then((r) => {
+      if (r === null) toast({ message: "Couldn't find that file" });
+    });
+    return;
+  }
+  if (isTauri() && OUTSIDE.test(url)) {
+    e.preventDefault();
+    void native.openUrl(url);
+  }
+}
 
 const sha = (a: Attachment) => (a.ref ?? a.url.split('/').pop() ?? a.url).slice(0, 7);
 const fileName = (a: Attachment) => a.url.replace(/[?#].*$/, '').split('/').pop() || a.url;
@@ -50,7 +73,7 @@ export function LinkChips({ items }: { items: Attachment[] }) {
       {items.map((a) => (
         <li key={a.id} className="gp-links__row">
           <Icon name={ICON[a.kind]} size={12} />
-          <a className={`gp-links__label${a.kind === 'commit' && !a.title ? ' is-mono' : ''}`} href={a.url} target="_blank" rel="noreferrer" dir="auto" title={a.url}>
+          <a className={`gp-links__label${a.kind === 'commit' && !a.title ? ' is-mono' : ''}`} href={a.url} target="_blank" rel="noreferrer" onClick={(e) => openAttachment(e, a.url)} dir="auto" title={a.url}>
             {labelOf(a)}
           </a>
         </li>
@@ -105,7 +128,7 @@ export function Links({ items, editable, noun = 'Link', label }: { items: Attach
               <Icon name={ICON[a.kind]} size={14} />
             </span>
             <span className="gp-links__text">
-              <a className="gp-links__label" href={a.url} target="_blank" rel="noreferrer" dir="auto" title={a.url}>
+              <a className="gp-links__label" href={a.url} target="_blank" rel="noreferrer" onClick={(e) => openAttachment(e, a.url)} dir="auto" title={a.url}>
                 {label}
               </a>
               <span className="gp-links__meta">{metaOf(a)}</span>

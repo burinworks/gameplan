@@ -125,6 +125,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
       slug: p.slug,
       name: p.name,
       status: p.status,
+      ...(p.demo ? { demo: true } : {}),
       progress: `${p.progress.pct}%`,
       at_risk: p.atRisk,
       next_milestone: p.nextMilestone,

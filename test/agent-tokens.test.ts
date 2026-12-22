@@ -17,15 +17,15 @@ afterEach(() => {
   while (stops.length) stops.pop()!();
 });
 
-async function engine(opts: { legacy?: string } = {}) {
+async function engine(opts: { legacy?: string; renotifyMs?: number } = {}) {
   const s = setup();
   if (opts.legacy) s.store.setSettings(YOU, { mcp_token: opts.legacy });
-  const asked: { key: string; title: string; path: string }[] = [];
+  const asked: { key: string; title: string; path: string; sound?: boolean }[] = [];
   const app = createApp({
     store: s.store,
     db: s.db,
     clock: s.clock,
-    extend: (a) => mountMcp(a, { store: s.store, db: s.db, clock: s.clock, approvalWaitMs: 400, onApproval: (n) => asked.push(n) }),
+    extend: (a) => mountMcp(a, { store: s.store, db: s.db, clock: s.clock, approvalWaitMs: 400, approvalRenotifyMs: opts.renotifyMs, onApproval: (n) => asked.push(n) }),
   });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
   await new Promise((r) => server.once('listening', r));
@@ -84,6 +84,24 @@ describe('agent tokens', () => {
     const { id, token } = createAgentToken(e.db, e.clock, 'Codex');
     await expect(e.open('Codex', token)).rejects.toThrow(/approv/i);
     expect(listAgentTokens(e.db).find((t) => t.id === id)!.names).toEqual([expect.objectContaining({ name: 'Codex', status: 'pending' })]);
+  });
+
+  it('an app still waiting asks again, with a sound, each time it reconnects', async () => {
+    const e = await engine({ renotifyMs: 0 });
+    const { token } = createAgentToken(e.db, e.clock, 'Codex');
+    await expect(e.open('Codex', token)).rejects.toThrow(/approv/i);
+    await expect(e.open('Codex', token)).rejects.toThrow(/approv/i);
+    expect(e.asked).toHaveLength(2);
+    expect(e.asked.every((n) => n.sound === true)).toBe(true);
+    expect(new Set(e.asked.map((n) => n.key)).size).toBe(2);
+  });
+
+  it('reconnects within a minute do not ask twice', async () => {
+    const e = await engine();
+    const { token } = createAgentToken(e.db, e.clock, 'Codex');
+    await expect(e.open('Codex', token)).rejects.toThrow(/approv/i);
+    await expect(e.open('Codex', token)).rejects.toThrow(/approv/i);
+    expect(e.asked).toHaveLength(1);
   });
 
   it('a different app name on an approved token asks again; denying it keeps it out', async () => {

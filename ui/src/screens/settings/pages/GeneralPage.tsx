@@ -71,6 +71,13 @@ export function GeneralPage() {
           </RowPanel>
         </section>
         <TasksSection />
+        <section className="gp-set-section" aria-label="Intro">
+          <h2 className="gp-set-section__title">Intro</h2>
+          <RowPanel>
+            <SettingRow id="show_intro" />
+            <SettingRow id="add_demo" />
+          </RowPanel>
+        </section>
       </div>
       <div className="gp-set-col">
         <AgentsSection />

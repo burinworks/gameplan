@@ -85,7 +85,7 @@ html[data-shell='tauri'] body {
   z-index: 1;
   width: 100%;
   height: 100%;
-  background: color-mix(in srgb, var(--gp-panelSolid) calc(10% + (var(--gp-opacity) - 0.3) * 120%), transparent);
+  background: color-mix(in srgb, var(--gp-panelSolid) calc(var(--gp-win-floor) + (var(--gp-opacity) - 0.3) * var(--gp-win-gain)), transparent);
   -webkit-backdrop-filter: blur(calc(24px * var(--gp-opacity))) saturate(1.4);
   backdrop-filter: blur(calc(24px * var(--gp-opacity))) saturate(1.4);
   box-shadow: var(--gp-shadow-window);

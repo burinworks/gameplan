@@ -299,4 +299,16 @@ describe('per-app blocking', () => {
     expect((await call('list_projects', {})).isError).toBe(false);
     expect(calls(db, 'Cursor')).toBe(2);
   });
+
+  it('list_projects marks the demo; agents can work in it but not add or remove it', async () => {
+    const { call, store, db } = await connect();
+    store.addDemo(YOU);
+    const list = (await call('list_projects')).data as { slug: string; demo?: boolean }[];
+    expect(list.find((p) => p.slug === 'launch-a-podcast')?.demo).toBe(true);
+    expect(list.find((p) => p.slug === 'learn-studio')?.demo).toBeUndefined();
+    const ms = (db.prepare("SELECT id FROM milestones WHERE name = 'Record the pilot'").get() as { id: string }).id;
+    const made = await call('create_task', { milestone_id: ms, title: 'Write show notes' });
+    expect(made.isError).toBe(false);
+    expect(() => store.removeDemo({ actor: 'ai:codex' })).toThrow(/Only you/);
+  });
 });

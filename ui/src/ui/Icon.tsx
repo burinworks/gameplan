@@ -1,9 +1,11 @@
 export type IconName =
-  | 'home' | 'search' | 'inbox' | 'plus' | 'archive' | 'settings' | 'more' | 'check' | 'chevron'
+  | 'volume' | 'volumeOff' | 'home' | 'search' | 'inbox' | 'plus' | 'archive' | 'settings' | 'more' | 'check' | 'chevron'
   | 'link' | 'commit' | 'pr' | 'file' | 'ticket' | 'star' | 'close' | 'minus'
   | 'enter' | 'chevronDown' | 'chevronLeft' | 'calendar' | 'alert' | 'folder' | 'trash';
 
 const PATHS: Record<IconName, string> = {
+  volume: 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11',
+  volumeOff: 'M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5',
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
   inbox: 'M3 13l3-8h12l3 8v6H3v-6zM3 13h5l1 3h6l1-3h5',

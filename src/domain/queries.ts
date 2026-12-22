@@ -305,6 +305,7 @@ export function listProjects(db: DatabaseSync, today: string, status: ProjectSta
       name: tree.project.name,
       color: tree.project.color,
       status: tree.project.status,
+      demo: tree.project.demo,
       progress: tree.project.progress,
       atRisk: atRiskCount(tree),
       milestones: tree.milestones.map((m) => ({ id: m.id, name: m.name, due: m.due, status: m.status, color: m.color, missed: m.missed })),
@@ -437,7 +438,7 @@ export function home(db: DatabaseSync, today: string, settings: Settings) {
   const doneRows = db
     .prepare(
       `SELECT e.*, p.slug FROM events e JOIN projects p ON p.id = e.project_id
-       WHERE e.entity = 'task' AND p.archived_at IS NULL AND e.at >= ?
+       WHERE e.entity = 'task' AND p.archived_at IS NULL AND p.is_demo = 0 AND e.at >= ?
          AND (e.kind = 'review_accepted' OR (e.kind = 'status_changed' AND json_extract(e.after_json, '$.status') = 'done'))
          AND NOT EXISTS (SELECT 1 FROM events r WHERE r.kind = 'reverted' AND json_extract(r.after_json, '$.revertOf') = e.id)
        ORDER BY e.at DESC, e.rowid DESC`,
@@ -485,11 +486,11 @@ export function home(db: DatabaseSync, today: string, settings: Settings) {
   return { today, todayTasks, atRisk, rescheduled, plan, pickUp, alsoToday, needsReview, doneThisWeek };
 }
 
-export function inbox(db: DatabaseSync): { count: number; items: { id: string; text: string; by: string; at: string; title: string; lines: number }[] } {
+export function inbox(db: DatabaseSync): { count: number; items: { id: string; text: string; by: string; at: string; title: string; lines: number; demo: boolean }[] } {
   const rows = db.prepare('SELECT * FROM inbox_items WHERE triaged_at IS NULL AND archived_at IS NULL ORDER BY created_at DESC, rowid DESC').all() as Row[];
   const items = rows.map((r) => {
     const text = String(r.text);
-    return { id: String(r.id), text, by: String(r.actor), at: String(r.created_at), title: inboxTitle(text), lines: inboxLines(text).length };
+    return { id: String(r.id), text, by: String(r.actor), at: String(r.created_at), title: inboxTitle(text), lines: inboxLines(text).length, demo: Number(r.is_demo) === 1 };
   });
   return { count: rows.length, items };
 }
@@ -544,6 +545,7 @@ export function updates(
   const limit = Math.max(1, Math.min(opts.limit ?? 100, 1000));
   const planned = `e.kind <> 'planned' AND e.batch_id IN (SELECT batch_id FROM events WHERE kind = 'planned')`;
   where.push(`NOT (${planned})`);
+  where.push("e.batch_id <> 'demo' AND e.actor <> 'demo'");
   const rows = db
     .prepare(
       `SELECT e.*, p.slug, p.name AS p_name, p.color FROM events e LEFT JOIN projects p ON p.id = e.project_id

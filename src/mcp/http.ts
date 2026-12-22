@@ -24,10 +24,12 @@ export interface McpDeps {
   clock: Clock;
   version?: string;
   approvalWaitMs?: number;
+  approvalRenotifyMs?: number;
   onApproval?: (n: Notice, still: () => boolean) => void;
 }
 
 const APPROVAL_WAIT_MS = 60_000;
+const APPROVAL_RENOTIFY_MS = 60_000;
 
 const rpcError = (message: string) => ({ jsonrpc: '2.0', error: { code: -32001, message }, id: null });
 
@@ -47,20 +49,29 @@ async function initializeName(req: Request): Promise<string | null> {
 
 export function mountMcp(app: Hono, deps: McpDeps): () => void {
   const waitMs = deps.approvalWaitMs ?? APPROVAL_WAIT_MS;
+  const renotifyMs = deps.approvalRenotifyMs ?? APPROVAL_RENOTIFY_MS;
+  const lastAsked = new Map<string, number>();
   const label = (id: string) => (deps.db.prepare('SELECT label FROM agent_tokens WHERE id = ?').get(id) as { label: string } | undefined)?.label ?? 'a token';
 
   const approval = async (tokenId: string, name: string): Promise<NameStatus | 'gone'> => {
     let status = askName(deps.db, deps.clock, tokenId, name);
     if (status !== 'pending') return status;
-    deps.onApproval?.(
-      {
-        key: `approve:${tokenId}:${normalizeName(name)}`,
-        title: `Allow “${name.trim() || 'Unknown app'}” to use Gameplan?`,
-        body: `It connected with the “${label(tokenId)}” token. Open AI Agents to allow or block it.`,
-        path: '/settings/general',
-      },
-      () => !isRevoked(deps.db, tokenId) && nameStatus(deps.db, tokenId, name) === 'pending',
-    );
+    const ask = `${tokenId}:${normalizeName(name)}`;
+    const now = Date.now();
+    const last = lastAsked.get(ask);
+    if (last === undefined || now - last >= renotifyMs) {
+      lastAsked.set(ask, now);
+      deps.onApproval?.(
+        {
+          key: `approve:${ask}:${now}`,
+          title: `Allow “${name.trim() || 'Unknown app'}” to use Gameplan?`,
+          body: `It is waiting to start, connected with the “${label(tokenId)}” token. Open AI Agents to allow or block it.`,
+          path: '/settings/general',
+          sound: true,
+        },
+        () => !isRevoked(deps.db, tokenId) && nameStatus(deps.db, tokenId, name) === 'pending',
+      );
+    }
     const until = Date.now() + waitMs;
     while (status === 'pending' && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 100));

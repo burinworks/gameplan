@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Clock } from '../src/clock.js';
 import { openDb } from '../src/db/open.js';
-import { getDayPlan, home } from '../src/domain/queries.js';
+import { getDayPlan, home, updates } from '../src/domain/queries.js';
 import { revert } from '../src/domain/revert.js';
 import { getSettings } from '../src/domain/settings.js';
 import { Store } from '../src/domain/store.js';
-import { expectCode, YOU } from './helpers.js';
+import { expectCode, setup, YOU } from './helpers.js';
 
 const AI = { actor: 'ai:codex' };
 const TODAY = '2026-11-27';
@@ -130,5 +130,23 @@ describe('home lists', () => {
     expect(d.items.map((x) => x.title)).toEqual(['Fri', 'Mon']);
     w.store.setSettings(YOU, { week_start: 'sun' });
     expect(w.h().doneThisWeek.count).toBe(3);
+  });
+
+  it('demo is not counted', () => {
+    const s = setup('2026-12-09T09:00:00Z');
+    s.store.createProject(YOU, { name: 'Mine', firstMilestone: { name: 'M1' } });
+    const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
+    const t = s.store.createTask(YOU, ms, { title: 'T' });
+    s.store.updateTask(YOU, t.id, { status: 'done' });
+    const counts = () => ({ done: home(s.db, s.store.today(), getSettings(s.db)).doneThisWeek.count, updates: updates(s.db).length });
+    const before = counts();
+    expect(before.done).toBe(1);
+    s.store.addDemo(YOU);
+    expect(counts()).toEqual(before);
+    const demoTask = (s.db.prepare("SELECT t.id FROM tasks t JOIN milestones m ON m.id = t.milestone_id JOIN projects p ON p.id = m.project_id WHERE p.is_demo = 1 AND t.status = 'doing'").get() as { id: string }).id;
+    s.store.updateTask(YOU, demoTask, { status: 'done' });
+    expect(counts().done).toBe(before.done);
+    s.store.removeDemo(YOU);
+    expect(counts()).toEqual(before);
   });
 });

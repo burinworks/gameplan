@@ -27,6 +27,14 @@ If the engine stops while the app runs, the app restarts it after 1, 2, 4 and 8 
 
 ⌘Q (or Quit in the menu bar) sends the engine SIGTERM, waits up to 5 seconds, then kills it. The app starts the engine with `GAMEPLAN_STDIN_LIFELINE=1` and holds its stdin, so if the app is force-quit or crashes the engine exits too instead of running on its own.
 
+## First launch
+
+At start the engine checks the database once: with `onboarded_at` set it does nothing; with a project of your own and no `onboarded_at` (an install from before the intro) it sets `onboarded_at`; otherwise it creates the demo project if there are no projects at all (`GAMEPLAN_DEMO=0` skips that) and `GET /api/onboarding` answers `showIntro: true`. On a new database it also stores the Mac's time zone.
+
+The app asks `GET /api/onboarding` before opening a window. When `showIntro` is true and the launch was not at login it opens the main window at `/intro` in macOS full screen; a wrong or missing answer opens the main window as usual. The intro ends with the `finish_intro` command: the window loads the given path and leaves full screen, back at its normal size. Help › Show Intro runs `show_intro`, which takes the main window to `/intro` in full screen.
+
+`GET /api/onboarding` → `{ showIntro, demoExists, demoSlug }`. `POST /api/demo` adds the demo (409 if it exists), `DELETE /api/demo` removes it (404 if none). Agents can't add or remove it and can't set `onboarded_at`; MCP `list_projects` marks it `demo: true`.
+
 ## Settings the app applies
 
 `open_at_login` (a LaunchAgent the app installs, started with `--at-login` so the window stays hidden) and `menu_bar_icon` are applied when you change them in Settings and again at every launch, so a change made from a browser tab takes effect next time the app starts. If the settings can't be read at launch, nothing is changed (the menu bar icon is shown so the app stays reachable).
@@ -46,3 +54,7 @@ The engine's stdout and stderr, and the app's own notes (`[shell] …`), are app
 - `bash scripts/smoke-engine.sh` runs the engine binary on a temporary database and checks the ready line, `/api/info`, the UI and `engine.json` cleanup.
 - Icons are drawn in `src-tauri/icons/src/*.svg`; `node scripts/make-icons.mjs` renders them.
 - `npm run app:deliver` builds a fresh app, quits the running Gameplan with its own Quit and opens the new installer. It ejects a leftover Gameplan disk first (a mounted one makes the dmg build fail) and uses Quit rather than kill, so the engine stops cleanly and no alert is left on screen. It also stops a dev engine started from this repo (`npm run dev`), because it holds port 4747 and the app would refuse to start. Quitting the app (or the app crashing) stops the app's own engine. Every pull request ends with it, so the build to check by hand is ready to install.
+
+## Opening attachments
+
+A link or deliverable that is a web address opens in the default browser. One that is a file (`/…`, `~/…` or `file://…`) goes to the `open_file` command: images, PDFs, text, audio and video open in their default app; anything else, and any folder, is shown in Finder instead of being run. A missing file gives a toast. In a browser tab files can't be opened.

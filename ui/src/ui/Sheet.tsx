@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { MOTION, useDeferredClose } from './motion';
+import { usePortalHost } from './portal';
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -38,6 +39,7 @@ export function Sheet({ title, onClose, children, footer }: SheetProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const leave = useDeferredClose(onClose, MOTION.d2);
+  const host = usePortalHost();
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -76,6 +78,6 @@ export function Sheet({ title, onClose, children, footer }: SheetProps) {
         <div className="gp-sheet__footer">{footer}</div>
       </div>
     </div>,
-    document.body,
+    host,
   );
 }

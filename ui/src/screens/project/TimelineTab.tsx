@@ -234,7 +234,7 @@ export function TimelineTab({
     const ends = taskBars.map((b) => b.end);
     const from = addDays(starts.length ? starts.reduce(minDate) : now, -7);
     const to = maxDate(addDays(ends.length ? ends.reduce(maxDate) : now, 14), addDays(now, 45));
-    return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: tree.milestones.some((m) => m.tasks.length > 0) || !!draft, filteredOut: taskIds.size === 0 };
+    return { rows, groups, links, from: weekStartOf(minDate(from, addDays(now, -7)), weekStart), to, taskIds, milestoneIds, hasTasks: tree.milestones.some((m) => m.tasks.length > 0) || !!draft, hasMilestones: tree.milestones.length > 0, filteredOut: taskIds.size === 0 };
   }, [project.data, groupBy, view, collapsed, draft, now, weekStart]);
 
   const [pendingCentre, setPendingCentre] = useState<string | null>(null);
@@ -285,7 +285,7 @@ export function TimelineTab({
           if (built.taskIds.has(id)) openTask(slug, id);
         }}
         empty={
-          built.hasTasks ? undefined : (
+          built.hasTasks || built.hasMilestones ? undefined : (
             <TimelineEmpty
               title="No tasks yet"
               hint={readOnly ? undefined : "Add a task, or set a milestone to aim for."}
