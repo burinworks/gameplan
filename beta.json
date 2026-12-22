@@ -1,11 +1,11 @@
 {
-  "version": "0.4.1",
-  "notes": "## What's Changed\n### Changes\n* Dependency updates: Actions v7, npm and cargo minor and patch by @cann1neof in https://github.com/burinworks/gameplan/pull/55\n* Intro on first launch, demo project, Get started by @cann1neof in https://github.com/burinworks/gameplan/pull/57\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.4.0...v0.4.1",
-  "pub_date": "2026-12-17T11:52:22.871Z",
+  "version": "0.4.2",
+  "notes": "## What's Changed\n### Changes\n* Notify again, with a sound, while a new agent waits for approval by @cann1neof in https://github.com/burinworks/gameplan/pull/60\n* Timeline: no empty-state card when milestones exist by @cann1neof in https://github.com/burinworks/gameplan/pull/61\n* CI: generated files never block a pull request by @cann1neof in https://github.com/burinworks/gameplan/pull/62\n* CI: approve the held CI run after refreshing generated files by @cann1neof in https://github.com/burinworks/gameplan/pull/63\n\n## New Contributors\n* @dependabot[bot] made their first contribution in https://github.com/burinworks/gameplan/pull/56\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.4.1...v0.4.2",
+  "pub_date": "2026-12-22T11:29:46.599Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVhGWGoxd2dXeWRMSklPU3Q0bDg4SmxFQnNja0gxQU5rWEdmQUFOZGVZVXF1dnFJOWZiNEhtUFJkVGpBOWx5YmgrMFJ0OUhKTHc2TzM0R1VBckt2S3dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTA4MzMwCWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xCkVqSmlqM1JvSk9MZVB0S0xlZGZ1eGg2TU9GcUZSSDUwbU84Wk5aUGpVd1hMYXRmSE5zekxkWVBPeWpSbSt0WlZMVGgzMGI5SktGUDhPcjZ5Mk4vZkRnPT0K",
-      "url": "https://github.com/burinworks/gameplan/releases/download/v0.4.1/Gameplan.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOWQxU1JuMDlveE56aHhrS1QrTmN5MG1qOWQ0bWlRbUQzMkRiak9ldzUzdVZxc1NjVVFlY3ZRSUduWmlHRWFxZkdSeFJsbEJWeGZ1SEVLdk5aVkVEeUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTM4OTc1CWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4yCjhJeWJQZ2ZTRFdNbmQvTHdKNGhlbkVMNitRNFZLRUFvTTRKMTVaOG53bE5yZU1MaUpLR3Z3QU9JcFArVWY3WDZKSjc3NUc1aHlxUEhGYWNLTHV1YkFRPT0K",
+      "url": "https://github.com/burinworks/gameplan/releases/download/v0.4.2/Gameplan.app.tar.gz"
     }
   }
 }
