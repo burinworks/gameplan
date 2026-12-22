@@ -7,22 +7,10 @@ import { today } from '../app/today';
 import { nextColour } from '../sheets/NewProject';
 import { Button, DateField, Segmented } from '../ui';
 import { ColourPicker } from '../ui/ColourPicker';
-import { START_AFTER_DUE } from './NewMilestone';
-import { addDays } from './dates';
+import { addDays, START_BEFORE_DUE, suggestedRange } from './dates';
 import './milestone-popover.css';
 import { MOTION, useDeferredClose } from '../ui/motion';
 import { Popover } from '../ui/Popover';
-
-export function suggestedDue(tree: ProjectTree | undefined): string {
-  const tomorrow = addDays(today(), 1);
-  const last = (tree?.milestones ?? [])
-    .map((m) => m.due)
-    .filter((d): d is string => !!d)
-    .sort()
-    .pop();
-  const d = addDays(last ?? today(), 14);
-  return d < tomorrow ? tomorrow : d;
-}
 
 export interface MilestonePopoverProps {
   slug: string;
@@ -43,12 +31,12 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
   const leave = useDeferredClose(onClose, MOTION.d1);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
-  const [start, setStart] = useState('');
+  const [pickedStart, setStart] = useState<string | null>(null);
   const [colour, setColour] = useState<string | null>(null);
   const [status, setStatus] = useState<'planned' | 'active'>('planned');
   const [error, setError] = useState('');
 
-  const due = picked ?? suggestedDue(tree);
+  const { start, due } = suggestedRange((tree?.milestones ?? []).map((m) => m.due), today(), { start: pickedStart, due: picked });
   const defaultColour = useMemo(() => nextColour((tree?.milestones ?? []).map((m) => m.color)), [tree]);
   const chosen = colour ?? defaultColour;
 
@@ -59,14 +47,14 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
     else leave.close();
   };
 
-  const badStart = !!start && start > due;
+  const badStart = start >= due;
   const valid = name.trim() !== '' && !badStart;
   const submit = () => {
     if (!valid || busy.current) return;
     busy.current = true;
     setError('');
     create.mutate(
-      { slug, body: { name: name.trim(), ...(start ? { start } : {}), due, color: chosen, status } },
+      { slug, body: { name: name.trim(), start, due, color: chosen, status } },
       {
         onSettled: () => void (busy.current = false),
         onSuccess: (m) => {
@@ -108,11 +96,11 @@ export function MilestonePopover({ slug, tree, anchor, onClose, onCreated }: Mil
       </label>
       <div className="gp-mp__row">
         <span className="gp-mp__key">Start</span>
-        <DateField label="Milestone start" value={start} onChange={setStart} weekStart={weekStart} />
+        <DateField label="Milestone start" value={start} onChange={setStart} required weekStart={weekStart} />
       </div>
       {badStart && (
         <p className="gp-mp__error" role="alert">
-          {START_AFTER_DUE}
+          {START_BEFORE_DUE}
         </p>
       )}
       <div className="gp-mp__row">

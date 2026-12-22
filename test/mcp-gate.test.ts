@@ -43,7 +43,7 @@ describe('mcp gate', () => {
 describe('PATCH /api/todos/:id', () => {
   it('applies done and after together or not at all', async () => {
     const { store, db, clock } = setup();
-    store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', due: '2026-12-20' } });
+    store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2026-12-20' } });
     const ms = (db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
     const task = store.createTask(YOU, ms, { title: 'T', todos: [{ title: 'a' }, { title: 'b' }] });
     const [a] = store.todosOf(task.id);

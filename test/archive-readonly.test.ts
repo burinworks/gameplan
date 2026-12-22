@@ -16,7 +16,7 @@ const MSG = 'Project is archived — unarchive it first';
 
 async function world() {
   const s = setup('2026-11-29T09:00:00Z');
-  s.store.createProject(YOU, { name: 'X', slug: 'x', firstMilestone: { name: 'M', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'X', slug: 'x', firstMilestone: { name: 'M', start: '2026-11-01', due: '2026-12-20' } });
   const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const task = s.store.createTask(YOU, ms, { title: 'T', start: '2026-11-30', end: '2026-12-02', todos: [{ title: 'a' }, { title: 'b' }] });
   const other = s.store.createTask(YOU, ms, { title: 'U', start: '2026-12-03', end: '2026-12-04' });

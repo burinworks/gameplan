@@ -109,7 +109,7 @@ describe('ProjectSettings design', () => {
     expect(within(panel).getByRole('textbox', { name: 'Name of Beta' })).toHaveValue('Beta');
     expect(within(panel).getByRole('group', { name: 'Due of Beta' })).toHaveTextContent('Dec 4');
     expect(panel.querySelectorAll('.ps-ms__item')).toHaveLength(2);
-    expect(within(panel).getAllByText('No date').length).toBeGreaterThan(0);
+    expect(within(panel).queryByText('No date')).toBeNull();
   });
 
   it('with no milestones shows only Add milestone', async () => {

@@ -10,7 +10,7 @@ import { setup, YOU } from './helpers.js';
 
 function populated() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'Site', areas: [{ name: 'Web' }], firstMilestone: { name: 'Beta', due: '2026-12-31' } });
+  s.store.createProject(YOU, { name: 'Site', areas: [{ name: 'Web' }], firstMilestone: { name: 'Beta', start: '2026-11-01', due: '2026-12-31' } });
   const msId = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   s.store.createTask(YOU, msId, { title: 'One', start: '2026-12-01', end: '2026-12-02', todos: [{ title: 'a' }] });
   s.store.createTask(YOU, msId, { title: 'Two', start: '2026-12-03', end: '2026-12-04' });
@@ -30,7 +30,7 @@ describe('import', () => {
     const data = exportJson(a.db);
     const b = setup();
     b.store.createProject(YOU, { name: 'Will be gone' });
-    expect(importJson(b.db, data, 'replace')).toEqual({ projects: 1, tasks: 2 });
+    expect(importJson(b.db, data, 'replace', '2026-11-29')).toEqual({ projects: 1, tasks: 2 });
     expect(withoutToken(exportJson(b.db).tables)).toEqual(withoutToken(data.tables));
     expect(b.db.prepare("SELECT 1 FROM settings WHERE key = 'mcp_token'").get()).toBeUndefined();
   });
@@ -40,9 +40,9 @@ describe('import', () => {
     const data = exportJson(a.db);
     const b = setup();
     b.store.createProject(YOU, { name: 'Mine' });
-    importJson(b.db, data, 'merge');
+    importJson(b.db, data, 'merge', '2026-11-29');
     expect((b.db.prepare('SELECT name FROM projects ORDER BY name').all() as { name: string }[]).map((r) => r.name)).toEqual(['Mine', 'Site']);
-    const again = importJson(b.db, data, 'merge');
+    const again = importJson(b.db, data, 'merge', '2026-11-29');
     expect(again).toEqual({ projects: 0, tasks: 0 });
     expect((b.db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number }).n).toBe(2);
   });
@@ -53,17 +53,17 @@ describe('import', () => {
     (data.tables.tasks![0] as { milestone_id: string }).milestone_id = 'nope';
     const b = setup();
     b.store.createProject(YOU, { name: 'Mine' });
-    expect(() => importJson(b.db, data, 'replace')).toThrow(/invalid|FOREIGN KEY/);
+    expect(() => importJson(b.db, data, 'replace', '2026-11-29')).toThrow(/invalid|FOREIGN KEY/);
     expect((b.db.prepare('SELECT name FROM projects').all() as { name: string }[]).map((r) => r.name)).toEqual(['Mine']);
     expect((b.db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number }).n).toBe(0);
   });
 
   it('refuses a newer schema, unknown tables and unknown columns', () => {
     const { db } = setup();
-    expect(() => importJson(db, { schemaVersion: 99, tables: {} }, 'merge')).toThrow(/newer/);
-    expect(() => importJson(db, { schemaVersion: 7, tables: { nope: [] } }, 'merge')).toThrow(/nope/);
-    expect(() => importJson(db, { schemaVersion: 7, tables: { projects: [{ id: 'p', 'name; DROP': 1 }] } }, 'merge')).toThrow(/column/);
-    expect(() => importJson(db, 'hello', 'merge')).toThrow(/Gameplan export/);
+    expect(() => importJson(db, { schemaVersion: 99, tables: {} }, 'merge', '2026-11-29')).toThrow(/newer/);
+    expect(() => importJson(db, { schemaVersion: 7, tables: { nope: [] } }, 'merge', '2026-11-29')).toThrow(/nope/);
+    expect(() => importJson(db, { schemaVersion: 7, tables: { projects: [{ id: 'p', 'name; DROP': 1 }] } }, 'merge', '2026-11-29')).toThrow(/column/);
+    expect(() => importJson(db, 'hello', 'merge', '2026-11-29')).toThrow(/Gameplan export/);
   });
 
   it('merge refuses a project whose name is already taken by another project, naming it', () => {
@@ -71,7 +71,7 @@ describe('import', () => {
     const b = setup();
     b.store.createProject(YOU, { name: 'Site' });
     const before = (b.db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number }).n;
-    expect(() => importJson(b.db, exportJson(a.db), 'merge')).toThrow(/"Site" already exists/);
+    expect(() => importJson(b.db, exportJson(a.db), 'merge', '2026-11-29')).toThrow(/"Site" already exists/);
     expect((b.db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number }).n).toBe(before);
   });
 
@@ -81,7 +81,7 @@ describe('import', () => {
     const rows = data.tables.settings as { key: string; value_json: string }[];
     rows.push({ key: 'time_zone', value_json: JSON.stringify('Mars/Olympus') }, { key: 'backup_every', value_json: JSON.stringify('fortnightly') }, { key: 'nonsense', value_json: '1' });
     const b = setup();
-    importJson(b.db, data, 'merge');
+    importJson(b.db, data, 'merge', '2026-11-29');
     const keys = (b.db.prepare('SELECT key FROM settings').all() as { key: string }[]).map((r) => r.key);
     expect(keys).not.toContain('nonsense');
     expect(keys).not.toContain('backup_every');

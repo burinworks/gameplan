@@ -3,6 +3,7 @@ import { createDemo, demoProject, removeDemo, uniqueSlug } from '../demo/demo.js
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import { addDays, isDate, type Clock } from '../clock.js';
 import { newId, slugify } from '../ids.js';
+import { checkMilestoneDates } from './milestone-dates.js';
 import { planMilestone } from './plan.js';
 import { INBOX_MAX, inboxLines, inboxTitle, isMultiline, normalizeInboxText, plainToMd } from './inbox-text.js';
 import { inboxState, isTaskOpen, routeTaskStatus, taskLifecycle, taskStatusAfter, type Routing, type TaskEvent } from './lifecycle.js';
@@ -66,7 +67,7 @@ export interface CreateProjectInput {
   repo?: string | null;
   github?: string | null;
   areas?: { name: string; color?: string | null }[];
-  firstMilestone?: { name: string; due?: string | null };
+  firstMilestone?: { name: string; start: string; due: string };
   template?: Template['id'];
   startDate?: string;
 }
@@ -225,10 +226,6 @@ export function checkLogText(raw: unknown): string {
 export function checkResumeNote(note: string): void {
   if (/[\r\n]/.test(note)) throw new GameplanError('invalid', 'a resume note is one line — no line breaks');
   if (note.length > 200) throw new GameplanError('invalid', `a resume note is at most 200 characters (got ${note.length})`);
-}
-
-export function checkMilestoneStart(start: string | null, due: string | null): void {
-  if (start !== null && due !== null && start > due) throw new GameplanError('invalid', 'Start must be on or before the due date');
 }
 
 export function checkSpan(start: string | null, end: string | null): void {
@@ -574,7 +571,7 @@ export class Store {
   private applyTemplate(c: WCtx, slug: string, tpl: Template, startDate: string): void {
     const ids: string[] = [];
     tpl.milestones.forEach((ms, mi) => {
-      const m = this.createMilestone(c, slug, { name: ms.name, due: addDays(startDate, ms.offsetDays) });
+      const m = this.createMilestone(c, slug, { name: ms.name, start: addDays(startDate, mi === 0 ? 0 : tpl.milestones[mi - 1]!.offsetDays + 1), due: addDays(startDate, ms.offsetDays) });
       const tasks = tpl.tasks.map((t, i) => ({ t, i })).filter((x) => x.t.milestone === mi);
       const keyOf = (i: number): string => (tpl.tasks[i]!.milestone === mi ? `t${i}` : ids[i]!);
       const r = planMilestone(this, c, m.id, {
@@ -673,7 +670,7 @@ export class Store {
       const name = text('name', input.name);
       const start = optDate('start', input.start);
       const due = optDate('due', input.due);
-      checkMilestoneStart(start, due);
+      checkMilestoneDates(start, due);
       const status = input.status === undefined ? 'planned' : oneOf('status', input.status, MILESTONE_STATUS);
       const color = input.color === undefined ? this.nextMilestoneColor(p.id) : hexColor(input.color);
       const id = newId('ms');
@@ -703,12 +700,11 @@ export class Store {
   updateMilestone(ctx: Ctx, id: string, patch: Partial<MilestoneInput>): Milestone {
     return this.write(ctx, (c) => {
       this.guardMilestone(id);
-      const cur = this.milestone(id);
+      this.milestone(id);
       const f: MilestoneFields = {};
       if (patch.name !== undefined) f.name = text('name', patch.name);
       if (patch.start !== undefined) f.start = optDate('start', patch.start);
       if (patch.due !== undefined) f.due = optDate('due', patch.due);
-      if (f.start !== undefined || f.due !== undefined) checkMilestoneStart(f.start !== undefined ? f.start : cur.start, f.due !== undefined ? f.due : cur.due);
       if (patch.status !== undefined) f.status = oneOf('status', patch.status, MILESTONE_STATUS);
       if (patch.description !== undefined) f.description = patch.description;
       if (patch.color !== undefined) f.color = hexColor(patch.color);
@@ -719,6 +715,7 @@ export class Store {
 
   patchMilestone(c: WCtx, id: string, fields: MilestoneFields): void {
     const m = this.milestone(id, { archived: true });
+    if (fields.start !== undefined || fields.due !== undefined) checkMilestoneDates(fields.start === undefined ? m.start : fields.start, fields.due === undefined ? m.due : fields.due);
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(fields) as [keyof MilestoneFields, unknown][]) {

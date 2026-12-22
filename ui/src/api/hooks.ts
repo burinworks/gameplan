@@ -224,7 +224,7 @@ export interface CreateProjectBody {
   repo?: string | null;
   github?: string | null;
   areas?: { name: string; color?: string | null }[];
-  firstMilestone?: { name: string; due?: string | null };
+  firstMilestone?: { name: string; start: string; due: string };
   template?: string;
   startDate?: string;
 }
@@ -247,8 +247,8 @@ export const useConfigureProject = () =>
 
 export interface MilestoneBody {
   name: string;
-  start?: string | null;
-  due?: string | null;
+  start: string;
+  due: string;
   status?: 'planned' | 'active' | 'done';
   description?: string | null;
   color?: string;

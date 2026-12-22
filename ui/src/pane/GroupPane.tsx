@@ -82,7 +82,7 @@ export function GroupPane({
   readOnly?: boolean;
   onFocusTask: (taskId: string) => void;
   onQuickTask: (input: QuickTaskInput) => Promise<{ id: string } | void>;
-  onEdit?: (patch: { name: string; start: string | null; due: string | null; color: string }) => Promise<unknown> | void;
+  onEdit?: (patch: { name: string; start: string; due: string; color: string }) => Promise<unknown> | void;
   onClose: () => void;
 }) {
   const label = group.kind === 'milestone' ? 'Milestone' : 'Area';
@@ -124,7 +124,7 @@ export function GroupPane({
     const name = editing.name.trim();
     if (!name) return;
     try {
-      await onEdit({ name, start: editing.start || null, due: editing.due || null, color: editing.color });
+      await onEdit({ name, start: editing.start, due: editing.due, color: editing.color });
       setEditing(null);
     } catch {
     }
@@ -155,9 +155,9 @@ export function GroupPane({
           <Field label="Milestone name" value={editing.name} onChange={(v) => setEditing({ ...editing, name: v })} onEnter={() => void saveEdit()} autoFocus />
           <div className="gp-gp__grid">
             <span className="gp-gp__lbl">Start</span>
-            <DateField label="Start" value={editing.start} onChange={(v) => setEditing({ ...editing, start: v })} weekStart={weekStart} />
+            <DateField label="Start" value={editing.start} onChange={(v) => setEditing({ ...editing, start: v })} required weekStart={weekStart} />
             <span className="gp-gp__lbl">Due</span>
-            <DateField label="Due" value={editing.due} onChange={(v) => setEditing({ ...editing, due: v })} weekStart={weekStart} />
+            <DateField label="Due" value={editing.due} onChange={(v) => setEditing({ ...editing, due: v })} required weekStart={weekStart} />
             <span className="gp-gp__lbl">Colour</span>
             <ColourPicker label="Milestone colour" caption="Milestone colour" value={editing.color} onChange={(c) => setEditing({ ...editing, color: c })} />
           </div>

@@ -8,7 +8,7 @@ import { events, expectCode, setup, YOU } from './helpers.js';
 
 function chain() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M' } });
+  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
   const msId = (s.store.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const A = s.store.createTask(YOU, msId, { title: 'A', start: '2026-11-12', end: '2026-11-24' });
   const B = s.store.createTask(YOU, msId, { title: 'B', start: '2026-11-25', end: '2026-11-30', after: [A.id] });

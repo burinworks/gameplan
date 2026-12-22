@@ -89,7 +89,7 @@ describe('demo project', () => {
 
   it('remove leaves nothing', () => {
     const s = setup(NOW);
-    s.store.createProject(YOU, { name: 'Mine', firstMilestone: { name: 'M1' } });
+    s.store.createProject(YOU, { name: 'Mine', firstMilestone: { name: 'M1', start: '2026-11-01', due: '2027-06-30' } });
     s.store.capture(YOU, 'my own note');
     const before = Object.fromEntries(
       ['projects', 'areas', 'milestones', 'tasks', 'todos', 'dependencies', 'attachments', 'task_log', 'day_plan_items', 'events', 'inbox_items'].map((t) => [

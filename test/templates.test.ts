@@ -24,7 +24,7 @@ describe('templates', () => {
 
   it('creates a Report project from a start date in one batch', () => {
     const { store, db } = setup();
-    const p = store.createProject(YOU, { name: 'Q1 board report', template: 'report', startDate: '2026-12-07', firstMilestone: { name: 'ignored' } });
+    const p = store.createProject(YOU, { name: 'Q1 board report', template: 'report', startDate: '2026-12-07', firstMilestone: { name: 'ignored', start: '2026-11-01', due: '2027-06-30' } });
     expect(p.areas.map((a) => a.name)).toEqual(['Research', 'Data', 'Writing', 'Design']);
     const tree = projectTree(db, p.slug, '2026-12-07');
     expect(tree.milestones.map((m) => [m.name, m.due])).toEqual([

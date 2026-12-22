@@ -18,7 +18,7 @@ function world() {
   };
   const db = openDb(':memory:');
   const store = new Store(db, clock);
-  store.createProject(YOU, { name: 'Work', firstMilestone: { name: 'M', due: '2026-12-20' } });
+  store.createProject(YOU, { name: 'Work', firstMilestone: { name: 'M', start: '2026-11-01', due: '2026-12-20' } });
   const ms = (db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const mk = (title: string, extra: Record<string, unknown> = {}) => store.createTask(YOU, ms, { title, ...extra }).id;
   const h = () => home(db, store.today(), getSettings(db));
@@ -134,7 +134,7 @@ describe('home lists', () => {
 
   it('demo is not counted', () => {
     const s = setup('2026-12-09T09:00:00Z');
-    s.store.createProject(YOU, { name: 'Mine', firstMilestone: { name: 'M1' } });
+    s.store.createProject(YOU, { name: 'Mine', firstMilestone: { name: 'M1', start: '2026-11-01', due: '2027-06-30' } });
     const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
     const t = s.store.createTask(YOU, ms, { title: 'T' });
     s.store.updateTask(YOU, t.id, { status: 'done' });

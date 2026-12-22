@@ -6,7 +6,7 @@ const AI = { actor: 'ai:codex' };
 
 function base() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'P', areas: [{ name: 'Core' }], firstMilestone: { name: 'M1', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'P', areas: [{ name: 'Core' }], firstMilestone: { name: 'M1', start: '2026-11-01', due: '2026-12-20' } });
   const msId = (s.store.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const count = (t: string) => (s.store.db.prepare(`SELECT count(*) n FROM ${t}`).get() as { n: number }).n;
   return { ...s, msId, count };
@@ -67,7 +67,7 @@ describe('planMilestone', () => {
 
   it('accepts an existing task id from another project in dependsOn', () => {
     const { store, msId } = base();
-    store.createProject(YOU, { name: 'Other', firstMilestone: { name: 'O' } });
+    store.createProject(YOU, { name: 'Other', firstMilestone: { name: 'O', start: '2026-11-01', due: '2027-06-30' } });
     const oms = (store.db.prepare("SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = 'other'").get() as { id: string }).id;
     const ext = store.createTask(YOU, oms, { title: 'API' });
     const r = planMilestone(store, AI, msId, { tasks: [{ key: 'a', title: 'A', dependsOn: [ext.id] }] });
@@ -76,7 +76,7 @@ describe('planMilestone', () => {
 
   it('milestoneDependsOn links the plan roots to another milestone', () => {
     const { store, msId } = base();
-    const m0 = store.createMilestone(YOU, 'p', { name: 'M0', due: '2026-11-26' });
+    const m0 = store.createMilestone(YOU, 'p', { name: 'M0', start: '2026-11-01', due: '2026-11-26' });
     const r = planMilestone(store, AI, msId, { ...PLAN, milestoneDependsOn: [m0.id] });
     const rows = store.db.prepare('SELECT from_task_id FROM dependencies WHERE to_milestone_id = ?').all(m0.id) as { from_task_id: string }[];
     expect(rows.map((x) => x.from_task_id)).toEqual([r.tasks.design]);

@@ -15,7 +15,7 @@ function api() {
 
 async function seeded() {
   const a = api();
-  const p = await a.call('POST', '/api/projects', { name: 'Learn Studio', areas: [{ name: 'AI' }], firstMilestone: { name: 'Proto', due: '2027-01-15' } });
+  const p = await a.call('POST', '/api/projects', { name: 'Learn Studio', areas: [{ name: 'AI' }], firstMilestone: { name: 'Proto', start: '2026-11-01', due: '2027-01-15' } });
   expect(p.status).toBe(201);
   const tree = await a.call('GET', '/api/projects/learn-studio');
   const msId = tree.body.milestones[0].id as string;
@@ -92,7 +92,7 @@ describe('http api', () => {
     const tid = todos.body[0].id;
     expect((await call('PATCH', `/api/todos/${tid}`, { done: true })).body.done).toBe(true);
     expect((await call('PATCH', `/api/todos/${tid}`, { title: 'bb' })).body.title).toBe('bb');
-    const ms2 = await call('POST', '/api/projects/learn-studio/milestones', { name: 'Beta' });
+    const ms2 = await call('POST', '/api/projects/learn-studio/milestones', { name: 'Beta', start: '2026-11-01', due: '2027-06-30' });
     expect(ms2.status).toBe(201);
     expect((await call('PATCH', `/api/milestones/${ms2.body.id}`, { due: '2027-02-01' })).body.due).toBe('2027-02-01');
     expect((await call('POST', '/api/reorder', { entity: 'milestone', ids: [ms2.body.id, msId] })).status).toBe(200);
