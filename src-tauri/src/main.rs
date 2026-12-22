@@ -29,6 +29,8 @@ fn main() {
         .manage(updater::Updates::default())
         .invoke_handler(tauri::generate_handler![
             commands::open_main,
+            commands::show_intro,
+            commands::finish_intro,
             commands::set_login_item,
             commands::set_menu_bar_icon,
             commands::hide_popover,
@@ -40,6 +42,7 @@ fn main() {
             commands::restart_engine,
             dock::set_app_icon,
             windows::set_window_opacity,
+            windows::open_file,
             windows::open_url,
             hotkeys::set_hotkeys,
             notices::notify,
@@ -65,10 +68,11 @@ fn main() {
                     }
                     let start_hidden = mirrored.map_or(true, |s| s.start_hidden);
                     let has_tray = handle.tray_by_id(gameplan_lib::tray::TRAY).is_some();
-                    if commands::show_main_at_start(at_login, start_hidden, has_tray) {
-                        windows::show_main(&handle, e.port, None);
-                    } else {
-                        windows::sync_presence(&handle);
+                    let show_intro = windows::parse_onboarding(engine::get_json(e.port, "/api/onboarding").as_deref());
+                    match windows::first_window(at_login, start_hidden, has_tray, show_intro) {
+                        windows::FirstWindow::Intro => windows::show_intro(&handle, e.port),
+                        windows::FirstWindow::Main => windows::show_main(&handle, e.port, None),
+                        windows::FirstWindow::None => windows::sync_presence(&handle),
                     }
                 }
                 Err(msg) => engine::fatal(&handle, &msg),

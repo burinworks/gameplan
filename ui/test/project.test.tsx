@@ -220,6 +220,23 @@ describe('Timeline tab layout', () => {
     expect(document.querySelectorAll('.tl-rowlabel.is-selected')).toHaveLength(1);
   });
 
+  it('with milestones but no tasks it shows the milestones and no empty card', async () => {
+    const onlyMilestones = { ...projectTree, milestones: projectTree.milestones.map((m) => ({ ...m, tasks: [] })) };
+    mockFetch({ '/api/projects/ship': onlyMilestones, '/api/settings': settings });
+    const loc = memoryLocation({ path: '/p/ship/timeline', record: true });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Router hook={loc.hook} searchHook={loc.searchHook}>
+          <TimelineTab slug="ship" />
+        </Router>
+      </QueryClientProvider>,
+    );
+    expect((await screen.findAllByText(projectTree.milestones[0]!.name)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('No tasks yet')).toBeNull();
+    expect(document.querySelector('.tl-empty-card')).toBeNull();
+  });
+
   it('with no tasks it keeps the grid and offers New task and New milestone on a card', async () => {
     const empty = { ...projectTree, milestones: [] };
     mockFetch({ '/api/projects/ship': empty, '/api/settings': settings });

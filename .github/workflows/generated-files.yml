@@ -1,0 +1,46 @@
+name: Generated files
+
+on:
+  pull_request:
+
+concurrency:
+  group: generated-files-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh:
+    name: Refresh generated files
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: cargo fetch --manifest-path src-tauri/Cargo.toml
+      - name: Regenerate
+        run: |
+          node scripts/acknowledgements.mjs
+          npm run docs:machines
+          npm run lint:comments -- --update || true
+      - name: Commit and re-run CI
+        run: |
+          if git diff --quiet; then echo "Generated files are current." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: refresh generated files"
+          git push origin "HEAD:$BRANCH"
+          gh workflow run ci.yml --ref "$BRANCH"
+          { echo "Refreshed:"; git show --stat --format= HEAD; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
-import { useHome } from '../../api/hooks';
+import { useHome, useSettings } from '../../api/hooks';
 import { paths } from '../../app/routes';
 import { useCaptureField } from '../../lib/useCaptureField';
 import { native, onShellEvent } from '../../shell/native';
 import { useAppIcon } from '../../shell/appIcon';
 import { useDockBadge } from '../../shell/useDockBadge';
 import { useNotices } from '../../shell/useNotices';
+import { applyTheme, themeFrom, windowOpacity } from '../../theme';
 import { CaptureInput } from '../../ui/CaptureInput';
 import '../../ui/primitives.css';
 import './menubar.css';
@@ -20,6 +21,14 @@ export function MenuBar() {
   useDockBadge();
   useAppIcon();
   useNotices();
+  const s = useSettings().data;
+
+  useEffect(() => {
+    if (!s) return;
+    const t = themeFrom(s);
+    applyTheme(t);
+    void native.setWindowOpacity(windowOpacity(t), t.appearance);
+  }, [s?.appearance, s?.accent, s?.reduce_motion, s?.window_opacity]);
 
   useEffect(() => {
     field.current?.focus();

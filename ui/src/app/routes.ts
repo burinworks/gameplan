@@ -14,6 +14,7 @@ export const paths = {
   archive: '/archive',
   settings: (page?: SettingsPage) => (page ? `/settings/${page}` : '/settings'),
   menubar: '/menubar',
+  intro: '/intro',
   projectSettings: (slug: string) => `/p/${enc(slug)}/settings`,
   project: (slug: string, tab: ProjectTab = 'timeline') => `/p/${enc(slug)}/${tab}`,
   archivedProject: (slug: string) => `/p/${enc(slug)}?archived=1`,

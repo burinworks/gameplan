@@ -49,6 +49,7 @@ export const settingsFixture: PublicSettings = {
   backup_dir: null,
   archive_purge_days: 0,
   activity_keep_days: 0,
+  onboarded_at: null,
 };
 
 export const agentsFixture = (now: Date) => [

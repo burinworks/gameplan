@@ -2,6 +2,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 
 pub const MAIN: &str = "main";
 pub const MENUBAR: &str = "menubar";
+pub const INTRO: &str = "intro";
 
 pub const INIT_SCRIPT: &str = "document.documentElement.dataset.shell = 'tauri';";
 
@@ -25,6 +26,43 @@ pub fn open_url(url: String) -> Result<(), String> {
     std::process::Command::new("open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+const OPENS_DIRECTLY: [&str; 20] = [
+    "png", "jpg", "jpeg", "gif", "webp", "heic", "tiff", "bmp", "pdf", "txt", "md", "csv", "json", "log", "mp4", "mov", "mp3", "wav", "m4a", "rtf",
+];
+
+pub fn file_path_of(url: &str, home: Option<&str>) -> Option<String> {
+    if let Some(rest) = url.strip_prefix("~/") {
+        return home.map(|h| format!("{}/{}", h.trim_end_matches('/'), rest));
+    }
+    if url.starts_with("file://") {
+        return url.parse::<tauri::Url>().ok()?.to_file_path().ok()?.to_str().map(String::from);
+    }
+    url.starts_with('/').then(|| url.to_string())
+}
+
+pub fn opens_directly(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| OPENS_DIRECTLY.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+#[tauri::command]
+pub fn open_file(url: String) -> Result<String, String> {
+    let path = file_path_of(&url, std::env::var("HOME").ok().as_deref()).ok_or("not a file path")?;
+    let at = std::path::Path::new(&path);
+    if !at.exists() {
+        return Err("missing".into());
+    }
+    let direct = at.is_file() && opens_directly(&path);
+    let mut cmd = std::process::Command::new("open");
+    if !direct {
+        cmd.arg("-R");
+    }
+    cmd.arg(&path).spawn().map_err(|e| e.to_string())?;
+    Ok(if direct { "opened" } else { "revealed" }.into())
+}
+
 fn open_outside(url: &tauri::Url) {
     if opens_outside(url.as_str()) {
         let _ = std::process::Command::new("open").arg(url.as_str()).status();
@@ -35,7 +73,7 @@ fn parse_url(s: &str) -> tauri::Url {
     s.parse().expect("engine url is valid")
 }
 
-fn create_main(app: &AppHandle, port: u16, path: Option<&str>) -> tauri::Result<WebviewWindow> {
+fn create_main(app: &AppHandle, port: u16, path: Option<&str>, fullscreen: bool) -> tauri::Result<WebviewWindow> {
     use tauri::window::{Effect, EffectState, EffectsBuilder};
     let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(parse_url(&main_url(port, path))))
         .on_new_window(|url, _| {
@@ -46,6 +84,7 @@ fn create_main(app: &AppHandle, port: u16, path: Option<&str>) -> tauri::Result<
         .inner_size(1440.0, 900.0)
         .min_inner_size(1080.0, 680.0)
         .center()
+        .fullscreen(fullscreen)
         .transparent(true)
         .effects(EffectsBuilder::new().effect(Effect::Sidebar).state(EffectState::FollowsWindowActiveState).build())
         .initialization_script(INIT_SCRIPT);
@@ -101,7 +140,7 @@ pub fn show_main(app: &AppHandle, port: u16, path: Option<&str>) {
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     let (win, fresh) = match app.get_webview_window(MAIN) {
         Some(w) => (w, false),
-        None => match create_main(app, port, path) {
+        None => match create_main(app, port, path, false) {
             Ok(w) => {
                 app.state::<crate::engine::Engine>().window_opened();
                 (w, true)
@@ -127,6 +166,80 @@ pub fn hide_main(app: &AppHandle) {
         let _ = w.hide();
     }
     set_presence(app, false);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstWindow {
+    Intro,
+    Main,
+    None,
+}
+
+pub fn first_window(at_login: bool, start_hidden: bool, has_tray: bool, show_intro: bool) -> FirstWindow {
+    match (at_login, show_intro) {
+        (true, _) if start_hidden && has_tray => FirstWindow::None,
+        (true, _) => FirstWindow::Main,
+        (false, true) => FirstWindow::Intro,
+        (false, false) => FirstWindow::Main,
+    }
+}
+
+pub fn parse_onboarding(body: Option<&str>) -> bool {
+    body.and_then(|b| serde_json::from_str::<serde_json::Value>(b).ok())
+        .and_then(|v| v.get("showIntro").and_then(|x| x.as_bool()))
+        .unwrap_or(false)
+}
+
+static INTRO_UP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn intro_url(port: u16) -> String {
+    main_url(port, Some(INTRO))
+}
+
+pub fn show_intro(app: &AppHandle, port: u16) {
+    if port == 0 {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    let win = match app.get_webview_window(MAIN) {
+        Some(w) => {
+            let _ = w.navigate(parse_url(&intro_url(port)));
+            w
+        }
+        None => match create_main(app, port, Some(INTRO), true) {
+            Ok(w) => {
+                app.state::<crate::engine::Engine>().window_opened();
+                w
+            }
+            Err(e) => {
+                eprintln!("gameplan: could not open the intro: {e}");
+                sync_presence(app);
+                return;
+            }
+        },
+    };
+    INTRO_UP.store(true, std::sync::atomic::Ordering::SeqCst);
+    let _ = win.unminimize();
+    let _ = win.show();
+    let _ = win.set_fullscreen(true);
+    let _ = win.set_focus();
+}
+
+pub fn finish_intro(app: &AppHandle, port: u16, path: &str) {
+    let was_up = INTRO_UP.swap(false, std::sync::atomic::Ordering::SeqCst);
+    match app.get_webview_window(MAIN) {
+        Some(w) => {
+            let _ = w.navigate(parse_url(&main_url(port, Some(path))));
+            if was_up || w.is_fullscreen().unwrap_or(false) {
+                let _ = w.set_fullscreen(false);
+            }
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+        None => show_main(app, port, Some(path)),
+    }
+    sync_presence(app);
 }
 
 pub const POPOVER_W: f64 = 320.0;
@@ -246,8 +359,36 @@ mod tests {
         assert!(!shared["permissions"].as_array().unwrap().iter().any(|p| p == "core:window:allow-start-dragging"));
     }
     #[test]
+    fn the_intro_is_the_first_window_only_on_a_first_launch_by_hand() {
+        assert_eq!(first_window(false, true, true, true), FirstWindow::Intro);
+        assert_eq!(first_window(true, true, true, true), FirstWindow::None);
+        assert_eq!(first_window(true, true, false, true), FirstWindow::Main);
+        assert_eq!(first_window(true, false, true, true), FirstWindow::Main);
+        assert_eq!(first_window(false, true, true, false), FirstWindow::Main);
+    }
+    #[test]
+    fn a_bad_onboarding_answer_never_shows_the_intro() {
+        assert!(parse_onboarding(Some(r#"{"showIntro":true}"#)));
+        assert!(!parse_onboarding(Some(r#"{"showIntro":false}"#)));
+        assert!(!parse_onboarding(None));
+        assert!(!parse_onboarding(Some("nope")));
+        assert!(!parse_onboarding(Some("{}")));
+    }
+    #[test]
+    fn the_intro_opens_in_the_main_window() {
+        assert_eq!(intro_url(4747), "http://127.0.0.1:4747/intro");
+    }
+    #[test]
     fn engine_url_is_loopback_with_port() {
         assert_eq!(engine_url(4747), "http://127.0.0.1:4747/");
+    }
+}
+
+pub fn window_theme(appearance: Option<&str>) -> Option<tauri::Theme> {
+    match appearance {
+        Some("dark") => Some(tauri::Theme::Dark),
+        Some("light") => Some(tauri::Theme::Light),
+        _ => None,
     }
 }
 
@@ -260,8 +401,9 @@ pub fn effect_alpha(opacity: f64) -> f64 {
 }
 
 #[tauri::command]
-pub fn set_window_opacity(app: AppHandle, opacity: f64) -> Result<(), String> {
+pub fn set_window_opacity(app: AppHandle, opacity: f64, appearance: Option<String>) -> Result<(), String> {
     let alpha = effect_alpha(opacity);
+    app.set_theme(window_theme(appearance.as_deref()));
     let Some(w) = app.get_webview_window(MAIN) else { return Ok(()) };
     #[cfg(target_os = "macos")]
     {
@@ -311,7 +453,35 @@ unsafe fn fade_in_view(view: *mut objc2::runtime::AnyObject, alpha: f64, depth: 
 
 #[cfg(test)]
 mod opacity_tests {
-    use super::effect_alpha;
+    use super::{effect_alpha, file_path_of, opens_directly, window_theme};
+
+    #[test]
+    fn attached_files_resolve_to_absolute_paths() {
+        assert_eq!(file_path_of("/a b/shot.png", None).as_deref(), Some("/a b/shot.png"));
+        assert_eq!(file_path_of("~/Desktop/shot.png", Some("/Users/me")).as_deref(), Some("/Users/me/Desktop/shot.png"));
+        assert_eq!(file_path_of("~/x", None), None);
+        assert_eq!(file_path_of("file:///a%20b/shot.png", None).as_deref(), Some("/a b/shot.png"));
+        assert_eq!(file_path_of("https://example.com/a.png", None), None);
+        assert_eq!(file_path_of("notes.md", None), None);
+    }
+
+    #[test]
+    fn only_documents_and_media_open_directly() {
+        assert!(opens_directly("/a/shot.PNG"));
+        assert!(opens_directly("/a/report.pdf"));
+        assert!(!opens_directly("/a/run.command"));
+        assert!(!opens_directly("/a/Tool.app"));
+        assert!(!opens_directly("/a/page.html"));
+        assert!(!opens_directly("/a/folder"));
+    }
+
+    #[test]
+    fn window_theme_follows_the_app_appearance() {
+        assert_eq!(window_theme(Some("dark")), Some(tauri::Theme::Dark));
+        assert_eq!(window_theme(Some("light")), Some(tauri::Theme::Light));
+        assert_eq!(window_theme(Some("system")), None);
+        assert_eq!(window_theme(None), None);
+    }
 
     #[test]
     fn effect_alpha_stays_between_30_and_100_percent() {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { createPortal } from 'react-dom';
 import { useKeepInView } from './keepInView';
 import { MOTION, skipNextExit, usePresence } from './motion';
+import { hostFrame, usePortalHost } from './portal';
 
 const EDGE = 8;
 const ITEMS = '[role^="menuitem"]';
@@ -61,22 +62,26 @@ export function Popover({
   const close = useRef(onClose);
   close.current = onClose;
   useKeepInView(box, open);
+  const host = usePortalHost();
 
   const place = useCallback(() => {
     const a = anchor.current;
     if (!a) return;
-    const r = a.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const f = hostFrame(host);
+    const raw = a.getBoundingClientRect();
+    const at = (v: number, origin: number) => (v - origin) / f.scale;
+    const r = { left: at(raw.left, f.left), right: at(raw.right, f.left), top: at(raw.top, f.top), bottom: at(raw.bottom, f.top), width: raw.width / f.scale };
+    const vw = f.width;
     const h = box.current?.offsetHeight ?? 0;
     const w = Math.max(box.current?.offsetWidth ?? 0, matchWidth ? r.width : 0);
     const fit = (x: number) => (w ? Math.max(EDGE, Math.min(x, vw - EDGE - w)) : x);
     const below = r.bottom + gap;
-    const up = h > 0 && below + h > window.innerHeight - EDGE && r.top - gap - h >= EDGE;
+    const up = h > 0 && below + h > f.height - EDGE && r.top - gap - h >= EDGE;
     const top = up ? r.top - gap - h : below;
     const minWidth = matchWidth ? r.width : undefined;
     const next: Pos = align === 'start' ? { top, left: fit(r.left + nudge), minWidth, up } : { top, right: fit(vw - r.right - nudge), minWidth, up };
     setPos((p) => (p && p.top === next.top && p.left === next.left && p.right === next.right && p.minWidth === next.minWidth ? p : next));
-  }, [anchor, align, matchWidth, gap, nudge]);
+  }, [anchor, align, matchWidth, gap, nudge, host]);
 
   useLayoutEffect(() => {
     if (open) place();
@@ -177,6 +182,6 @@ export function Popover({
     >
       {children}
     </div>,
-    document.body,
+    host,
   );
 }

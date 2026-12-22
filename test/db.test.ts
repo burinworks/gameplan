@@ -7,11 +7,11 @@ import { openDb } from '../src/db/open.js';
 const TABLES = ['agent_clients', 'agent_token_names', 'agent_tokens', 'areas', 'attachments', 'day_plan_items', 'dependencies', 'events', 'inbox_items', 'milestones', 'notices_sent', 'projects', 'settings', 'task_log', 'tasks', 'todos'];
 
 describe('openDb', () => {
-  it('creates all tables at user_version 10', () => {
+  it('creates all tables at user_version 11', () => {
     const db = openDb(':memory:');
     const rows = db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[];
     expect(rows.map((r) => r.name)).toEqual(TABLES);
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(10);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(11);
   });
 
   it('does not re-run applied migrations on reopen', () => {
@@ -46,5 +46,13 @@ describe('openDb', () => {
     expect(() => db.prepare("INSERT INTO tasks(id, milestone_id, title, status, created_at, updated_at) VALUES ('tk_2','ms_1','B','nope','x','x')").run()).toThrow();
     const t = db.prepare("SELECT resume_note, resume_at, resume_by FROM tasks WHERE id='tk_1'").get();
     expect(t).toEqual({ resume_note: null, resume_at: null, resume_by: null });
+  });
+
+  it('011 adds is_demo', () => {
+    const db = openDb(':memory:');
+    for (const t of ['projects', 'inbox_items']) {
+      const col = (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string; dflt_value: string; notnull: number }[]).find((c) => c.name === 'is_demo');
+      expect([t, col?.dflt_value, col?.notnull]).toEqual([t, '0', 1]);
+    }
   });
 });

@@ -10,6 +10,18 @@ pub fn open_main(app: AppHandle, path: Option<String>) {
 }
 
 #[tauri::command]
+pub fn show_intro(app: AppHandle) {
+    let port = app.state::<engine::Engine>().port();
+    windows::show_intro(&app, port);
+}
+
+#[tauri::command]
+pub fn finish_intro(app: AppHandle, path: String) {
+    let port = app.state::<engine::Engine>().port();
+    windows::finish_intro(&app, port, &path);
+}
+
+#[tauri::command]
 pub fn set_login_item(app: AppHandle, on: bool) -> Result<(), String> {
     apply_login_item(&app, on)
 }
@@ -91,10 +103,6 @@ pub fn parse_shell_settings(json: &str) -> ShellSettings {
 
 pub fn reconcile_plan(settings_body: Option<&str>) -> Option<ShellSettings> {
     settings_body.map(parse_shell_settings)
-}
-
-pub fn show_main_at_start(at_login: bool, start_hidden: bool, has_tray: bool) -> bool {
-    !(at_login && start_hidden && has_tray)
 }
 
 #[tauri::command]
@@ -182,13 +190,6 @@ mod tests {
         assert_eq!(mirror_retry(1), Some(std::time::Duration::from_secs(1)));
         assert_eq!(mirror_retry(4), Some(std::time::Duration::from_secs(4)));
         assert_eq!(mirror_retry(MIRROR_TRIES), None);
-    }
-    #[test]
-    fn hidden_only_for_login_launch_with_tray_and_setting_on() {
-        assert!(!show_main_at_start(true, true, true));
-        assert!(show_main_at_start(true, false, true));
-        assert!(show_main_at_start(false, true, true));
-        assert!(show_main_at_start(true, true, false));
     }
     #[test]
     fn reveal_selects_the_file_in_finder() {

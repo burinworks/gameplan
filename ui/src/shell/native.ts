@@ -54,16 +54,18 @@ export const UPDATE_EVENT = 'gp://update';
 
 export const native = {
   openMain: (path?: string): Promise<void> => call('open_main', { path: path ?? null }),
+  showIntro: (): Promise<void> => call('show_intro'),
+  finishIntro: (path: string): Promise<void> => call('finish_intro', { path }),
   setLoginItem: (on: boolean): Promise<void> => call('set_login_item', { on }),
   setMenuBarIcon: (on: boolean): Promise<void> => call('set_menu_bar_icon', { on }),
   hidePopover: (): Promise<void> => call('hide_popover'),
   fitPopover: (height: number): Promise<void> => call('fit_popover', { height }),
   quit: (): Promise<void> => call('quit'),
   setAppIcon: (png: number[] | null): Promise<void> => call('set_app_icon', { png }),
-  setWindowOpacity: (opacity: number): Promise<void> => call('set_window_opacity', { opacity }),
+  setWindowOpacity: (opacity: number, appearance: string = 'system'): Promise<void> => call('set_window_opacity', { opacity, appearance }),
   setHotkeys: async (h: { capture: string | null }): Promise<HotkeyErrors> =>
     (await invokeValue<HotkeyErrors>('set_hotkeys', h, {})) ?? {},
-  notify: (n: { title: string; body: string; path: string }): Promise<void> => call('notify', { title: n.title, body: n.body, path: n.path }),
+  notify: (n: { title: string; body: string; path: string; sound?: boolean }): Promise<void> => call('notify', { title: n.title, body: n.body, path: n.path, sound: n.sound === true }),
   notifyPermission: async (): Promise<boolean> => (await invokeValue<boolean>('notify_permission', undefined, true)) ?? false,
   pickFolder: async (): Promise<string | null> => invokeValue<string>('pick_folder'),
   reveal: (path: string): Promise<void> => call('reveal_path', { path }),
@@ -74,6 +76,7 @@ export const native = {
   checkForUpdates: (install: boolean): Promise<void> => call('check_for_updates', { install }),
   restartToUpdate: (): Promise<void> => call('restart_to_update'),
   openUrl: (url: string): Promise<void> => call('open_url', { url }),
+  openFile: (url: string): Promise<string | null> => invokeValue<string>('open_file', { url }),
   uninstall: (deleteData: boolean): Promise<void> => call('uninstall', { deleteData }),
 };
 

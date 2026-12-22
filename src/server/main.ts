@@ -13,6 +13,7 @@ import { startNotices, type Notice, type NoticeDesk } from '../notify.js';
 import { finishMove, locateDb } from '../storage.js';
 import { ensureMcpToken } from '../mcp/connect.js';
 import { mountMcp } from '../mcp/http.js';
+import { onboardingBoot } from '../demo/boot.js';
 import { createApp } from './app.js';
 import { createBoot } from './boot.js';
 import { readyLine, removeRuntime, runtimePath, watchLifeline, writeRuntime } from './runtime.js';
@@ -63,6 +64,7 @@ const notices = {
 };
 const boot = createBoot(() => {
   ensureMcpToken(store);
+  onboardingBoot(db, clock);
   const started = startNotices(db, clock, emitNotice, (fn) => store.onChange(fn));
   desk = started;
   return [
