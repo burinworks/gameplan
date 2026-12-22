@@ -34,7 +34,7 @@ Gameplan is built on open-source software. Thank you to everyone who made these 
 | [objc2-foundation](https://crates.io/crates/objc2-foundation) | 0.3.2 | MIT |
 | [serde](https://crates.io/crates/serde) | 1.0.230 | MIT OR Apache-2.0 |
 | [serde_json](https://crates.io/crates/serde_json) | 1.0.157 | MIT OR Apache-2.0 |
-| [tauri](https://crates.io/crates/tauri) | 2.13.0 | Apache-2.0 OR MIT |
+| [tauri](https://crates.io/crates/tauri) | 2.13.1 | Apache-2.0 OR MIT |
 | [tauri-plugin-autostart](https://crates.io/crates/tauri-plugin-autostart) | 2.7.0 | Apache-2.0 OR MIT |
 | [tauri-plugin-dialog](https://crates.io/crates/tauri-plugin-dialog) | 2.9.0 | Apache-2.0 OR MIT |
 | [tauri-plugin-global-shortcut](https://crates.io/crates/tauri-plugin-global-shortcut) | 2.4.1 | Apache-2.0 OR MIT |
