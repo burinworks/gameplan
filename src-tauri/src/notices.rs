@@ -3,6 +3,8 @@ use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 
+pub const ALERT_SOUND: &str = "Glass";
+
 pub const CLICK_WINDOW: Duration = Duration::from_secs(5 * 60);
 
 static LAST: Mutex<Option<(String, Instant)>> = Mutex::new(None);
@@ -20,8 +22,12 @@ pub fn take_reopen_path() -> Option<String> {
 }
 
 #[tauri::command]
-pub fn notify(app: AppHandle, title: String, body: String, path: String) -> Result<(), String> {
-    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())?;
+pub fn notify(app: AppHandle, title: String, body: String, path: String, sound: Option<bool>) -> Result<(), String> {
+    let mut n = app.notification().builder().title(title).body(body);
+    if sound.unwrap_or(false) {
+        n = n.sound(ALERT_SOUND);
+    }
+    n.show().map_err(|e| e.to_string())?;
     *LAST.lock().unwrap() = Some((path, Instant::now()));
     Ok(())
 }

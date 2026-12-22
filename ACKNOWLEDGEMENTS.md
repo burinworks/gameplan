@@ -15,7 +15,7 @@ Gameplan is built on open-source software. Thank you to everyone who made these 
 | Project | Version | License |
 | --- | --- | --- |
 | [@fontsource-variable/inter](https://www.npmjs.com/package/@fontsource-variable/inter) | 5.3.2 | OFL-1.1 |
-| [@hono/mcp](https://www.npmjs.com/package/@hono/mcp) | 0.3.6 | MIT |
+| [@hono/mcp](https://www.npmjs.com/package/@hono/mcp) | 0.4.0 | MIT |
 | [@hono/node-server](https://www.npmjs.com/package/@hono/node-server) | 2.1.13 | MIT |
 | [@modelcontextprotocol/sdk](https://www.npmjs.com/package/@modelcontextprotocol/sdk) | 1.32.2 | MIT |
 | [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query) | 5.108.7 | MIT |
