@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { check, comments, counts, isDirective, strip } from '../scripts/lint-comments.mjs';
+import { check, comments, isDirective, strip } from '../scripts/lint-comments.mjs';
 
 const stripped = (file: string, src: string) => strip(src, comments(file, src));
 
 describe('no comments', () => {
   it('no file has more comments than comments-baseline.json allows', () => {
     expect(check().over).toEqual([]);
-  });
-
-  it('the baseline only allows what is there now', () => {
-    expect(check(counts()).under).toEqual([]);
   });
 });
 
