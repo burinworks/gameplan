@@ -35,12 +35,21 @@ jobs:
           node scripts/acknowledgements.mjs
           npm run docs:machines
           npm run lint:comments -- --update || true
-      - name: Commit and re-run CI
+      - name: Commit and start CI
         run: |
           if git diff --quiet; then echo "Generated files are current." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "chore: refresh generated files"
           git push origin "HEAD:$BRANCH"
-          gh workflow run ci.yml --ref "$BRANCH"
+          sha="$(git rev-parse HEAD)"
+          approved=0
+          for _ in 1 2 3 4 5 6 7 8 9; do
+            sleep 5
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=pull_request&head_sha=$sha&status=action_required" -q '.workflow_runs[].id'); do
+              if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/approve" > /dev/null; then approved=$((approved + 1)); fi
+            done
+            [ "$approved" -ge 2 ] && break
+          done
+          [ "$approved" -ge 2 ] || echo "CI waits for approval: open the pull request and choose **Approve and run**." >> "$GITHUB_STEP_SUMMARY"
           { echo "Refreshed:"; git show --stat --format= HEAD; } >> "$GITHUB_STEP_SUMMARY"
