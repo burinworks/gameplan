@@ -9,7 +9,7 @@ export type PlanTask = TaskInput & {
 };
 
 export interface PlanInput {
-  milestoneStart?: string | null;
+  milestoneStart?: string;
   tasks: PlanTask[];
   milestoneDependsOn?: string[];
 }

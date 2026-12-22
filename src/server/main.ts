@@ -7,6 +7,7 @@ import { backupDir, lastBackup, listBackups, snapshot, startBackups } from '../b
 import { systemClock } from '../clock.js';
 import { openDb } from '../db/open.js';
 import { Store } from '../domain/store.js';
+import { brokenMilestones, repairMilestoneDates } from '../domain/milestone-dates.js';
 import { getSettings, seedDefaultPort } from '../domain/settings.js';
 import { purgeAgentActivity, purgeArchivedProjects, purgeInbox, startMaintenance } from '../maintenance.js';
 import { startNotices, type Notice, type NoticeDesk } from '../notify.js';
@@ -64,6 +65,10 @@ const notices = {
 };
 const boot = createBoot(() => {
   ensureMcpToken(store);
+  if (brokenMilestones(db)) {
+    const file = snapshot(db, backupsAt(), clock, true);
+    console.log(`gameplan: gave ${repairMilestoneDates(db, store.today())} milestones a start and due date (backup ${file})`);
+  }
   onboardingBoot(db, clock);
   const started = startNotices(db, clock, emitNotice, (fn) => store.onChange(fn));
   desk = started;

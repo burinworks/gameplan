@@ -9,7 +9,7 @@ const today = '2026-11-26';
 function seed() {
   const s = setup();
   const { store, db } = s;
-  store.createProject(YOU, { name: 'Alpha', firstMilestone: { name: 'Ship' } });
+  store.createProject(YOU, { name: 'Alpha', firstMilestone: { name: 'Ship', start: '2026-11-01', due: '2027-06-30' } });
   const ms = (db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const task = (input: CreateTaskInput) => store.createTask(YOU, ms, input);
   return { ...s, ms, task };
@@ -39,9 +39,9 @@ describe('searchAll', () => {
     const { store, db, task, ms } = seed();
     const t = task({ title: 'Holder', todos: [{ title: 'Zeta one' }, { title: 'Zeta two' }] });
     store.setTodoDone(YOU, store.todosOf(t.id)[0]!.id, true);
-    store.createMilestone(YOU, 'alpha', { name: 'Zeta done', status: 'done' });
+    store.createMilestone(YOU, 'alpha', { name: 'Zeta done', status: 'done', start: '2026-11-01', due: '2027-06-30' });
     store.updateMilestone(YOU, ms, { name: 'Zeta ship' });
-    store.createProject(YOU, { name: 'Zeta dropped', firstMilestone: { name: 'x' } });
+    store.createProject(YOU, { name: 'Zeta dropped', firstMilestone: { name: 'x', start: '2026-11-01', due: '2027-06-30' } });
     store.configureProject(YOU, 'zeta-dropped', { status: 'dropped' });
     const open = store.capture(YOU, 'Zeta open note');
     const done = store.capture(YOU, 'Zeta triaged note');
@@ -63,7 +63,7 @@ describe('searchAll', () => {
 
   it('projects and inbox drop out when priority, done-by or dates are set', () => {
     const { store, db, task } = seed();
-    store.createProject(YOU, { name: 'Lima', firstMilestone: { name: 'x' } });
+    store.createProject(YOU, { name: 'Lima', firstMilestone: { name: 'x', start: '2026-11-01', due: '2027-06-30' } });
     store.capture(YOU, 'Lima idea');
     task({ title: 'Lima task', start: today, end: today });
     expect(titles(searchAll(db, { q: 'lima' }, today, 'mon')).sort()).toEqual(['Lima', 'Lima idea', 'Lima task']);
@@ -92,7 +92,7 @@ describe('searchAll', () => {
   it('archived projects: hidden, counted in archivedCount, shown with includeArchived', () => {
     const { store, db, task } = seed();
     task({ title: 'Nova live' });
-    store.createProject(YOU, { name: 'Old', firstMilestone: { name: 'Past' } });
+    store.createProject(YOU, { name: 'Old', firstMilestone: { name: 'Past', start: '2026-11-01', due: '2027-06-30' } });
     const oldMs = (db.prepare("SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = 'old'").get() as { id: string }).id;
     store.createTask(YOU, oldMs, { title: 'Nova old' });
     store.archive(YOU, 'project', (db.prepare("SELECT id FROM projects WHERE slug = 'old'").get() as { id: string }).id);
@@ -127,7 +127,7 @@ describe('searchAll', () => {
     const { db, task } = seed();
     const b = task({ title: 'Quebec b', start: '2026-11-27', end: '2026-12-05', priority: 'p3' });
     const a = task({ title: 'Quebec a', start: '2026-11-28', end: '2026-12-01', priority: 'p1' });
-    const c = task({ title: 'Quebec c' });
+    const c = task({ title: 'Quebec c', start: null, end: null });
     const touch = db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?');
     touch.run('2026-11-28T00:00:00Z', b.id);
     touch.run('2026-11-27T00:00:00Z', a.id);

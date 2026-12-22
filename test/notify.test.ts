@@ -10,7 +10,7 @@ const at = (date: string, hhmm: string) => {
 
 function seeded(over: Partial<Settings> = {}) {
   const s = setup('2026-12-01T09:00:00Z');
-  s.store.createProject(YOU, { name: 'Site', areas: [{ name: 'Web' }], firstMilestone: { name: 'Beta', due: '2026-12-31' } });
+  s.store.createProject(YOU, { name: 'Site', areas: [{ name: 'Web' }], firstMilestone: { name: 'Beta', start: '2026-11-01', due: '2026-12-31' } });
   const msId = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const task = (title: string, end: string) => s.store.createTask(YOU, msId, { title, start: end, end }).id;
   if (Object.keys(over).length) s.store.setSettings(YOU, over);
@@ -67,7 +67,7 @@ describe('notifications', () => {
   it('each block leaves out its own projects; overdue and review alerts follow the reminder list', () => {
     const { db, store, task, settings } = seeded({ notify_overdue: true, notify_summary: true });
     task('Site today', '2026-12-10');
-    store.createProject(YOU, { name: 'Quiet', areas: [{ name: 'Misc' }], firstMilestone: { name: 'M', due: '2026-12-31' } });
+    store.createProject(YOU, { name: 'Quiet', areas: [{ name: 'Misc' }], firstMilestone: { name: 'M', start: '2026-11-01', due: '2026-12-31' } });
     const quiet = db.prepare("SELECT p.id AS pid, m.id AS mid FROM projects p JOIN milestones m ON m.project_id = p.id WHERE p.slug = 'quiet'").get() as { pid: string; mid: string };
     const q1 = store.createTask(YOU, quiet.mid, { title: 'Quiet today', start: '2026-12-10', end: '2026-12-10' }).id;
     store.createTask(YOU, quiet.mid, { title: 'Quiet late', start: '2026-12-09', end: '2026-12-09' });

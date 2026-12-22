@@ -5,7 +5,7 @@ import { expectCode, setup, YOU } from './helpers.js';
 
 function base() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M' } });
+  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
   const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const t = s.store.createTask(YOU, ms, { title: 'T' });
   return { ...s, t };

@@ -24,28 +24,26 @@ describe('milestone start', () => {
     const { store } = world();
     const m = store.createMilestone(YOU, 'p', { name: 'A', start: '2026-12-01', due: '2026-12-12' });
     expect(m.start).toBe('2026-12-01');
-    expectCode(() => store.createMilestone(YOU, 'p', { name: 'B', start: '2026-12-20', due: '2026-12-12' }), 'invalid', 'Start must be on or before the due date');
-    expectCode(() => store.updateMilestone(YOU, m.id, { start: '2026-12-20' }), 'invalid', 'Start must be on or before the due date');
-    expectCode(() => store.updateMilestone(YOU, m.id, { due: '2026-11-30' }), 'invalid', 'Start must be on or before the due date');
+    expectCode(() => store.createMilestone(YOU, 'p', { name: 'B', start: '2026-12-20', due: '2026-12-12' }), 'invalid', 'Start must be before the due date');
+    expectCode(() => store.updateMilestone(YOU, m.id, { start: '2026-12-20' }), 'invalid', 'Start must be before the due date');
+    expectCode(() => store.updateMilestone(YOU, m.id, { due: '2026-11-30' }), 'invalid', 'Start must be before the due date');
     expectCode(() => store.updateMilestone(YOU, m.id, { start: 'nope' }), 'invalid');
-    expect(store.updateMilestone(YOU, m.id, { start: null }).start).toBeNull();
   });
 
   it('a task without dates starts at max(milestone start, today)', () => {
     const { store } = world();
-    const future = store.createMilestone(YOU, 'p', { name: 'F', start: '2026-12-01' });
-    const past = store.createMilestone(YOU, 'p', { name: 'Pa', start: '2026-11-20' });
+    const future = store.createMilestone(YOU, 'p', { name: 'F', start: '2026-12-01', due: '2027-06-30' });
+    const past = store.createMilestone(YOU, 'p', { name: 'Pa', start: '2026-11-20', due: '2027-06-30' });
     expect(store.createTask(YOU, future.id, { title: 'x' })).toMatchObject({ start: '2026-12-01', end: '2026-12-01' });
     expect(store.createTask(YOU, past.id, { title: 'y' })).toMatchObject({ start: '2026-11-29', end: '2026-11-29' });
   });
 
-  it('leaves a task alone when end is given, or the milestone has no start', () => {
+  it('leaves a task alone when end is given, or its dates are null', () => {
     const { store } = world();
-    const m = store.createMilestone(YOU, 'p', { name: 'F', start: '2026-12-01' });
-    const none = store.createMilestone(YOU, 'p', { name: 'N' });
+    const m = store.createMilestone(YOU, 'p', { name: 'F', start: '2026-12-01', due: '2027-06-30' });
     expect(() => store.createTask(YOU, m.id, { title: 'only end', end: '2026-12-05' })).toThrow(/start and end must be given together/);
     expect(store.createTask(YOU, m.id, { title: 'both', start: '2026-12-02', end: '2026-12-05' }).start).toBe('2026-12-02');
-    expect(store.createTask(YOU, none.id, { title: 'z' })).toMatchObject({ start: null, end: null });
+    expect(store.createTask(YOU, m.id, { title: 'z', start: null, end: null })).toMatchObject({ start: null, end: null });
   });
 
   it('counts finished tasks, ignoring cancelled', () => {
@@ -64,7 +62,7 @@ describe('milestone start', () => {
 
   it('an empty milestone has taskPct 0', () => {
     const { store, db } = world();
-    store.createMilestone(YOU, 'p', { name: 'M', due: '2026-12-12' });
+    store.createMilestone(YOU, 'p', { name: 'M', start: '2026-11-01', due: '2026-12-12' });
     expect(projectTree(db, 'p', '2026-11-29').milestones[0]).toMatchObject({ tasksTotal: 0, taskPct: 0 });
   });
 
@@ -87,7 +85,7 @@ describe('milestone start', () => {
     expect(u.data.start).toBe('2026-12-03');
     const bad = await call('update_milestone', { id: c.data.id, start: '2026-12-30' });
     expect(bad.isError).toBe(true);
-    expect(bad.text).toContain('Start must be on or before the due date');
+    expect(bad.text).toContain('Start must be before the due date');
     const p = await call('plan_milestone', { milestone_id: c.data.id, start: '2026-12-05', tasks: [{ key: 'a', title: 'A' }] });
     expect(p.isError).toBe(false);
     expect(s.store.milestone(c.data.id).start).toBe('2026-12-05');

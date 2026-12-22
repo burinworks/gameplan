@@ -5,8 +5,8 @@ import { expectCode, setup, YOU } from './helpers.js';
 
 function world() {
   const s = setup('2026-11-29T09:00:00Z');
-  s.store.createProject(YOU, { name: 'Alpha', slug: 'alpha', areas: [{ name: 'Core' }], firstMilestone: { name: 'A1', due: '2026-12-20' } });
-  s.store.createProject(YOU, { name: 'Beta', slug: 'beta', firstMilestone: { name: 'B1', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'Alpha', slug: 'alpha', areas: [{ name: 'Core' }], firstMilestone: { name: 'A1', start: '2026-11-01', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'Beta', slug: 'beta', firstMilestone: { name: 'B1', start: '2026-11-01', due: '2026-12-20' } });
   const msOf = (slug: string) => (s.db.prepare('SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = ?').get(slug) as { id: string }).id;
   const a = s.store.createTask(YOU, msOf('alpha'), { title: 'A task', area: 'Core', start: '2026-11-30', end: '2026-12-02', todos: [{ title: 'x' }] });
   const b = s.store.createTask(YOU, msOf('beta'), { title: 'B task', start: '2026-12-03', end: '2026-12-04' });

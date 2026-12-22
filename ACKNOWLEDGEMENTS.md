@@ -17,8 +17,8 @@ Gameplan is built on open-source software. Thank you to everyone who made these 
 | [@fontsource-variable/inter](https://www.npmjs.com/package/@fontsource-variable/inter) | 5.3.2 | OFL-1.1 |
 | [@hono/mcp](https://www.npmjs.com/package/@hono/mcp) | 0.4.0 | MIT |
 | [@hono/node-server](https://www.npmjs.com/package/@hono/node-server) | 2.1.13 | MIT |
-| [@modelcontextprotocol/sdk](https://www.npmjs.com/package/@modelcontextprotocol/sdk) | 1.32.2 | MIT |
-| [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query) | 5.108.7 | MIT |
+| [@modelcontextprotocol/sdk](https://www.npmjs.com/package/@modelcontextprotocol/sdk) | 1.32.3 | MIT |
+| [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query) | 5.108.9 | MIT |
 | [hono](https://www.npmjs.com/package/hono) | 4.13.27 | MIT |
 | [react](https://www.npmjs.com/package/react) | 19.3.1 | MIT |
 | [react-dom](https://www.npmjs.com/package/react-dom) | 19.3.1 | MIT |
@@ -34,7 +34,7 @@ Gameplan is built on open-source software. Thank you to everyone who made these 
 | [objc2-foundation](https://crates.io/crates/objc2-foundation) | 0.3.2 | MIT |
 | [serde](https://crates.io/crates/serde) | 1.0.230 | MIT OR Apache-2.0 |
 | [serde_json](https://crates.io/crates/serde_json) | 1.0.157 | MIT OR Apache-2.0 |
-| [tauri](https://crates.io/crates/tauri) | 2.13.0 | Apache-2.0 OR MIT |
+| [tauri](https://crates.io/crates/tauri) | 2.13.1 | Apache-2.0 OR MIT |
 | [tauri-plugin-autostart](https://crates.io/crates/tauri-plugin-autostart) | 2.7.0 | Apache-2.0 OR MIT |
 | [tauri-plugin-dialog](https://crates.io/crates/tauri-plugin-dialog) | 2.9.0 | Apache-2.0 OR MIT |
 | [tauri-plugin-global-shortcut](https://crates.io/crates/tauri-plugin-global-shortcut) | 2.4.1 | Apache-2.0 OR MIT |

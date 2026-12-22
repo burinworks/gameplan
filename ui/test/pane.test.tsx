@@ -57,6 +57,11 @@ const taskRoutes = (over: Parameters<typeof taskDetail>[0] = {}) => ({
   'POST /api/restore': { ok: true },
 });
 
+const afterLast = (due: string) => {
+  const next = '2026-12-01' >= today() ? '2026-12-02' : today();
+  return next < due ? next : addDays(due, -1);
+};
+
 describe('Pane motion', () => {
   function mountPane() {
     mockFetch({ ...taskRoutes(), '/api/tasks/t2': taskDetail({ id: 't2', title: 'Second' }) } as never);
@@ -898,7 +903,7 @@ describe('NewTask without milestones', () => {
     const pop = within(screen.getByRole('dialog', { name: 'New milestone' }));
     fireEvent.change(pop.getByRole('textbox', { name: 'Milestone name' }), { target: { value: 'First release' } });
     fireEvent.click(pop.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'First release', due: addDays(today(), 14), color: '#6E7CF5', status: 'planned' }]));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'First release', start: today(), due: addDays(today(), 14), color: '#6E7CF5', status: 'planned' }]));
     const title = await screen.findByRole('textbox', { name: 'Title' });
     fireEvent.change(title, { target: { value: 'Ship it' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
@@ -945,7 +950,7 @@ describe('Milestone popover (New task)', () => {
     fireEvent.click(pop.getByRole('radio', { name: 'Active' }));
     fireEvent.click(within(pop.getByRole('group', { name: 'Milestone due' })).getByRole('button', { name: 'Next day' }));
     fireEvent.click(pop.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Docs', due: addDays(lastDue(), 1), color: '#E66E68', status: 'active' }]));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Docs', start: afterLast(addDays(lastDue(), 1)), due: addDays(lastDue(), 1), color: '#E66E68', status: 'active' }]));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New milestone' })).toBeNull());
   });
 
@@ -1008,7 +1013,7 @@ describe('NewMilestone', () => {
     fireEvent.click(grp('Due').getByRole('button', { name: 'Next day' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Active' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(f, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Beta', due: addDays(today(), 15), status: 'active' }]));
+    await waitFor(() => expect(bodies(f, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Beta', start: today(), due: addDays(today(), 15), status: 'active' }]));
   });
 
   it('defaults the due date to two weeks after the last milestone', async () => {
@@ -1021,7 +1026,7 @@ describe('NewMilestone', () => {
     fireEvent.click(value);
     await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Due calendar' })).getByRole('button', { pressed: true })).toHaveAttribute('data-date', expected));
     fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(f, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Docs', due: expected }]));
+    await waitFor(() => expect(bodies(f, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Docs', start: afterLast(expected), due: expected }]));
   });
 
   it('a double Enter creates one milestone', async () => {
@@ -1407,20 +1412,20 @@ describe('Milestone start', () => {
     const keys = [...document.querySelectorAll('.gp-tp__key')].map((k) => k.textContent);
     expect(keys.slice(0, 2)).toEqual(['Start', 'Due']);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Beta' } });
-    for (let i = 0; i < 15; i++) fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
-    expect(screen.getByText('Start must be on or before the due date')).toBeInTheDocument();
+    for (let i = 0; i < 14; i++) fireEvent.click(grp('Start').getByRole('button', { name: 'Next day' }));
+    expect(screen.getByText('Start must be before the due date')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create milestone' })).toBeDisabled();
     fireEvent.click(grp('Start').getByRole('button', { name: 'Previous day' }));
-    expect(screen.queryByText('Start must be on or before the due date')).toBeNull();
+    expect(screen.queryByText('Start must be before the due date')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Beta', start: addDays(today(), 14), due: addDays(today(), 14) }]));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')).toEqual([{ name: 'Beta', start: addDays(today(), 13), due: addDays(today(), 14) }]));
   });
 
   it('NewMilestone shows an engine error under the field', async () => {
-    mount(<NewMilestone slug="acme" />, { 'POST /api/projects/acme/milestones': Response.json({ error: { code: 'invalid', message: 'Start must be on or before the due date' } }, { status: 400 }) });
+    mount(<NewMilestone slug="acme" />, { 'POST /api/projects/acme/milestones': Response.json({ error: { code: 'invalid', message: 'Start must be before the due date' } }, { status: 400 }) });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Beta' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create milestone' }));
-    expect(await screen.findByText('Start must be on or before the due date')).toBeInTheDocument();
+    expect(await screen.findByText('Start must be before the due date')).toBeInTheDocument();
   });
 
   it('Milestone popover: Start before Due; start after due shows the message', async () => {
@@ -1433,13 +1438,13 @@ describe('Milestone start', () => {
     fireEvent.change(pop.getByRole('textbox', { name: 'Milestone name' }), { target: { value: 'Docs' } });
     const lastDue = addDays('2026-12-01', 14) < addDays(today(), 1) ? addDays(today(), 1) : addDays('2026-12-01', 14);
     const start = within(pop.getByRole('group', { name: 'Milestone start' }));
-    const steps = Math.round((Date.parse(lastDue) - Date.parse(today())) / 86_400_000) + 1;
+    const steps = Math.round((Date.parse(lastDue) - Date.parse(afterLast(lastDue))) / 86_400_000);
     for (let i = 0; i < steps; i++) fireEvent.click(start.getByRole('button', { name: 'Next day' }));
-    expect(pop.getByText('Start must be on or before the due date')).toBeInTheDocument();
+    expect(pop.getByText('Start must be before the due date')).toBeInTheDocument();
     fireEvent.click(start.getByRole('button', { name: 'Previous day' }));
-    expect(pop.queryByText('Start must be on or before the due date')).toBeNull();
+    expect(pop.queryByText('Start must be before the due date')).toBeNull();
     fireEvent.click(pop.getByRole('button', { name: 'Create milestone' }));
-    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')[0]).toMatchObject({ name: 'Docs', start: lastDue, due: lastDue }));
+    await waitFor(() => expect(bodies(fetchMock, 'POST', '/api/projects/acme/milestones')[0]).toMatchObject({ name: 'Docs', start: addDays(lastDue, -1), due: lastDue }));
   });
 });
 

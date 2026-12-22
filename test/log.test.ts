@@ -8,7 +8,7 @@ const AI = { actor: 'ai:codex' };
 
 function base() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M' } });
+  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
   const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const t = s.store.createTask(YOU, ms, { title: 'T', start: '2026-11-26', end: '2026-11-28' });
   return { ...s, t, ms };

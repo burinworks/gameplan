@@ -16,34 +16,34 @@ describe('milestone colours', () => {
     const { store } = setup();
     store.createProject(YOU, { name: 'P' });
     store.createProject(YOU, { name: 'Q' });
-    const a = store.createMilestone(YOU, 'p', { name: 'A' });
-    const b = store.createMilestone(YOU, 'p', { name: 'B' });
-    const q = store.createMilestone(YOU, 'q', { name: 'A' });
+    const a = store.createMilestone(YOU, 'p', { name: 'A', start: '2026-11-01', due: '2027-06-30' });
+    const b = store.createMilestone(YOU, 'p', { name: 'B', start: '2026-11-01', due: '2027-06-30' });
+    const q = store.createMilestone(YOU, 'q', { name: 'A', start: '2026-11-01', due: '2027-06-30' });
     expect([a.color, b.color, q.color]).toEqual([PALETTE[0], PALETTE[1], PALETTE[0]]);
   });
 
   it('skips colours in use, reuses a freed one, and wraps after eight', () => {
     const { store } = setup();
     store.createProject(YOU, { name: 'P' });
-    const a = store.createMilestone(YOU, 'p', { name: 'A' });
-    store.createMilestone(YOU, 'p', { name: 'B' });
+    const a = store.createMilestone(YOU, 'p', { name: 'A', start: '2026-11-01', due: '2027-06-30' });
+    store.createMilestone(YOU, 'p', { name: 'B', start: '2026-11-01', due: '2027-06-30' });
     store.updateMilestone(YOU, a.id, { color: PALETTE[5]! });
-    expect(store.createMilestone(YOU, 'p', { name: 'C' }).color).toBe(PALETTE[0]);
-    for (let i = 0; i < 6; i++) store.createMilestone(YOU, 'p', { name: `X${i}` });
-    expect(store.createMilestone(YOU, 'p', { name: 'wrap' }).color).toMatch(/^#[0-9A-F]{6}$/);
+    expect(store.createMilestone(YOU, 'p', { name: 'C', start: '2026-11-01', due: '2027-06-30' }).color).toBe(PALETTE[0]);
+    for (let i = 0; i < 6; i++) store.createMilestone(YOU, 'p', { name: `X${i}`, start: '2026-11-01', due: '2027-06-30' });
+    expect(store.createMilestone(YOU, 'p', { name: 'wrap', start: '2026-11-01', due: '2027-06-30' }).color).toMatch(/^#[0-9A-F]{6}$/);
   });
 
   it('an explicit colour is accepted when valid hex', () => {
     const { store } = setup();
     store.createProject(YOU, { name: 'P' });
-    expect(store.createMilestone(YOU, 'p', { name: 'A', color: '#112233' }).color).toBe('#112233');
-    expectCode(() => store.createMilestone(YOU, 'p', { name: 'B', color: 'red' }), 'invalid', 'hex');
+    expect(store.createMilestone(YOU, 'p', { name: 'A', color: '#112233', start: '2026-11-01', due: '2027-06-30' }).color).toBe('#112233');
+    expectCode(() => store.createMilestone(YOU, 'p', { name: 'B', color: 'red', start: '2026-11-01', due: '2027-06-30' }), 'invalid', 'hex');
   });
 
   it('updateMilestone validates and records the change; revertible', () => {
     const { store, db } = setup();
     store.createProject(YOU, { name: 'P' });
-    const m = store.createMilestone(YOU, 'p', { name: 'A' });
+    const m = store.createMilestone(YOU, 'p', { name: 'A', start: '2026-11-01', due: '2027-06-30' });
     expectCode(() => store.updateMilestone(YOU, m.id, { color: '#12' }), 'invalid', 'hex');
     expectCode(() => store.updateMilestone(YOU, m.id, { color: null as never }), 'invalid');
     const u = store.updateMilestone(YOU, m.id, { color: '#abcdef' });
@@ -69,11 +69,11 @@ describe('milestone colours', () => {
       return { status: r.status, body: (await r.json()) as any };
     };
     await j('POST', '/api/projects', { name: 'P' });
-    const ms = (await j('POST', '/api/projects/p/milestones', { name: 'A' })).body;
+    const ms = (await j('POST', '/api/projects/p/milestones', { name: 'A', start: '2026-11-01', due: '2027-06-30' })).body;
     expect(ms.color).toBe(PALETTE[0]);
     expect((await j('PATCH', `/api/milestones/${ms.id}`, { color: '#445566' })).body.color).toBe('#445566');
     expect((await j('GET', '/api/projects/p')).body.milestones[0].color).toBe('#445566');
-    expect((await j('POST', '/api/projects/p/milestones', { name: 'B', color: '#010203' })).body.color).toBe('#010203');
+    expect((await j('POST', '/api/projects/p/milestones', { name: 'B', color: '#010203', start: '2026-11-01', due: '2027-06-30' })).body.color).toBe('#010203');
   });
 });
 
@@ -99,7 +99,7 @@ describe('projects with no milestone', () => {
 describe('a new open to-do reopens the task', () => {
   const mk = () => {
     const s = setup();
-    s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M' } });
+    s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
     const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
     const t = s.store.createTask(YOU, ms, { title: 'T', todos: [{ title: 'a' }] });
     return { ...s, t };
@@ -142,7 +142,7 @@ describe('a new open to-do reopens the task', () => {
 describe('conflict is for stale state only', () => {
   it('a loop is invalid (400), not conflict', () => {
     const { store } = setup();
-    store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M' } });
+    store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
     const ms = (store.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
     const a = store.createTask(YOU, ms, { title: 'A' });
     const b = store.createTask(YOU, ms, { title: 'B' });
@@ -190,7 +190,7 @@ describe('item 7: where a 409 really comes from in normal editing', () => {
       const r = await app.request(p, { method: m, headers: { 'content-type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) });
       return { status: r.status, body: (await r.json()) as any };
     };
-    await j('POST', '/api/projects', { name: 'P', areas: [{ name: 'AI' }], firstMilestone: { name: 'M' } });
+    await j('POST', '/api/projects', { name: 'P', areas: [{ name: 'AI' }], firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
     const ms = (await j('GET', '/api/projects/p')).body.milestones[0].id;
     await j('POST', `/api/milestones/${ms}/tasks`, { title: 'Uses AI', area: 'AI' });
     const r = await j('PATCH', '/api/projects/p', { areas: [] });

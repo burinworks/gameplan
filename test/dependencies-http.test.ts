@@ -9,10 +9,10 @@ async function world() {
     const res = await app.request(path, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, body: (await res.json()) as any };
   };
-  await call('POST', '/api/projects', { name: 'P', firstMilestone: { name: 'M1', due: '2027-01-15' } });
+  await call('POST', '/api/projects', { name: 'P', firstMilestone: { name: 'M1', start: '2026-11-01', due: '2027-01-15' } });
   const tree = (await call('GET', '/api/projects/p')).body;
   const m1 = tree.milestones[0].id as string;
-  const m2 = (await call('POST', '/api/projects/p/milestones', { name: 'M2', due: '2027-02-15' })).body.id as string;
+  const m2 = (await call('POST', '/api/projects/p/milestones', { name: 'M2', start: '2026-11-01', due: '2027-02-15' })).body.id as string;
   const mk = async (ms: string, title: string) => (await call('POST', `/api/milestones/${ms}/tasks`, { title, start: '2026-12-01', end: '2026-12-03' })).body.id as string;
   const [a, b, c] = [await mk(m1, 'A'), await mk(m1, 'B'), await mk(m2, 'C')];
   const detail = async (id: string) => (await call('GET', `/api/tasks/${id}`)).body;
@@ -37,7 +37,7 @@ describe('dependencies over HTTP', () => {
   it('removing works for both kinds, and a flipped direction can be set afterwards', async () => {
     const { call, m1, a, b, detail } = await world();
     const ab = (await call('POST', `/api/tasks/${a}/dependencies`, { taskId: b })).body;
-    const am = (await call('POST', `/api/tasks/${a}/dependencies`, { milestoneId: (await detail(b)).milestone.id === m1 ? (await call('POST', '/api/projects/p/milestones', { name: 'M3' })).body.id : m1 })).body;
+    const am = (await call('POST', `/api/tasks/${a}/dependencies`, { milestoneId: (await detail(b)).milestone.id === m1 ? (await call('POST', '/api/projects/p/milestones', { name: 'M3', start: '2026-11-01', due: '2027-06-30' })).body.id : m1 })).body;
     expect((await call('DELETE', `/api/dependencies/${ab.id}`)).status).toBe(200);
     expect((await call('DELETE', `/api/dependencies/${am.id}`)).status).toBe(200);
     expect((await detail(a)).dependsOn).toEqual([]);
