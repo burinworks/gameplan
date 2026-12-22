@@ -223,6 +223,8 @@ describe('Project settings', () => {
     expect(await screen.findByText('Start must be on or before the due date')).toBeInTheDocument();
   });
 
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
   it('renames a milestone on Enter and adds one from the bottom row', async () => {
     const fn = mockFetch({ '/api/projects/alpha': alpha, 'PATCH /api/milestones/m2': {}, 'POST /api/projects/alpha/milestones': {} });
     mount(<ProjectSettings slug="alpha" />);
@@ -233,7 +235,7 @@ describe('Project settings', () => {
     await waitFor(() => expect(callsTo(fn, 'PATCH', '/api/milestones/m2')).toEqual([{ name: 'M2 · Ship' }]));
     await user.click(screen.getByRole('button', { name: 'Add milestone' }));
     await user.type(screen.getByRole('textbox', { name: 'New milestone' }), 'M3{Enter}');
-    await waitFor(() => expect(callsTo(fn, 'POST', '/api/projects/alpha/milestones')).toEqual([{ name: 'M3' }]));
+    await waitFor(() => expect(callsTo(fn, 'POST', '/api/projects/alpha/milestones')).toEqual([{ name: 'M3', start: expect.stringMatching(DATE), due: expect.stringMatching(DATE) }]));
   });
 });
 

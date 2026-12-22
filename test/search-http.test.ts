@@ -5,11 +5,11 @@ import { setup, YOU } from './helpers.js';
 function world() {
   const s = setup();
   const { store, db } = s;
-  store.createProject(YOU, { name: 'mcp-pipe', firstMilestone: { name: 'M4 · Launch' } });
+  store.createProject(YOU, { name: 'mcp-pipe', firstMilestone: { name: 'M4 · Launch', start: '2026-11-01', due: '2027-06-30' } });
   const ms = (db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const t = store.createTask(YOU, ms, { title: 'README', todos: [{ title: 'Proofread intro' }] });
   store.attach(YOU, t.id, { role: 'context', url: '~/repos/mcp-pipe/README.md' });
-  store.createProject(YOU, { name: 'Ready set', firstMilestone: { name: 'x' } });
+  store.createProject(YOU, { name: 'Ready set', firstMilestone: { name: 'x', start: '2026-11-01', due: '2027-06-30' } });
   store.configureProject(YOU, 'ready-set', { status: 'dropped' });
   const app = createApp({ store, db, clock: s.clock });
   const raw = (path: string) => app.request(path);

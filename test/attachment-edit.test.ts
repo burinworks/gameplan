@@ -4,7 +4,7 @@ import { setup, YOU } from './helpers.js';
 
 function world() {
   const s = setup('2026-11-29T09:00:00Z');
-  s.store.createProject(YOU, { name: 'X', slug: 'x', firstMilestone: { name: 'M' } });
+  s.store.createProject(YOU, { name: 'X', slug: 'x', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
   const ms = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const task = s.store.createTask(YOU, ms, { title: 'T' });
   const att = s.store.attach(YOU, task.id, { role: 'context', url: 'https://example.com/docs/spec' });

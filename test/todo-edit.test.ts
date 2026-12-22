@@ -10,7 +10,7 @@ type Res = { isError?: boolean; content: { type: string; text: string }[] };
 
 async function harness() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'Learn Studio', firstMilestone: { name: 'Proto', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'Learn Studio', firstMilestone: { name: 'Proto', start: '2026-11-01', due: '2026-12-20' } });
   const msId = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const task = s.store.createTask(YOU, msId, { title: 'Build', start: '2026-11-26', end: '2026-11-28', status: 'doing', todos: [{ title: 'a' }, { title: 'b', after: [0] }, { title: 'c', after: [1] }] });
   const todos = s.store.todosOf(task.id);
