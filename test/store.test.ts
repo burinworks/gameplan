@@ -3,7 +3,7 @@ import { events, expectCode, setup, YOU } from './helpers.js';
 
 function base() {
   const s = setup();
-  const p = s.store.createProject(YOU, { name: 'Learn Studio', areas: [{ name: 'AI' }, { name: 'Design' }], firstMilestone: { name: 'Prototype', due: '2027-01-15' } });
+  const p = s.store.createProject(YOU, { name: 'Learn Studio', areas: [{ name: 'AI' }, { name: 'Design' }], firstMilestone: { name: 'Prototype', start: '2026-11-01', due: '2027-01-15' } });
   const ms = s.store.db.prepare('SELECT id FROM milestones WHERE project_id = ?').get(p.id) as { id: string };
   return { ...s, p, msId: ms.id };
 }
@@ -119,9 +119,9 @@ describe('tasks', () => {
   it('moves milestones only within the project', () => {
     const { store, msId } = base();
     const t = store.createTask(YOU, msId, { title: 'x' });
-    const m2 = store.createMilestone(YOU, 'learn-studio', { name: 'Beta' });
+    const m2 = store.createMilestone(YOU, 'learn-studio', { name: 'Beta', start: '2026-11-01', due: '2027-06-30' });
     expect(store.updateTask(YOU, t.id, { milestoneId: m2.id }).milestoneId).toBe(m2.id);
-    const o = store.createProject(YOU, { name: 'Other', firstMilestone: { name: 'X' } });
+    const o = store.createProject(YOU, { name: 'Other', firstMilestone: { name: 'X', start: '2026-11-01', due: '2027-06-30' } });
     const om = store.db.prepare('SELECT id FROM milestones WHERE project_id = ?').get(o.id) as { id: string };
     expectCode(() => store.updateTask(YOU, t.id, { milestoneId: om.id }), 'invalid');
   });
@@ -222,7 +222,7 @@ describe('onChange', () => {
     const { store } = setup();
     const seen: string[] = [];
     const off = store.onChange((e) => seen.push(e.kind));
-    store.createProject(YOU, { name: 'A', firstMilestone: { name: 'M' } });
+    store.createProject(YOU, { name: 'A', firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
     expect(seen).toEqual(['created', 'created']);
     off();
     store.createProject(YOU, { name: 'B' });
@@ -233,7 +233,7 @@ describe('onChange', () => {
     const { store } = setup();
     const seen: string[] = [];
     store.onChange((e) => seen.push(e.kind));
-    expectCode(() => store.createProject(YOU, { name: 'A', firstMilestone: { name: 'M', due: 'bad' } }), 'invalid');
+    expectCode(() => store.createProject(YOU, { name: 'A', firstMilestone: { name: 'M', start: '2026-11-01', due: 'bad' } }), 'invalid');
     expect(seen).toEqual([]);
     expect(store.db.prepare('SELECT count(*) n FROM projects').get()).toEqual({ n: 0 });
   });

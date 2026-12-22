@@ -16,7 +16,7 @@ import { setup, YOU } from './helpers.js';
 
 function seeded() {
   const s = setup();
-  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'P', firstMilestone: { name: 'M', start: '2026-11-01', due: '2026-12-20' } });
   const msId = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const task = s.store.createTask(YOU, msId, { title: 'T' });
   return { ...s, msId, taskId: task.id };

@@ -3,6 +3,8 @@ import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } 
 import { Link } from 'wouter';
 import { api } from '../../api/client';
 import { ApiError } from '../../api/client';
+import { today } from '../../app/today';
+import { suggestedRange } from '../../pane/dates';
 import { useConfigureProject, useCreateMilestone, useProject, useUpdateMilestone, type MilestoneBody } from '../../api/hooks';
 import type { ConfigureProjectBody } from '../../api/hooks';
 import type { Executor, Priority, ProjectTree, TreeMilestone } from '../../api/types';
@@ -130,10 +132,10 @@ function MilestoneRow({ m, onSave }: { m: TreeMilestone; onSave: (patch: Partial
           onKeyDown={(e) => !e.nativeEvent.isComposing && name.bind.onKeyDown(e)}
         />
         <div className="ps-ms__date">
-          <DateField label={`Start of ${m.name}`} value={m.start ?? ''} onChange={(start) => void save({ start }).catch(() => undefined)} />
+          <DateField label={`Start of ${m.name}`} value={m.start ?? ''} onChange={(start) => void save({ start }).catch(() => undefined)} required />
         </div>
         <div className="ps-ms__date">
-          <DateField label={`Due of ${m.name}`} value={m.due ?? ''} onChange={(due) => void save({ due }).catch(() => undefined)} />
+          <DateField label={`Due of ${m.name}`} value={m.due ?? ''} onChange={(due) => void save({ due }).catch(() => undefined)} required />
         </div>
       </div>
       {error && (
@@ -206,7 +208,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
     const n = (newMilestone ?? '').trim();
     if (!n) return;
     setNewMilestone(null);
-    createMilestone.mutate({ slug, body: { name: n } });
+    createMilestone.mutate({ slug, body: { name: n, ...suggestedRange(milestones.map((m) => m.due), today()) } });
   };
 
   const handleKey = (e: KeyboardEvent, id: string) => {

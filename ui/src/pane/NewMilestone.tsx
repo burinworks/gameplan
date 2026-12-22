@@ -1,15 +1,13 @@
 import { asWeekStart } from '../../../src/clock';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCreateMilestone, useProject, useSettings } from '../api/hooks';
 import { today } from '../app/today';
 import { Button, DateField, Segmented } from '../ui';
-import { addDays } from './dates';
+import { START_BEFORE_DUE, suggestedRange } from './dates';
 import { Row, TitleField } from './Details';
 import { setDraftMilestone } from './draftBar';
 import { useCloseTask } from './Pane';
 import './task-pane.css';
-
-export const START_AFTER_DUE = 'Start must be on or before the due date';
 
 export function NewMilestone({ slug }: { slug: string }) {
   const close = useCloseTask();
@@ -21,23 +19,13 @@ export function NewMilestone({ slug }: { slug: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [status, setStatus] = useState<'planned' | 'active'>('planned');
   const [goal, setGoal] = useState('');
-  const [start, setStart] = useState('');
+  const [pickedStart, setStart] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const suggested = useMemo(() => {
-    const tomorrow = addDays(today(), 1);
-    const last = (tree?.milestones ?? [])
-      .map((m) => m.due)
-      .filter((d): d is string => !!d)
-      .sort()
-      .pop();
-    const d = last ? addDays(last, 14) : addDays(today(), 14);
-    return d < tomorrow ? tomorrow : d;
-  }, [tree]);
-  const due = picked ?? suggested;
-  const badStart = !!start && start > due;
+  const { start, due } = suggestedRange((tree?.milestones ?? []).map((m) => m.due), today(), { start: pickedStart, due: picked });
+  const badStart = start >= due;
   const valid = name.trim() !== '' && !badStart;
-  const startError = badStart ? START_AFTER_DUE : error;
+  const startError = badStart ? START_BEFORE_DUE : error;
 
   useEffect(() => {
     setDraftMilestone({ name: name.trim(), due });
@@ -53,7 +41,7 @@ export function NewMilestone({ slug }: { slug: string }) {
         slug,
         body: {
           name: name.trim(),
-          ...(start ? { start } : {}),
+          start,
           due,
           ...(status === 'active' ? { status } : {}),
           ...(goal.trim() ? { description: goal.trim() } : {}),
@@ -97,7 +85,7 @@ export function NewMilestone({ slug }: { slug: string }) {
       />
       <section className="gp-tp__grid" aria-label="Details">
         <Row label="Start">
-          <DateField label="Start" value={start} onChange={setStart} weekStart={asWeekStart(settings.data?.week_start)} />
+          <DateField label="Start" value={start} onChange={setStart} required weekStart={asWeekStart(settings.data?.week_start)} />
         </Row>
         {startError && (
           <p className="gp-tp__field-error" role="alert">

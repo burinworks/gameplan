@@ -73,7 +73,7 @@ describe('purges', () => {
   it('purgeArchivedProjects removes only projects archived longer than N days', () => {
     const { db, store } = setup();
     const mk = (name: string) => {
-      const p = store.createProject(YOU, { name, areas: [{ name: 'A' }], firstMilestone: { name: 'M' } });
+      const p = store.createProject(YOU, { name, areas: [{ name: 'A' }], firstMilestone: { name: 'M', start: '2026-11-01', due: '2027-06-30' } });
       const ms = (db.prepare('SELECT id FROM milestones WHERE project_id = ?').get(p.id) as { id: string }).id;
       const t = store.createTask(YOU, ms, { title: `${name} task`, todos: [{ title: 'x' }] });
       return { p, t };

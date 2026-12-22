@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { repairMilestoneDates } from './domain/milestone-dates.js';
 import { DEFAULTS, validateSettingsPatch } from './domain/settings.js';
 import { GameplanError } from './domain/types.js';
 import { TABLES } from './export.js';
@@ -51,7 +52,7 @@ function refuseCollisions(db: DatabaseSync, tables: Record<string, unknown[]>): 
   }
 }
 
-export function importJson(db: DatabaseSync, data: unknown, mode: 'merge' | 'replace'): { projects: number; tasks: number } {
+export function importJson(db: DatabaseSync, data: unknown, mode: 'merge' | 'replace', today: string): { projects: number; tasks: number } {
   const d = parse(db, data);
   const columns = new Map(TABLES.map((t) => [t, new Set((db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name))]));
   const counts = { projects: 0, tasks: 0 };
@@ -75,6 +76,7 @@ export function importJson(db: DatabaseSync, data: unknown, mode: 'merge' | 'rep
         if (t === 'tasks') counts.tasks += Number(res.changes);
       }
     }
+    repairMilestoneDates(db, today);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');

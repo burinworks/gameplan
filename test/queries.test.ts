@@ -9,20 +9,20 @@ const TODAY = '2026-11-26';
 function world() {
   const s = setup();
   const { store } = s;
-  store.createProject(YOU, { name: 'mcp-pipe', areas: [{ name: 'Core', color: '#111111' }, { name: 'Docs' }], firstMilestone: { name: 'M4 · Launch', due: '2026-12-12' } });
+  store.createProject(YOU, { name: 'mcp-pipe', areas: [{ name: 'Core', color: '#111111' }, { name: 'Docs' }], firstMilestone: { name: 'M4 · Launch', start: '2026-11-01', due: '2026-12-12' } });
   const m4 = store.project('mcp-pipe');
   const msId = (store.db.prepare('SELECT id FROM milestones WHERE project_id = ?').get(m4.id) as { id: string }).id;
   const readme = store.createTask(YOU, msId, { title: 'README', area: 'Docs', start: '2026-11-20', end: '2026-11-30', todos: [{ title: 'a' }, { title: 'b' }] });
   const today = store.createTask(YOU, msId, { title: 'Today task', area: 'Core', start: '2026-11-20', end: '2026-11-26', executor: 'ai' });
   const tomorrow = store.createTask(YOU, msId, { title: 'Tomorrow', start: '2026-11-27', end: '2026-11-30', after: [readme.id] });
   const late = store.createTask(YOU, msId, { title: 'Late one', start: '2026-11-10', end: '2026-11-19' });
-  const undated = store.createTask(YOU, msId, { title: 'Undated' });
-  const backlog = store.createMilestone(YOU, 'mcp-pipe', { name: 'Backlog' });
-  store.createProject(YOU, { name: 'Side', firstMilestone: { name: 'S1', due: '2026-12-01' } });
+  const undated = store.createTask(YOU, msId, { title: 'Undated', start: null, end: null });
+  const backlog = store.createMilestone(YOU, 'mcp-pipe', { name: 'Later', start: '2027-02-01', due: '2027-06-30' });
+  store.createProject(YOU, { name: 'Side', firstMilestone: { name: 'S1', start: '2026-11-01', due: '2026-12-01' } });
   const sideMs = (store.db.prepare("SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = 'side'").get() as { id: string }).id;
   const sideTask = store.createTask(YOU, sideMs, { title: 'Side today', start: '2026-11-25', end: '2026-11-27' });
   store.configureProject(YOU, 'side', { status: 'dropped' });
-  store.createProject(YOU, { name: 'Old', firstMilestone: { name: 'O1' } });
+  store.createProject(YOU, { name: 'Old', firstMilestone: { name: 'O1', start: '2026-11-01', due: '2027-06-30' } });
   const oldMs = (store.db.prepare("SELECT m.id FROM milestones m JOIN projects p ON p.id = m.project_id WHERE p.slug = 'old'").get() as { id: string }).id;
   store.createTask(YOU, oldMs, { title: 'o' });
   store.configureProject(YOU, 'old', { status: 'done' });
@@ -37,7 +37,7 @@ describe('projectTree', () => {
     expect(tree.project.areas.map((a) => [a.name, a.tasks])).toEqual([['Core', 1], ['Docs', 1]]);
     const m4 = tree.milestones[0]!;
     expect(m4.name).toBe('M4 · Launch');
-    expect(m4.span).toEqual({ start: '2026-11-10', end: '2026-12-12' });
+    expect(m4.span).toEqual({ start: '2026-11-01', end: '2026-12-12' });
     expect(m4.progress.total).toBe(6);
     expect(m4.health).toBe('late');
     const t = m4.tasks.find((x) => x.title === 'Tomorrow')!;
@@ -50,7 +50,7 @@ describe('projectTree', () => {
     expect(r.area).toEqual(expect.objectContaining({ name: 'Docs' }));
     expect(m4.tasks.find((x) => x.title === 'Late one')!.reasons).toEqual(['7 days late']);
     expect(m4.tasks.find((x) => x.title === 'Undated')!.health).toBe('unscheduled');
-    expect(tree.milestones[1]!.name).toBe('Backlog');
+    expect(tree.milestones[1]!.name).toBe('Later');
   });
 
   it('excludes archived tasks and splits attachments', () => {
@@ -119,14 +119,14 @@ describe('overview / listProjects', () => {
 });
 
 describe('timeline', () => {
-  it('milestone span is earliest task start → due, clipped to the window', () => {
+  it('milestone span is start → due, clipped to the window', () => {
     const w = world();
     const tl = timeline(w.db, TODAY, '2026-11-16', '2027-01-10');
     expect(tl.map((r) => r.project.slug)).toEqual(['mcp-pipe']);
     const m4 = tl[0]!.milestones[0]!;
     expect([m4.start, m4.end, m4.due]).toEqual(['2026-11-16', '2026-12-12', '2026-12-12']);
     expect(m4.atRisk).toBe(true);
-    expect(tl[0]!.milestones.some((m) => m.name === 'Backlog')).toBe(false);
+    expect(tl[0]!.milestones.some((m) => m.name === 'Later')).toBe(false);
   });
 });
 

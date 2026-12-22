@@ -252,7 +252,7 @@ export function createApp(deps: AppDeps): Hono {
   app.post('/api/backups/:file/restore', (c) => {
     const data = backupFile(c);
     deps.backups!.now();
-    const r = importJson(db, data, 'replace');
+    const r = importJson(db, data, 'replace', today());
     resync();
     return c.json(r);
   });
@@ -290,7 +290,7 @@ export function createApp(deps: AppDeps): Hono {
     if (mode !== 'merge' && mode !== 'replace') throw new GameplanError('invalid', 'mode must be merge or replace');
     const data = await body<unknown>(c);
     if (mode === 'replace') deps.backups?.now();
-    const r = importJson(db, data, mode);
+    const r = importJson(db, data, mode, today());
     resync();
     return c.json(r);
   });

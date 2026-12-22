@@ -21,3 +21,15 @@ export function defaultTaskStart(milestoneStart: string | null | undefined, toda
 export function lengthDays(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY) + 1;
 }
+
+export const START_BEFORE_DUE = 'Start must be before the due date';
+
+export function suggestedRange(dues: (string | null)[], today: string, picked: { start?: string | null; due?: string | null } = {}): { start: string; due: string } {
+  const last = dues.filter((d): d is string => !!d).sort().pop();
+  const tomorrow = addDays(today, 1);
+  const auto = addDays(last ?? today, 14);
+  const due = picked.due || (auto < tomorrow ? tomorrow : auto);
+  if (picked.start) return { start: picked.start, due };
+  const next = last && last >= today ? addDays(last, 1) : today;
+  return { start: next < due ? next : addDays(due, -1), due };
+}

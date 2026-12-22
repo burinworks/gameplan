@@ -15,7 +15,7 @@ type Res = { isError?: boolean; content: { type: string; text: string }[] };
 
 async function connect(name = 'codex') {
   const s = setup();
-  s.store.createProject(YOU, { name: 'Learn Studio', areas: [{ name: 'AI' }], firstMilestone: { name: 'Proto', due: '2026-12-20' } });
+  s.store.createProject(YOU, { name: 'Learn Studio', areas: [{ name: 'AI' }], firstMilestone: { name: 'Proto', start: '2026-11-01', due: '2026-12-20' } });
   const msId = (s.db.prepare('SELECT id FROM milestones').get() as { id: string }).id;
   const server = new McpServer({ name: 'gameplan', version: '0.1.0' });
   registerTools(server, { store: s.store, db: s.db, clock: s.clock, actor: () => `ai:${server.server.getClientVersion()?.name ?? 'unknown'}` });
@@ -135,11 +135,11 @@ describe('mcp tools', () => {
     expect(att.data.ref).toBe('abcdef1');
     expect((await call('detach', { id: att.data.id })).isError).toBe(false);
     expect((await call('update_task', { id: t.data.id, title: 'Today!', status: 'doing' })).data.title).toBe('Today!');
-    const m2 = await call('create_milestone', { project: 'learn-studio', name: 'Beta', due: '2027-01-10' });
+    const m2 = await call('create_milestone', { project: 'learn-studio', name: 'Beta', start: '2026-12-21', due: '2027-01-10' });
     expect((await call('update_milestone', { id: m2.data.id, status: 'active' })).data.status).toBe('active');
     expect((await call('get_milestone', { id: m2.data.id })).data.name).toBe('Beta');
     expect((await call('configure_project', { slug: 'learn-studio', default_priority: 'p1' })).data.defaultPriority).toBe('p1');
-    const np = await call('create_project', { name: 'Agent Made', areas: ['Core'], first_milestone: { name: 'M1' } });
+    const np = await call('create_project', { name: 'Agent Made', areas: ['Core'], first_milestone: { name: 'M1', start: '2026-11-01', due: '2027-06-30' } });
     expect(np.data.slug).toBe('agent-made');
     expect((await call('search', { q: 'today' })).data[0].title).toBe('Today!');
     const ups = await call('get_updates', { project: 'learn-studio' });
