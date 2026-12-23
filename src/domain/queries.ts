@@ -314,6 +314,13 @@ export function listProjects(db: DatabaseSync, today: string, status: ProjectSta
   });
 }
 
+export function archivedMilestones(db: DatabaseSync, slug: string): { id: string; name: string; color: string | null }[] {
+  const rows = db
+    .prepare('SELECT id, name, color FROM milestones WHERE project_id = ? AND archived_at IS NOT NULL ORDER BY archived_at DESC, rowid')
+    .all(String(projectRow(db, slug).id)) as Row[];
+  return rows.map((r) => ({ id: String(r.id), name: String(r.name), color: (r.color as string | null) ?? null }));
+}
+
 export function overview(db: DatabaseSync, today: string) {
   void today;
   const archived = (

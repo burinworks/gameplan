@@ -14,7 +14,7 @@ import { addDays, asWeekStart, isDate, type Clock } from '../clock.js';
 import { connectInfo, ensureMcpToken, newToken } from '../mcp/connect.js';
 import { createAgentToken, decide, deleteAgentToken, listAgentTokens, reviveLegacy, setRevoked } from '../mcp/tokens.js';
 import { exportCsv, exportJson, exportMarkdown } from '../export.js';
-import { getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
+import { archivedMilestones, getDayPlan, home, inbox, listProjects, milestoneDetail, overview, projectTree, taskDetail, timeline, updates, badgeCounts } from '../domain/queries.js';
 import { rescheduleTask } from '../domain/reschedule.js';
 import { revert } from '../domain/revert.js';
 import { search } from '../domain/search.js';
@@ -112,6 +112,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   const archivedFlag = (c: Context): { archived: boolean } => ({ archived: ['1', 'true'].includes(c.req.query('archived') ?? '') });
   app.get('/api/projects/:slug', (c) => c.json(projectTree(db, c.req.param('slug'), today(), archivedFlag(c))));
+  app.get('/api/projects/:slug/archived-milestones', (c) => c.json(archivedMilestones(db, c.req.param('slug'))));
   app.get('/api/milestones/:id', (c) => c.json(milestoneDetail(db, c.req.param('id'), today(), archivedFlag(c))));
   app.get('/api/tasks/:id', (c) => c.json(taskDetail(db, c.req.param('id'), today(), archivedFlag(c))));
   app.get('/api/tasks/:id/log', (c) => {

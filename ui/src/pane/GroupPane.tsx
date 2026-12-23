@@ -7,9 +7,10 @@ import { today as todayStr } from '../app/today';
 import { fmtDate, fmtDayDate } from '../lib/format';
 import { requestCentre } from '../timeline/focus';
 import { Button, ColourPicker, DateField, Field, Segmented, Select } from '../ui';
+import { useArchiveMilestone } from '../lib/archiveMilestone';
 import { areaColour } from '../lib/areaColour';
 import { addDays } from './dates';
-import { useCloseTask, usePaneNav } from './Pane';
+import { useCloseTask, useDropTask, usePaneNav } from './Pane';
 import './group-pane.css';
 
 export const NO_AREA = 'no-area';
@@ -71,6 +72,8 @@ export function GroupPane({
   onFocusTask,
   onQuickTask,
   onEdit,
+  onArchive,
+  archiving = false,
   onClose,
 }: {
   group: GroupInfo;
@@ -83,6 +86,8 @@ export function GroupPane({
   onFocusTask: (taskId: string) => void;
   onQuickTask: (input: QuickTaskInput) => Promise<{ id: string } | void>;
   onEdit?: (patch: { name: string; start: string; due: string; color: string }) => Promise<unknown> | void;
+  onArchive?: () => void;
+  archiving?: boolean;
   onClose: () => void;
 }) {
   const label = group.kind === 'milestone' ? 'Milestone' : 'Area';
@@ -235,6 +240,12 @@ export function GroupPane({
           </div>
         </section>
       )}
+
+      {onArchive && !readOnly && (
+        <footer className="gp-gp__foot">
+          <Button variant="quiet" icon="archive" label="Archive milestone" disabled={archiving} onClick={onArchive} />
+        </footer>
+      )}
     </section>
   );
 }
@@ -291,7 +302,9 @@ export function GroupPaneRoute({ slug, kind, id }: { slug: string; kind: 'milest
   const tree = useProject(slug).data;
   const settings = useSettings();
   const close = useCloseTask();
-  const { openTask } = usePaneNav();
+  const drop = useDropTask();
+  const { openTask, openGroup } = usePaneNav();
+  const { archive, pending } = useArchiveMilestone();
   const create = useCreateTask();
   const update = useUpdateMilestone();
   const archivedView = useArchivedView();
@@ -322,6 +335,8 @@ export function GroupPaneRoute({ slug, kind, id }: { slug: string; kind: 'milest
         return t;
       }}
       onEdit={kind === 'milestone' ? (patch) => update.mutateAsync({ id, patch }) : undefined}
+      onArchive={kind === 'milestone' ? () => archive(id, { archived: drop, restored: () => openGroup(slug, kind, id) }) : undefined}
+      archiving={pending}
     />
   );
 }
