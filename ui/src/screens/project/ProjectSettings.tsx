@@ -13,8 +13,10 @@ import { paths } from '../../app/routes';
 import { useDraft } from '../../lib/draft';
 import { Button, ColourPicker, DateField, Field, Icon, Page, Segmented, Tooltip } from '../../ui';
 import { AUTO_ORDER } from '../../lib/palette';
+import { useArchiveMilestone } from '../../lib/archiveMilestone';
 import { areaColour } from '../../lib/areaColour';
 import { nextColour, repoFields } from '../../sheets/NewProject';
+import { ArchivedMilestones } from './ArchivedMilestones';
 import { DangerZone } from './DangerZone';
 import './project-settings.css';
 
@@ -101,7 +103,7 @@ function InlineName({ label, value, onSave }: { label: string; value: string; on
   );
 }
 
-function MilestoneRow({ m, onSave }: { m: TreeMilestone; onSave: (patch: Partial<MilestoneBody>) => Promise<unknown> }) {
+function MilestoneRow({ m, onArchive, onSave }: { m: TreeMilestone; onArchive?: () => void; onSave: (patch: Partial<MilestoneBody>) => Promise<unknown> }) {
   const [error, setError] = useState<string | null>(null);
   const save = (patch: Partial<MilestoneBody>) =>
     onSave(patch).then(
@@ -137,6 +139,7 @@ function MilestoneRow({ m, onSave }: { m: TreeMilestone; onSave: (patch: Partial
         <div className="ps-ms__date">
           <DateField label={`Due of ${m.name}`} value={m.due ?? ''} onChange={(due) => void save({ due }).catch(() => undefined)} required />
         </div>
+        {onArchive && <Button variant="icon" icon="archive" label={`Archive ${m.name}`} tooltip="Archive" onClick={onArchive} />}
       </div>
       {error && (
         <p className="ps-ms__error" role="alert" dir="auto">
@@ -157,6 +160,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
   const configure = useConfigureProject();
   const updateMilestone = useUpdateMilestone({ inlineError: true });
   const createMilestone = useCreateMilestone();
+  const { archive: archiveMilestone } = useArchiveMilestone();
   const qc = useQueryClient();
   const [newArea, setNewArea] = useState<string | null>(null);
   const [newMilestone, setNewMilestone] = useState<string | null>(null);
@@ -167,6 +171,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
   const p = proj.data?.project;
   if (!p) return <section className="gp-page" aria-label="Project settings" />;
   const milestones = proj.data?.milestones ?? [];
+  const readOnly = archived || !!p.archivedAt;
 
   const save = (patch: ConfigureProjectBody) => configure.mutate({ slug, patch });
   const saveAsync = (patch: ConfigureProjectBody) => configure.mutateAsync({ slug, patch });
@@ -279,7 +284,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
                 </div>
               )}
               {milestones.map((m) => (
-                <MilestoneRow key={m.id} m={m} onSave={(patch) => updateMilestone.mutateAsync({ id: m.id, patch })} />
+                <MilestoneRow key={m.id} m={m} onArchive={readOnly ? undefined : () => archiveMilestone(m.id)} onSave={(patch) => updateMilestone.mutateAsync({ id: m.id, patch })} />
               ))}
               {newMilestone === null ? (
                 <button type="button" className="ps-addrow" onClick={() => setNewMilestone('')}>
@@ -291,6 +296,7 @@ export function ProjectSettings({ slug }: { slug: string }) {
                   <Field label="New milestone" value={newMilestone} onChange={setNewMilestone} onEnter={addMilestone} placeholder="New milestone" submitHint="Add" autoFocus />
                 </div>
               )}
+              {!readOnly && <ArchivedMilestones slug={slug} />}
             </div>
           </SetPanel>
         </div>

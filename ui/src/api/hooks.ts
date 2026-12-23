@@ -5,6 +5,7 @@ import { errorLine } from '../lib/format';
 import { clearErrorToasts, toast, useLatestError } from '../ui/toast';
 import { api, ApiError } from './client';
 import type {
+  ArchivedMilestone,
   Attachment,
   Executor,
   Home,
@@ -89,6 +90,12 @@ export const useProject = (slug: string | undefined, opts: { archived?: boolean 
     enabled: !!slug,
   });
 };
+
+export const useArchivedMilestones = (slug: string) =>
+  useQuery({
+    queryKey: ['project', slug, 'archived-milestones'],
+    queryFn: () => api<ArchivedMilestone[]>('GET', `/api/projects/${encodeURIComponent(slug)}/archived-milestones`),
+  });
 
 export const useTask = (id: string | undefined, opts: { archived?: boolean } = {}) => {
   const inArchived = useContext(ArchivedView);

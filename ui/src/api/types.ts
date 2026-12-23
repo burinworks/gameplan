@@ -1,4 +1,4 @@
-import type { home, listProjects, milestoneDetail, overview, taskDetail, timeline } from '../../../src/domain/queries';
+import type { archivedMilestones, home, listProjects, milestoneDetail, overview, taskDetail, timeline } from '../../../src/domain/queries';
 import type { publicSettings } from '../../../src/domain/settings';
 import type { listTemplates } from '../../../src/domain/templates';
 
@@ -13,6 +13,7 @@ export type TimelineRows = ReturnType<typeof timeline>;
 export type ProjectListItem = ReturnType<typeof listProjects>[number];
 export type TaskDetail = ReturnType<typeof taskDetail>;
 export type MilestoneDetail = ReturnType<typeof milestoneDetail>;
+export type ArchivedMilestone = ReturnType<typeof archivedMilestones>[number];
 export type Overview = ReturnType<typeof overview>;
 export type PublicSettings = ReturnType<typeof publicSettings>;
 export type TemplateInfo = ReturnType<typeof listTemplates>[number];

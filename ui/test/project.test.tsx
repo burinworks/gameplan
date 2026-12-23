@@ -9,6 +9,7 @@ import { TimelineTab } from '../src/screens/project/TimelineTab';
 import { ProjectScreen } from '../src/screens/project/ProjectScreen';
 import { Pane } from '../src/pane/Pane';
 import { areaOptions } from '../src/pane/Details';
+import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
 import { day, projectTree, settings, tasks } from './fixtures/project';
 
@@ -427,6 +428,8 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
     const fetchMock = mockFetch({
       '/api/projects/ship': { ...tree, milestones: tree.milestones.map((m) => (m.id === 'm1' ? { ...m, ...ms1 } : m)) },
       '/api/settings': settings,
+      'POST /api/archive': { ok: true },
+      'POST /api/restore': { ok: true },
       'POST /api/milestones/m1/tasks': (r: { body: { title: string } }) => ({ id: 't-new', title: r.body.title }),
     });
     const loc = memoryLocation({ path: '/p/ship/timeline', searchPath, record: true });
@@ -534,6 +537,26 @@ describe('Group rows, group pane, focus and Today (QA round 1)', () => {
       expect(body).toHaveLength(1);
       expect(body[0].area).toBe('Backend');
     });
+  });
+
+  it('Archive milestone closes the pane and Undo restores and reopens it', async () => {
+    const { history, fetchMock } = mountWithPane('milestone=m1');
+    render(<Toaster />);
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    fireEvent.click(await within(pane).findByRole('button', { name: 'Archive milestone' }));
+    await waitFor(() => expect(posts(fetchMock, '/api/archive')).toEqual([{ entity: 'milestone', id: 'm1' }]));
+    expect(await screen.findByText('Milestone archived')).toBeInTheDocument();
+    expect(last(history)).toBe('/p/ship/timeline');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(posts(fetchMock, '/api/restore')).toEqual([{ entity: 'milestone', id: 'm1' }]));
+    await waitFor(() => expect(last(history)).toBe('/p/ship/timeline?milestone=m1'));
+  });
+
+  it('an area pane has no archive button', async () => {
+    mountWithPane('area=a-be');
+    const pane = await screen.findByRole('complementary', { name: 'Details' });
+    await within(pane).findByRole('textbox', { name: 'Task name' });
+    expect(within(pane).queryByRole('button', { name: /Archive/ })).toBeNull();
   });
 
   it('clicking a task row in the pane opens the task', async () => {

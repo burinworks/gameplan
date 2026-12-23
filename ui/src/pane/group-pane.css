@@ -193,6 +193,10 @@
 .gp-gp__val {
   color: var(--gp-text2);
 }
+.gp-gp__foot {
+  display: flex;
+  padding-top: var(--gp-s6);
+}
 .gp-gp__actions {
   display: flex;
   justify-content: flex-end;
