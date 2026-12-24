@@ -1,11 +1,11 @@
 {
-  "version": "0.6.0",
-  "notes": "## What's Changed\n### Changes\n* Milestones need a start and a later due date by @cann1neof in https://github.com/burinworks/gameplan/pull/70\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.5.0...v0.6.0",
-  "pub_date": "2026-12-23T11:01:41.111Z",
+  "version": "0.6.1",
+  "notes": "## What's Changed\n### Changes\n* Archive a milestone from its pane or project settings by @cann1neof in https://github.com/burinworks/gameplan/pull/74\n\n\n**Full Changelog**: https://github.com/burinworks/gameplan/compare/v0.5.1...v0.6.1",
+  "pub_date": "2026-12-24T09:05:28.383Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVFuV0NKTnFHOHVvYkpLSVZWVlc5TVR4MllyeGF0U0M5di9sVU1pbCt6OHpGTnNkcGFuNFJEN2tTdzhXN1BJMnM3c09rRjR5SFBaSzFkemZHb2t6aXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDIzNjkxCWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuNi4wCmdkOHo0NE05cndkdzArT3ZEYVM1L2ZrcEhTYWhxbXNHeGhWRThiVEZUcVFrRnJrTUNRakZLT1BCWWJFYlhYajBSWFNtMmhqMGNvekZwbkFtNVR1QUJ3PT0K",
-      "url": "https://github.com/burinworks/gameplan/releases/download/v0.6.0/Gameplan.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSbGQrWDR5YnBTOVlodGxsK21naEVieGloMjJmdlc1SkhlWFZMd2VpeEVLcE44UHMybUtSdVhIRlNVdStPRWkvaGZHRDJ1TTg2R3Q2UnpxbTdPVnV2OGtiODBPNTkvL3d3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTAzMTA1CWZpbGU6R2FtZXBsYW4uYXBwLnRhci5negl2ZXJzaW9uOjAuNi4xClkyZTkyeG5pdjRqemVzT2U4SXNYbTkwek5zQ01kRHpPZEsvSEIyeEdJenRwaGpoS01NZTNjNUFpMUtnSmp5ZkpUVDN1blpSYUREck04aTh3cTdLbERnPT0K",
+      "url": "https://github.com/burinworks/gameplan/releases/download/v0.6.1/Gameplan.app.tar.gz"
     }
   }
 }
