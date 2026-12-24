@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ProjectSettings } from '../src/screens/project/ProjectSettings';
 import { AUTO_ORDER, PALETTE_GRID } from '../src/lib/palette';
 import { tree } from './fixtures/projects';
+import { Toaster } from '../src/ui/Toaster';
 import { mockFetch } from './setup';
 
 type Tree = Omit<typeof tree, 'milestones'> & { milestones: unknown[] };
@@ -22,11 +23,14 @@ const milestone = (id: string, name: string, color: string, due: string | null, 
 const withProject = (over: Record<string, unknown>) => ({ ...tree, project: { ...tree.project, ...over } }) as unknown as Tree;
 const withMilestones: Tree = { ...tree, milestones: [milestone('m1', 'Beta', '#6E7CF5', '2026-12-04', 2), milestone('m2', 'Launch', '#123456', null, 1)] };
 
-function mount(data: Tree = tree) {
+function mount(data: Tree = tree, archivedMilestones: unknown[] = []) {
   const fn = mockFetch({
     '/api/projects/alpha': data,
     'PATCH /api/projects/alpha': data.project,
     'PATCH /api/milestones/m1': { id: 'm1' },
+    '/api/projects/alpha/archived-milestones': archivedMilestones,
+    'POST /api/archive': { ok: true },
+    'POST /api/restore': { ok: true },
   });
   const { hook } = memoryLocation({ path: '/p/alpha/settings' });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -213,5 +217,47 @@ describe('ProjectSettings design', () => {
     expect(btn).toHaveTextContent('Archive');
     await userEvent.click(btn);
     expect(screen.getByRole('dialog', { name: 'Archive Alpha?' })).toBeInTheDocument();
+  });
+});
+
+describe('Archiving milestones in settings', () => {
+  const postBody = (fn: ReturnType<typeof mockFetch>, path: string) => {
+    const call = fn.mock.calls.find(([u, i]) => String(u) === path && i?.method === 'POST');
+    return call ? JSON.parse(String(call[1]!.body)) : undefined;
+  };
+
+  it('a row archives its milestone and Undo restores it', async () => {
+    const fn = mount(withMilestones);
+    render(<Toaster />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Archive Beta' }));
+    await waitFor(() => expect(postBody(fn, '/api/archive')).toEqual({ entity: 'milestone', id: 'm1' }));
+    expect(await screen.findByText('Milestone archived')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(postBody(fn, '/api/restore')).toEqual({ entity: 'milestone', id: 'm1' }));
+  });
+
+  it('Archived is hidden when nothing is archived', async () => {
+    const fn = mount(withMilestones);
+    await screen.findByRole('button', { name: 'Archive Beta' });
+    await waitFor(() => expect(fn.mock.calls.some(([u]) => String(u).endsWith('/archived-milestones'))).toBe(true));
+    expect(screen.queryByRole('button', { name: /^Archived/ })).toBeNull();
+  });
+
+  it('Archived starts collapsed, opens, and unarchives a milestone', async () => {
+    const fn = mount(withMilestones, [{ id: 'm9', name: 'Old plan', color: null }]);
+    const toggle = await screen.findByRole('button', { name: /^Archived/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Old plan')).toBeNull();
+    await userEvent.click(toggle);
+    expect(screen.getByText('Old plan')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unarchive Old plan' }));
+    await waitFor(() => expect(postBody(fn, '/api/restore')).toEqual({ entity: 'milestone', id: 'm9' }));
+  });
+
+  it('an archived project offers no milestone archiving', async () => {
+    mount({ ...withMilestones, project: { ...tree.project, archivedAt: '2026-11-10T09:00:00.000Z' } } as unknown as Tree, [{ id: 'm9', name: 'Old plan', color: null }]);
+    await screen.findByRole('textbox', { name: 'Name of Beta' });
+    expect(screen.queryByRole('button', { name: 'Archive Beta' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Archived/ })).toBeNull();
   });
 });
