@@ -89,6 +89,7 @@ fn main() {
             if port != 0 {
                 windows::show_main(handle, port, notices::take_reopen_path().as_deref());
             }
+            updater::check_on_reopen(handle);
         }
         RunEvent::Exit => engine::stop(handle),
         _ => {}
