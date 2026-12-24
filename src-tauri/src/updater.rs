@@ -1,4 +1,4 @@
-use crate::{channel, engine};
+use crate::{channel, engine, menu, notices};
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager};
 pub const FEED_BASE: &str = "https://burinworks.github.io/gameplan";
 pub const EVENT: &str = "gp://update";
 const FIRST_CHECK: Duration = Duration::from_secs(20);
-const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const EVERY: Duration = Duration::from_secs(8 * 60 * 60);
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
@@ -29,6 +29,33 @@ impl UpdateState {
 }
 
 pub struct Updates(Mutex<UpdateState>);
+
+static ANNOUNCED: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn notice(state: &UpdateState) -> Option<(String, String)> {
+    match state {
+        UpdateState::Available { version } => Some((format!("Gameplan {version} is available"), "Open Settings to install it.".into())),
+        UpdateState::Ready { version } => Some((format!("Gameplan {version} is ready"), "Restart Gameplan to use it.".into())),
+        _ => None,
+    }
+}
+
+pub fn fresh(announced: Option<&str>, state: &UpdateState) -> Option<String> {
+    match state {
+        UpdateState::Available { version } | UpdateState::Ready { version } if announced != Some(version.as_str()) => Some(version.clone()),
+        _ => None,
+    }
+}
+
+fn announce(app: &AppHandle, state: &UpdateState) {
+    let mut announced = ANNOUNCED.lock().unwrap();
+    let (Some(version), Some((title, body))) = (fresh(announced.as_deref(), state), notice(state)) else {
+        return;
+    };
+    if notices::show(app, &title, &body, menu::UPDATES_PATH, false).is_ok() {
+        *announced = Some(version);
+    }
+}
 
 impl Default for Updates {
     fn default() -> Self {
@@ -93,29 +120,37 @@ fn prefs(app: &AppHandle) -> UpdatePrefs {
     parse_prefs(engine::get_json(port, "/api/settings").as_deref())
 }
 
-pub async fn run(app: AppHandle, install: bool) {
-    use tauri_plugin_updater::UpdaterExt;
+pub async fn run(app: AppHandle, install: bool, tell: bool) {
     if !available(&app) || !begin(&app) {
         return;
     }
-    let p = prefs(&app);
+    let end = check(&app, install).await;
+    set(&app, end.clone());
+    if tell {
+        announce(&app, &end);
+    }
+}
+
+async fn check(app: &AppHandle, install: bool) -> UpdateState {
+    use tauri_plugin_updater::UpdaterExt;
+    let p = prefs(app);
     let found = match app.updater_builder().endpoints(vec![feed_url(p.beta).parse().expect("feed url")]).and_then(|b| b.build()) {
         Ok(u) => u.check().await,
         Err(e) => Err(e),
     };
     let update = match found {
         Ok(Some(u)) => u,
-        Ok(None) => return set(&app, UpdateState::UpToDate),
-        Err(e) => return set(&app, UpdateState::Failed { message: e.to_string() }),
+        Ok(None) => return UpdateState::UpToDate,
+        Err(e) => return UpdateState::Failed { message: e.to_string() },
     };
     let version = update.version.clone();
     if !(install || p.auto_install) {
-        return set(&app, UpdateState::Available { version });
+        return UpdateState::Available { version };
     }
-    set(&app, UpdateState::Installing { version: version.clone() });
+    set(app, UpdateState::Installing { version: version.clone() });
     match update.download_and_install(|_, _| {}, || {}).await {
-        Ok(()) => set(&app, UpdateState::Ready { version }),
-        Err(e) => set(&app, UpdateState::Failed { message: e.to_string() }),
+        Ok(()) => UpdateState::Ready { version },
+        Err(e) => UpdateState::Failed { message: e.to_string() },
     }
 }
 
@@ -127,10 +162,14 @@ pub fn start(app: &AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_CHECK);
         loop {
-            tauri::async_runtime::block_on(run(app.clone(), false));
+            tauri::async_runtime::block_on(run(app.clone(), false, true));
             std::thread::sleep(EVERY);
         }
     });
+}
+
+pub fn check_on_reopen(app: &AppHandle) {
+    tauri::async_runtime::spawn(run(app.clone(), false, true));
 }
 
 #[tauri::command]
@@ -143,7 +182,7 @@ pub fn check_for_updates(app: AppHandle, install: bool) {
     if let UpdateState::Failed { .. } | UpdateState::UpToDate | UpdateState::Available { .. } = state(&app) {
         set(&app, UpdateState::Idle);
     }
-    tauri::async_runtime::spawn(run(app, install));
+    tauri::async_runtime::spawn(run(app, install, false));
 }
 
 #[tauri::command]
@@ -186,6 +225,19 @@ mod tests {
         assert!(UpdateState::Checking.busy());
         assert!(UpdateState::Installing { version: "0.5.0".into() }.busy());
         assert!(!UpdateState::UpToDate.busy());
+    }
+
+    #[test]
+    fn a_found_update_is_announced_once_per_version() {
+        let ready = UpdateState::Ready { version: "0.5.0".into() };
+        let waiting = UpdateState::Available { version: "0.5.0".into() };
+        assert_eq!(notice(&ready), Some(("Gameplan 0.5.0 is ready".into(), "Restart Gameplan to use it.".into())));
+        assert_eq!(notice(&waiting), Some(("Gameplan 0.5.0 is available".into(), "Open Settings to install it.".into())));
+        assert_eq!(notice(&UpdateState::UpToDate), None);
+        assert_eq!(fresh(None, &waiting).as_deref(), Some("0.5.0"));
+        assert_eq!(fresh(Some("0.5.0"), &ready), None);
+        assert_eq!(fresh(Some("0.4.0"), &ready).as_deref(), Some("0.5.0"));
+        assert_eq!(fresh(None, &UpdateState::Failed { message: "offline".into() }), None);
     }
 
     #[test]

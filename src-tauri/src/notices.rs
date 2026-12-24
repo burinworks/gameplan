@@ -21,15 +21,19 @@ pub fn take_reopen_path() -> Option<String> {
     out
 }
 
-#[tauri::command]
-pub fn notify(app: AppHandle, title: String, body: String, path: String, sound: Option<bool>) -> Result<(), String> {
+pub fn show(app: &AppHandle, title: &str, body: &str, path: &str, sound: bool) -> Result<(), String> {
     let mut n = app.notification().builder().title(title).body(body);
-    if sound.unwrap_or(false) {
+    if sound {
         n = n.sound(ALERT_SOUND);
     }
     n.show().map_err(|e| e.to_string())?;
-    *LAST.lock().unwrap() = Some((path, Instant::now()));
+    *LAST.lock().unwrap() = Some((path.to_string(), Instant::now()));
     Ok(())
+}
+
+#[tauri::command]
+pub fn notify(app: AppHandle, title: String, body: String, path: String, sound: Option<bool>) -> Result<(), String> {
+    show(&app, &title, &body, &path, sound.unwrap_or(false))
 }
 
 #[tauri::command]
