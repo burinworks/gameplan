@@ -15,10 +15,10 @@ Gameplan is built on open-source software. Thank you to everyone who made these 
 | Project | Version | License |
 | --- | --- | --- |
 | [@fontsource-variable/inter](https://www.npmjs.com/package/@fontsource-variable/inter) | 5.3.2 | OFL-1.1 |
-| [@hono/mcp](https://www.npmjs.com/package/@hono/mcp) | 0.4.0 | MIT |
-| [@hono/node-server](https://www.npmjs.com/package/@hono/node-server) | 2.1.13 | MIT |
+| [@hono/mcp](https://www.npmjs.com/package/@hono/mcp) | 0.4.2 | MIT |
+| [@hono/node-server](https://www.npmjs.com/package/@hono/node-server) | 2.2.0 | MIT |
 | [@modelcontextprotocol/sdk](https://www.npmjs.com/package/@modelcontextprotocol/sdk) | 1.32.3 | MIT |
-| [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query) | 5.108.9 | MIT |
+| [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query) | 5.108.10 | MIT |
 | [hono](https://www.npmjs.com/package/hono) | 4.13.27 | MIT |
 | [react](https://www.npmjs.com/package/react) | 19.3.1 | MIT |
 | [react-dom](https://www.npmjs.com/package/react-dom) | 19.3.1 | MIT |
